@@ -5,7 +5,7 @@
 - Login is username + password. Username `x` = Supabase account `x@dsa.tejam.tech`. No signup on the site.
 - Database (Supabase `dsa-tracker`): only `@dsa.tejam.tech` accounts can read or write; each person writes only their own ticks. Verified by SQL impersonation (rolled back): member sees partner's row, can't delete it, outsider sees 0 rows.
 - Data: A2Z 274 (LeetCode-linked only), NeetCode 250; 134 shared.
-- Old Vercel copy (dsa-tracker-tan.vercel.app) still runs the previous email-signup version; outsiders who sign up there get no data access.
+- Old Vercel copy (dsa-tracker-tan.vercel.app): to be deleted by Teja in the Vercel dashboard (Settings → General → Delete Project). Until then it runs the old email-signup version; signups there get no data access.
 
 ## Next steps (Teja)
 1. Supabase dashboard → project dsa-tracker → Authentication → Users → Add user → Create new user:
