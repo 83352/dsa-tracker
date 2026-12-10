@@ -26,3 +26,4 @@
 `app.js`, `index.html`, `style.css`, `DESIGN.md`, `PRODUCT.md`, `.impeccable/surfaces/index-html.md` (direction contract), `test/mock-supabase.js`, `CLAUDE.md`
 - 2026-12-10: A2Z now has all 453 sheet problems. 15 distinct TUF problems that shared a LeetCode link with an earlier one (e.g. Morris Inorder) had been merged away; they are now separate `tuf-<slug>` rows. No existing ids changed. NC250 order verified identical to neetcode.io.
 - 2026-12-10: Installable app (PWA). manifest.json + sw.js + icons/ deployed; SW verified active and caching on the live site. Not verified: the actual install prompt and offline open on a phone.
+- 2026-12-10: LeetCode auto-tick. Connect your LeetCode username in your row; new accepted solves tick within 15 min (cron) or on app open. Verified: function reaches LeetCode from Supabase, cron→function works, RLS read ok, full UI flow in dev. Not verified: a real link with a real sign-in (I can't sign in).

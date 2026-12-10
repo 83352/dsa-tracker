@@ -42,3 +42,26 @@ create policy "members delete own progress" on public.progress for delete to aut
 -- Live updates; full row on delete so the partner's untick carries problem_id.
 alter table public.progress replica identity full;
 alter publication supabase_realtime add table public.progress;
+
+-- LeetCode auto-tick (Edge Function "leetcode"). One LeetCode username per member; only the
+-- function (service role) writes here. Members can read both links.
+create table public.leetcode_links (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  username text not null check (username ~ '^[A-Za-z0-9_-]{1,40}$'),
+  watermark bigint,            -- newest LeetCode submission timestamp already processed
+  checked_at timestamptz,      -- last time LeetCode was asked
+  linked_at timestamptz not null default now()
+);
+alter table public.leetcode_links enable row level security;
+create policy "members read leetcode links" on public.leetcode_links for select to authenticated
+  using ((select public.is_member()));
+revoke insert, update, delete on public.leetcode_links from anon, authenticated;
+
+-- Background sync every 15 minutes.
+create extension if not exists pg_net with schema extensions;
+create extension if not exists pg_cron;
+select cron.schedule('leetcode-sync', '*/15 * * * *', $$select net.http_post(
+  url := 'https://sxcpqberkijtjymsdgvt.supabase.co/functions/v1/leetcode',
+  headers := '{"Content-Type":"application/json"}'::jsonb,
+  body := '{"action":"sync"}'::jsonb,
+  timeout_milliseconds := 20000)$$);

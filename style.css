@@ -209,6 +209,16 @@ input[type="search"]::-webkit-search-cancel-button { display: none; }
 .pax-split .Medium::before { background: var(--medium); }
 .pax-split .Hard::before { background: var(--hard); }
 .pax-wait { grid-column: 2 / -1; color: var(--ink-2); font-size: 14px; }
+/* LeetCode auto-tick line under each person */
+.pax-lc { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 13px; color: var(--ink-2); margin-top: 2px; }
+.pax-lc b { color: var(--ink); font-weight: 650; }
+.pax-lc .link { font-size: 13px; padding: 2px 0; color: var(--ink); }
+.lc-note { color: var(--ink-3); }
+.lc-form { align-items: center; gap: 8px; margin-top: 8px; }
+.lc-form input { flex: 1 1 180px; min-width: 0; max-width: 260px; }
+.lc-msg { flex-basis: 100%; margin: 0; color: var(--hard); font-size: 13px; }
+.lc-msg:empty { display: none; }
+.lc-help { flex-basis: 100%; margin: 0; color: var(--ink-3); font-size: 12px; max-width: 52ch; }
 
 .seatmap { margin-top: 16px; line-height: 0; }
 .sm-coach { display: inline; margin-right: 9px; border-radius: 2px; text-decoration: none; }
@@ -383,6 +393,7 @@ input[type="search"]::-webkit-search-cancel-button { display: none; }
   .pax { grid-template-columns: 12px minmax(0, 1fr) auto; }
   .pax-pct { display: none; }
   .pax-split { gap: 10px; font-size: 12px; }
+  .lc-form input { max-width: none; flex-basis: 100%; }
   .seat { width: 5px; height: 13px; margin: 0 1.5px 3px 0; border-radius: 2px; }
   .sm-coach { margin-right: 6px; }
   .lg-note { flex-basis: 100%; }

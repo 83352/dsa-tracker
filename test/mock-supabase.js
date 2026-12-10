@@ -19,6 +19,7 @@ const db = {
     { user_id: PARTNER, problem_id: 'two-sum' }, { user_id: PARTNER, problem_id: 'contains-duplicate' },
     { user_id: PARTNER, problem_id: 'reverse-integer' },
   ],
+  leetcode_links: flags.has('solo') ? [] : [{ user_id: PARTNER, username: 'partner_lc', checked_at: new Date(Date.now() - 6 * 60000).toISOString() }],
 };
 const listeners = [];
 const emit = (table, eventType, row) =>
@@ -62,6 +63,24 @@ window.fetch = async (url, opts) => {
     if (username === 'taken') return new Response(JSON.stringify({ error: 'That username is taken.' }), { status: 409 });
     return new Response(JSON.stringify({ ok: true }), { status: 200 });
   }
+  // LeetCode auto-tick function: "nobody" doesn't exist; linking or syncing ticks one demo problem for me.
+  if (String(url).includes('/functions/v1/leetcode')) {
+    await wait(500);
+    const { action, username } = JSON.parse(opts.body);
+    const json = (status, body) => new Response(JSON.stringify(body), { status });
+    const tick = (problem_id) => {
+      if (db.progress.some((r) => r.user_id === ME && r.problem_id === problem_id)) return [];
+      const row = { user_id: ME, problem_id }; db.progress.push(row); emit('progress', 'INSERT', row); return [problem_id];
+    };
+    if (action === 'link') {
+      if (username === 'nobody') return json(404, { error: 'No LeetCode user called “nobody”.' });
+      db.leetcode_links = db.leetcode_links.filter((l) => l.user_id !== ME).concat({ user_id: ME, username, checked_at: new Date().toISOString() });
+      return json(200, { ok: true, username, added: tick('contains-duplicate') });
+    }
+    if (action === 'unlink') { db.leetcode_links = db.leetcode_links.filter((l) => l.user_id !== ME); return json(200, { ok: true }); }
+    const linked = db.leetcode_links.some((l) => l.user_id === ME);
+    return json(200, { ok: true, results: db.leetcode_links.map((l) => ({ user_id: l.user_id, skipped: false, added: l.user_id === ME && linked ? tick('group-anagrams') : [] })) });
+  }
   return realFetch(url, opts);
 };
 
@@ -83,6 +102,7 @@ export function createClient() {
         return { error: null };
       },
       async signUp() { return {}; },
+      async getSession() { return { data: { session: { access_token: 'dev-token' } } }; },
     },
     from: query,
     channel() {

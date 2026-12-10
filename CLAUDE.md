@@ -15,6 +15,7 @@ Shared checklist for Striver's A2Z (all 453 problems) and NeetCode 250, used by 
 - Supabase project `dsa-tracker` (ref `sxcpqberkijtjymsdgvt`, ap-south-1, free tier). Publishable key in `config.js` is public by design.
 - Hosting: https://dsa.tejam.tech on the Oracle VPS (`ubuntu@140.245.207.101`, ~/dsa-tracker, nginx container on network `pangolin_frontend`, route in Traefik's `dynamic_config.yml`). Deploy with `bash deploy/deploy.sh`.
 - Accounts: `<username>@dsa.tejam.tech`, created by the site's sign-up via Edge Function `signup` (capped at 2 accounts; deploy with the Supabase MCP `deploy_edge_function`, `verify_jwt: false`). RLS (`public.is_member()`) only lets that domain in.
+- LeetCode auto-tick: Edge Function `leetcode` (`supabase/functions/leetcode`, deploy with `verify_jwt: false`; it checks the member JWT itself for link/unlink). Table `leetcode_links` (client read-only). pg_cron job `leetcode-sync` POSTs `{"action":"sync"}` every 15 min; the app also syncs on open/return. Only submissions newer than the stored `watermark` tick, so manual unticks stick. `tuf-` ids are never auto-ticked. Mock: `dev.html` stubs the function (username `nobody` = not found).
 - Old Vercel copy (project `dsa-tracker`, dsa-tracker-tan.vercel.app) is stale; Teja is deleting it in the Vercel dashboard (the connector can't delete projects).
 
 ## Run / test

@@ -21,6 +21,8 @@ const state = {
   fresh: new Set(),      // partner ticks that arrived live and haven't been seen yet
   seq: new Map(),        // problem id -> latest local toggle number (so a stale failure can't undo a newer tick)
   channel: null,
+  lc: new Map(),         // user_id -> { username, checked_at } (LeetCode auto-tick)
+  lcEdit: false,         // the LeetCode form is open in my row
 };
 
 // ---------- motion ----------
@@ -192,6 +194,12 @@ async function loadProfiles() {
   state.profiles = new Map(data.map((p) => [p.id, p.display_name]));
 }
 
+async function loadLinks() {
+  const { data, error } = await sb.from('leetcode_links').select('user_id, username, checked_at');
+  if (error) return; // optional feature: the tracker works without it
+  state.lc = new Map(data.map((r) => [r.user_id, { username: r.username, checked_at: r.checked_at }]));
+}
+
 async function loadProgress() {
   const { data, error } = await sb.from('progress').select('user_id, problem_id').range(0, 9999);
   if (error) throw error;
@@ -274,7 +282,8 @@ function renderManifest() {
       <span class="pax-name">${label}${uid === state.me.id ? '<span class="you">you</span>' : ''}</span>
       ${uid ? `<span class="pax-count"><b data-n>0</b><span class="of">/ ${sheet.items.length}</span></span>
       <span class="pax-pct" data-pct>0%</span>
-      <span class="pax-split" data-split></span>` : '<span class="pax-wait">Seat open: waiting for your partner to sign up.</span>'}
+      <span class="pax-split" data-split></span>
+      ${lcHTML(uid)}` : '<span class="pax-wait">Seat open: waiting for your partner to sign up.</span>'}
     </div>`;
   };
   const coaches = sheet.groups
@@ -594,6 +603,8 @@ $('list').addEventListener('focusin', (e) => {
 });
 
 $('manifest').addEventListener('click', (e) => {
+  const lc = e.target.closest('[data-lc]');
+  if (lc) return lcAction(lc.dataset.lc);
   const a = e.target.closest('.sm-coach');
   if (!a) return;
   e.preventDefault();
@@ -644,6 +655,7 @@ document.addEventListener('visibilitychange', async () => {
     await Promise.all([loadProfiles(), loadProgress()]);
   } catch { return; }
   [...state.profiles.keys()].join() === before ? refreshAll() : render();
+  lcSync();
 });
 
 // ---------- boot ----------
@@ -681,7 +693,7 @@ async function boot() {
       if (error) toast(error.message);
       await loadProfiles();
     }
-    await loadProgress();
+    await Promise.all([loadProgress(), loadLinks()]);
   } catch (err) {
     const why = err?.message ? `${err.message[0].toUpperCase()}${err.message.slice(1).replace(/\.$/, '')}. ` : '';
     $('fail-msg').textContent = `${why}Check your connection, then try again.`;
@@ -693,6 +705,7 @@ async function boot() {
   render({ entrance: true });
   staggerIn([$('manifest'), document.querySelector('.filters')], { y: 6, step: 60, duration: 380 });
   subscribe();
+  lcSync();
 }
 
 let booted; // undefined until the first auth event, so a signed-out start still shows the login form
@@ -719,3 +732,110 @@ sb.auth.onAuthStateChange((_event, session) => {
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 }
+
+// ---------- LeetCode auto-tick ----------
+// The "leetcode" Edge Function reads each linked account's last 20 accepted submissions and ticks
+// sheet problems solved after the link was made. It runs every 15 min (pg_cron) and when the app opens.
+const LC_FN = `${SUPABASE_URL}/functions/v1/leetcode`;
+
+function ago(iso) {
+  if (!iso) return 'not checked yet';
+  const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  return h < 24 ? `${h} h ago` : `${Math.round(h / 24)} d ago`;
+}
+
+function lcHTML(uid) {
+  const link = state.lc.get(uid);
+  if (uid !== state.me.id) {
+    return link ? `<span class="pax-lc">LeetCode <b>${esc(link.username)}</b></span>` : '';
+  }
+  if (state.lcEdit) {
+    return `<form class="pax-lc lc-form" id="lc-form" novalidate>
+      <label class="sr" for="lc-input">LeetCode username</label>
+      <input id="lc-input" name="username" placeholder="LeetCode username" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" value="${esc(link?.username || '')}">
+      <button class="btn primary" type="submit">${link ? 'Save' : 'Connect'}</button>
+      <button class="btn quiet" type="button" data-lc="cancel">Cancel</button>
+      ${link ? '<button class="btn quiet" type="button" data-lc="unlink">Disconnect</button>' : ''}
+      <p class="lc-msg" id="lc-msg" role="alert"></p>
+      <p class="lc-help">New accepted solutions on LeetCode tick here automatically (within 15 minutes, or when you open the app). Unticking stays manual.</p>
+    </form>`;
+  }
+  if (!link) return '<span class="pax-lc"><button class="link" type="button" data-lc="edit">Connect LeetCode</button><span class="lc-note">to tick problems automatically</span></span>';
+  return `<span class="pax-lc">LeetCode <b>${esc(link.username)}</b><span class="lc-note" title="Last checked">${ago(link.checked_at)}</span><button class="link" type="button" data-lc="sync" aria-label="Sync with LeetCode now">Sync</button><button class="link" type="button" data-lc="edit">Change</button></span>`;
+}
+
+function redrawManifest(focus) {
+  renderManifest();
+  refreshCounts();
+  refreshSeats();
+  if (focus) $('manifest').querySelector(focus)?.focus();
+}
+
+async function lcCall(action, extra = {}) {
+  const { data } = await sb.auth.getSession();
+  const res = await fetch(LC_FN, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${data.session?.access_token || SUPABASE_KEY}` },
+    body: JSON.stringify({ action, ...extra }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error || `Request failed (${res.status})`);
+  return body;
+}
+
+const titles = (ids) => ids.length === 1 ? (state.byId.get(ids[0])?.title || ids[0]) : `${ids.length} problems`;
+
+let lcBusy = false;
+async function lcSync(manual = false) {
+  if (lcBusy || !state.me || !state.lc.size) return;
+  lcBusy = true;
+  try {
+    const { results = [] } = await lcCall('sync');
+    const mine = results.find((r) => r.user_id === state.me.id);
+    for (const r of results) if (!r.skipped && !r.error && state.lc.has(r.user_id)) state.lc.get(r.user_id).checked_at = new Date().toISOString();
+    if (mine?.added?.length) toast(`From LeetCode: ticked ${titles(mine.added)}`);
+    else if (manual) toast(mine?.error ? `LeetCode sync failed: ${mine.error}` : mine?.skipped ? 'Checked less than a minute ago. Try again shortly.' : 'Up to date: no new sheet problems solved on LeetCode.');
+  } catch (err) {
+    if (manual) toast(`LeetCode sync failed: ${err.message}`);
+  } finally {
+    lcBusy = false;
+    if (!state.lcEdit) redrawManifest(manual ? '[data-lc="sync"]' : null);
+  }
+}
+
+function lcAction(what) {
+  if (what === 'edit') { state.lcEdit = true; redrawManifest('#lc-input'); return; }
+  if (what === 'cancel') { state.lcEdit = false; redrawManifest('[data-lc="edit"]'); return; }
+  if (what === 'sync') { toast('Checking LeetCode…', 1500); lcSync(true); return; }
+  if (what === 'unlink') {
+    lcCall('unlink')
+      .then(() => { state.lc.delete(state.me.id); state.lcEdit = false; redrawManifest('[data-lc="edit"]'); toast('LeetCode disconnected.'); })
+      .catch((err) => { $('lc-msg').textContent = err.message; });
+  }
+}
+
+$('manifest').addEventListener('submit', async (e) => {
+  if (e.target.id !== 'lc-form') return;
+  e.preventDefault();
+  const input = $('lc-input');
+  const username = input.value.trim();
+  const msg = $('lc-msg');
+  if (!username) { msg.textContent = 'Enter your LeetCode username.'; input.setAttribute('aria-invalid', 'true'); input.focus(); return; }
+  const btn = e.target.querySelector('button[type="submit"]');
+  setBusy(btn, true, 'Checking…');
+  try {
+    const r = await lcCall('link', { username });
+    state.lc.set(state.me.id, { username: r.username, checked_at: new Date().toISOString() });
+    state.lcEdit = false;
+    redrawManifest('[data-lc="sync"]');
+    toast(r.added?.length ? `Connected ${r.username}. Ticked ${titles(r.added)} from your recent solves.` : `Connected ${r.username}. New solves will tick here automatically.`, 4200);
+  } catch (err) {
+    setBusy(btn, false, state.lc.has(state.me.id) ? 'Save' : 'Connect');
+    msg.textContent = err.message;
+    input.setAttribute('aria-invalid', 'true');
+    input.focus();
+  }
+});
