@@ -1,6 +1,6 @@
 # DSA Tracker
 
-Shared checklist for Striver's A2Z (all 438 problems) and NeetCode 250, used by Teja and his partner. Each problem opens on LeetCode, or on takeuforward.org when it has no LeetCode version (ids `tuf-<slug>`); ticks sync live between the two accounts.
+Shared checklist for Striver's A2Z (all 453 problems) and NeetCode 250, used by Teja and his partner. Each problem opens on LeetCode, or on takeuforward.org when it has no LeetCode version (ids `tuf-<slug>`; also used when a second TUF problem maps to a LeetCode problem already in the sheet, e.g. Morris Inorder vs Inorder); ticks sync live between the two accounts.
 
 ## Layout
 - `index.html`, `style.css`, `app.js`, `config.js`: the whole site (static, no build step).

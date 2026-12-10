@@ -14,7 +14,7 @@ Exactly two people: Teja and his girlfriend, both students preparing for coding 
 
 ## Product Purpose
 
-A shared checklist for Striver's A2Z (438 problems) and NeetCode 250 (250 problems). Tick a problem when solved; the partner sees the tick live. Success: both keep a steady streak and always know what to do next and how the other is doing.
+A shared checklist for Striver's A2Z (453 problems) and NeetCode 250 (250 problems). Tick a problem when solved; the partner sees the tick live. Success: both keep a steady streak and always know what to do next and how the other is doing.
 
 ## Positioning
 

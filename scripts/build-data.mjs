@@ -29,13 +29,18 @@ const nc250 = lines('raw/nc250.txt').map(([id, title, d, section]) => {
 // raw/a2z-all.txt: tufSlug|leetcodeSlug(or empty)|title|B/C/P|step|substep — every practice problem in the sheet.
 // LeetCode problems use the LeetCode slug as id (shared with NC250); the rest link to takeuforward's
 // own problem page and get id "tuf-<slug>" (cleaned to fit the DB's [a-z0-9-] rule).
+// Some different TUF problems map to the same LeetCode problem (e.g. "Inorder Traversal" and
+// "Morris Inorder Traversal"). The first keeps the LeetCode id; later ones become their own
+// TUF-linked problem so every sheet entry can be ticked separately.
+const tufId = (tuf) => 'tuf-' + tuf.toLowerCase().replace(/[^a-z0-9-]/g, '').replace(/-+/g, '-');
 const seen = new Set();
 const a2z = [];
 for (const [tuf, lc, title, tier, step, sub] of lines('raw/a2z-all.txt')) {
-  const id = lc || 'tuf-' + tuf.toLowerCase().replace(/[^a-z0-9-]/g, '').replace(/-+/g, '-');
-  if (seen.has(id)) continue;
+  const useLc = lc && !seen.has(lc);
+  const id = useLc ? lc : tufId(tuf);
+  if (seen.has(id)) continue; // same TUF problem listed twice
   seen.add(id);
-  a2z.push({ id, title, diff: lc ? lcDiff[lc] || null : null, tier: TIER[tier], section: step, sub, tuf: lc ? null : tuf });
+  a2z.push({ id, title, diff: lc ? lcDiff[lc] || null : null, tier: TIER[tier], section: step, sub, tuf: useLc ? null : tuf });
 }
 
 // Compact output: rows are [id, title, diff letter, tier letter, sectionIndex, sub, tufSlug?]; app.js expands them.
