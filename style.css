@@ -81,6 +81,7 @@ input:focus, select:focus { border-color: var(--me); }
 .pill { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--panel2); flex: none; }
 .pill.Easy { color: var(--easy); } .pill.Medium { color: var(--medium); } .pill.Hard { color: var(--hard); }
 .pill.tier { color: var(--muted); }
+.pill.src { color: #8fb4ff; }
 .who-done { width: 22px; height: 22px; flex: none; border-radius: 50%; font-size: 11px; font-weight: 700; display: grid; place-items: center; background: var(--partner); color: #2a0b16; }
 .who-done.off { background: transparent; border: 1.5px dashed var(--line); color: transparent; }
 .empty { text-align: center; padding: 30px; color: var(--muted); }

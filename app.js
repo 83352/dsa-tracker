@@ -4,7 +4,10 @@ import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const lcUrl = (slug) => `https://leetcode.com/problems/${slug}/`;
+// LeetCode problems use their slug as id; problems only on takeuforward carry their TUF slug.
+const problemUrl = (p) => (p.tuf
+  ? `https://takeuforward.org/practice/dsa/${encodeURIComponent(p.tuf)}`
+  : `https://leetcode.com/problems/${p.id}/`);
 
 const state = {
   data: null,            // { sheets: [{ key, name, items: [...] }] }
@@ -208,7 +211,8 @@ function renderList() {
       const t = theirs.has(p.id);
       rows += `<div class="row ${d ? 'done' : ''}">
         <input type="checkbox" class="check" data-id="${p.id}" ${d ? 'checked' : ''} aria-label="Mark ${esc(p.title)} done">
-        <a class="name" href="${lcUrl(p.id)}" target="_blank" rel="noopener" title="${esc(p.title)}">${esc(p.title)}</a>
+        <a class="name" href="${esc(problemUrl(p))}" target="_blank" rel="noopener" title="${esc(p.title)}">${esc(p.title)}</a>
+        ${p.tuf ? '<span class="pill src" title="Opens on takeuforward.org">TUF</span>' : ''}
         ${p.tier ? `<span class="pill tier">${p.tier}</span>` : ''}
         ${p.diff ? `<span class="pill ${p.diff}">${p.diff}</span>` : ''}
         ${pid ? `<span class="who-done ${t ? '' : 'off'}" title="${t ? esc(nameOf(pid)) + ' solved this' : esc(nameOf(pid)) + ' has not solved this yet'}">${pInitial}</span>` : ''}
@@ -295,10 +299,10 @@ const TIER = { B: 'Basic', C: 'Core', P: 'Pro' };
 const dataReady = fetch('data/problems.json')
   .then((r) => r.json())
   .then((d) => {
-    // expand compact rows: [id, title, diff, tier, sectionIndex, sub?]
+    // expand compact rows: [id, title, diff, tier, sectionIndex, sub, tufSlug?]
     for (const s of d.sheets) {
-      s.items = s.rows.map(([id, title, diff, tier, sec, sub]) => ({
-        id, title, diff: DIFF[diff] || null, tier: TIER[tier] || null, section: s.sections[sec], sub: sub || null,
+      s.items = s.rows.map(([id, title, diff, tier, sec, sub, tuf]) => ({
+        id, title, diff: DIFF[diff] || null, tier: TIER[tier] || null, section: s.sections[sec], sub: sub || null, tuf: tuf || null,
       }));
     }
     state.data = d;

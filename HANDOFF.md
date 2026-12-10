@@ -5,7 +5,7 @@
 - Login is username + password. Username `x` = Supabase account `x@dsa.tejam.tech`.
 - Sign-up on the site ("New here? Create an account"): username (3–20 a-z/0-9/_) + password. Handled by Edge Function `signup` (`supabase/functions/signup/index.ts`, service role, `verify_jwt=false`), which creates a confirmed account and **closes after 2 accounts**. Tested: validation errors, dry run (2 slots left), CORS limited to dsa.tejam.tech + localhost:5500. The real create path runs on your first sign-up.
 - Database (Supabase `dsa-tracker`): only `@dsa.tejam.tech` accounts can read or write; each person writes only their own ticks. Verified by SQL impersonation (rolled back): member sees partner's row, can't delete it, outsider sees 0 rows.
-- Data: A2Z 274 (LeetCode-linked only), NeetCode 250; 134 shared.
+- Data: A2Z 438 (all; 164 link to takeuforward.org/practice/dsa/<slug>, marked TUF, no difficulty), NeetCode 250; 134 shared. Existing ticks kept (LeetCode ids unchanged).
 - Old Vercel copy (dsa-tracker-tan.vercel.app): to be deleted by Teja in the Vercel dashboard (Settings → General → Delete Project). Until then it runs the old email-signup version; signups there get no data access.
 
 ## Next steps (Teja)

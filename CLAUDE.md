@@ -1,11 +1,11 @@
 # DSA Tracker
 
-Shared checklist for Striver's A2Z (LeetCode-linked problems only) and NeetCode 250, used by Teja and his partner. Each problem opens on LeetCode; ticks sync live between the two accounts.
+Shared checklist for Striver's A2Z (all 438 problems) and NeetCode 250, used by Teja and his partner. Each problem opens on LeetCode, or on takeuforward.org when it has no LeetCode version (ids `tuf-<slug>`); ticks sync live between the two accounts.
 
 ## Layout
 - `index.html`, `style.css`, `app.js`, `config.js`: the whole site (static, no build step).
 - `data/problems.json`: compact problem data, built by `scripts/build-data.mjs` from `raw/*.txt`.
-- `raw/`: scraped source lists (neetcode.io NC250 tab; takeuforward A2Z sheet, LeetCode items only) + NeetCode's problemSiteData.json for difficulty lookup.
+- `raw/`: scraped source lists (neetcode.io NC250 tab; `a2z-all.txt` = every takeuforward A2Z practice problem: tufSlug|lcSlug|title|tier|step|sub) + NeetCode's problemSiteData.json for difficulty lookup.
 - `supabase/schema.sql`: tables `profiles`, `progress` + RLS (read all, write own rows) + realtime.
 - `test/`: `mock-supabase.js` + `make-dev.mjs` (builds `dev.html`, which swaps supabase-js for the mock via an import map).
 

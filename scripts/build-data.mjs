@@ -1,6 +1,6 @@
 // Builds data/problems.json from the scraped lists in raw/.
 // raw/nc250.txt : slug|title|E/M/H|pattern        (neetcode.io/practice, NeetCode 250 tab)
-// raw/a2z.txt   : slug|title|B/C/P|step|substep   (takeuforward.org A2Z sheet, LeetCode-linked items only)
+// raw/a2z-all.txt: takeuforward.org A2Z sheet, all 453 practice problems (see below)
 // raw/nc.json   : neetcode-gh/leetcode .problemSiteData.json (used only for LeetCode difficulty lookup)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -26,22 +26,26 @@ const nc250 = lines('raw/nc250.txt').map(([id, title, d, section]) => {
   return { id, title, diff: DIFF[d], section };
 });
 
+// raw/a2z-all.txt: tufSlug|leetcodeSlug(or empty)|title|B/C/P|step|substep — every practice problem in the sheet.
+// LeetCode problems use the LeetCode slug as id (shared with NC250); the rest link to takeuforward's
+// own problem page and get id "tuf-<slug>" (cleaned to fit the DB's [a-z0-9-] rule).
 const seen = new Set();
 const a2z = [];
-for (const [id, title, tier, step, sub] of lines('raw/a2z.txt')) {
+for (const [tuf, lc, title, tier, step, sub] of lines('raw/a2z-all.txt')) {
+  const id = lc || 'tuf-' + tuf.toLowerCase().replace(/[^a-z0-9-]/g, '').replace(/-+/g, '-');
   if (seen.has(id)) continue;
   seen.add(id);
-  a2z.push({ id, title, diff: lcDiff[id] || null, tier: TIER[tier], section: step, sub });
+  a2z.push({ id, title, diff: lc ? lcDiff[lc] || null : null, tier: TIER[tier], section: step, sub, tuf: lc ? null : tuf });
 }
 
-// Compact output: rows are [id, title, diff letter, tier letter, sectionIndex, sub]; app.js expands them.
+// Compact output: rows are [id, title, diff letter, tier letter, sectionIndex, sub, tufSlug?]; app.js expands them.
 const pack = (items) => {
   const sections = [...new Set(items.map((p) => p.section))];
   return {
     sections,
     rows: items.map((p) => {
-      const r = [p.id, p.title, p.diff ? p.diff[0] : '', p.tier ? p.tier[0] : '', sections.indexOf(p.section)];
-      if (p.sub) r.push(p.sub);
+      const r = [p.id, p.title, p.diff ? p.diff[0] : '', p.tier ? p.tier[0] : '', sections.indexOf(p.section), p.sub || ''];
+      if (p.tuf) r.push(p.tuf);
       return r;
     }),
   };
