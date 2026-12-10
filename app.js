@@ -32,35 +32,18 @@ const nameOf = (id) => state.profiles.get(id) || 'Partner';
 const currentSheet = () => state.data.sheets.find((s) => s.key === state.sheet) || state.data.sheets[0];
 
 // ---------- auth ----------
-let signUpMode = false;
-$('auth-toggle').onclick = (e) => {
-  e.preventDefault();
-  signUpMode = !signUpMode;
-  $('name-row').classList.toggle('hidden', !signUpMode);
-  $('auth-name').required = signUpMode;
-  $('auth-submit').textContent = signUpMode ? 'Create account' : 'Sign in';
-  $('auth-toggle').textContent = signUpMode ? 'Have an account? Sign in' : 'New here? Create an account';
-  $('auth-pass').autocomplete = signUpMode ? 'new-password' : 'current-password';
-  $('auth-msg').textContent = '';
-};
+// Two fixed accounts, created in the Supabase dashboard as <username>@dsa.tejam.tech.
+const DOMAIN = 'dsa.tejam.tech';
+const toEmail = (u) => (u.includes('@') ? u : `${u}@${DOMAIN}`);
+const fromEmail = (e) => (e || '').split('@')[0];
 
 $('auth-form').onsubmit = async (e) => {
   e.preventDefault();
-  const email = $('auth-email').value.trim();
-  const password = $('auth-pass').value;
+  const user = $('auth-user').value.trim().toLowerCase();
   const msg = $('auth-msg');
   msg.textContent = '…';
-  if (signUpMode) {
-    const display_name = $('auth-name').value.trim();
-    const { data, error } = await sb.auth.signUp({
-      email, password, options: { data: { display_name }, emailRedirectTo: location.origin + location.pathname },
-    });
-    if (error) return (msg.textContent = error.message);
-    if (!data.session) msg.textContent = 'Check your email and click the confirmation link, then sign in here.';
-  } else {
-    const { error } = await sb.auth.signInWithPassword({ email, password });
-    if (error) msg.textContent = error.message;
-  }
+  const { error } = await sb.auth.signInWithPassword({ email: toEmail(user), password: $('auth-pass').value });
+  msg.textContent = error ? (error.message === 'Invalid login credentials' ? 'Wrong username or password.' : error.message) : '';
 };
 
 $('signout').onclick = () => sb.auth.signOut();
@@ -260,7 +243,8 @@ document.addEventListener('visibilitychange', async () => {
 async function enterApp() {
   await loadProfiles();
   if (!state.profiles.has(state.me.id)) {
-    const metaName = state.me.user_metadata?.display_name?.trim();
+    const u = fromEmail(state.me.email);
+    const metaName = state.me.user_metadata?.display_name?.trim() || (u && u[0].toUpperCase() + u.slice(1));
     if (metaName) {
       const { error } = await sb.from('profiles').upsert({ id: state.me.id, display_name: metaName.slice(0, 30) });
       if (error) toast(error.message);

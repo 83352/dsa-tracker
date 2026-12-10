@@ -1,0 +1,16 @@
+# Runs on the VPS in ~/dsa-tracker; Traefik (file provider, ~/pangolin/config/traefik/dynamic_config.yml)
+# routes dsa.tejam.tech -> http://dsa-tracker:80 over the pangolin_frontend network.
+services:
+  dsa-tracker:
+    image: nginx:1.27-alpine
+    container_name: dsa-tracker
+    restart: unless-stopped
+    mem_limit: 64m
+    volumes:
+      - ./site:/usr/share/nginx/html:ro
+    networks:
+      - pangolin_frontend
+
+networks:
+  pangolin_frontend:
+    external: true

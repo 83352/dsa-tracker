@@ -1,23 +1,23 @@
 # HANDOFF: DSA Tracker (2026-12-10)
 
-## Done
-- Scraped NeetCode 250 (250 problems, 18 patterns) from neetcode.io and Striver A2Z from takeuforward.org (274 LeetCode-linked problems kept, 164 non-LeetCode dropped as requested). 134 problems are in both sheets and share one tick.
-- Supabase project `dsa-tracker` with `profiles` + `progress`, RLS (everyone signed in reads, each person writes only own rows), realtime on `progress`. Advisor scan: 0 issues.
-- Static site: email/password login, two tabs, per-section progress, scoreboard for both people, filters (search, difficulty, "partner done, me not"), live sync, mobile layout, light/dark.
-- Deployed: https://dsa-tracker-tan.vercel.app (live files hash-match local).
-
-## Verified
-- RLS via SQL impersonation (rolled back): user B sees both users' rows, deleted 0 of A's rows.
-- UI via `dev.html` mock: tick saves, partner tick appears live, counts update, filters work, 375px mobile OK.
-- Live page loads login form, no console errors.
-
-## Not yet verified
-- Real two-account flow on the live site (needs Teja + partner to sign up).
+## State
+- Live at **https://dsa.tejam.tech** (Oracle VPS vm-1): nginx container `dsa-tracker` in `~/dsa-tracker`, routed by Traefik's file provider (`~/pangolin/config/traefik/dynamic_config.yml`, backup `*.bak-dsa-20261210`). Let's Encrypt cert issued; HTTP redirects to HTTPS. Other sites (pangolin, catalogs) still 200.
+- Login is username + password. Username `x` = Supabase account `x@dsa.tejam.tech`. No signup on the site.
+- Database (Supabase `dsa-tracker`): only `@dsa.tejam.tech` accounts can read or write; each person writes only their own ticks. Verified by SQL impersonation (rolled back): member sees partner's row, can't delete it, outsider sees 0 rows.
+- Data: A2Z 274 (LeetCode-linked only), NeetCode 250; 134 shared.
+- Old Vercel copy (dsa-tracker-tan.vercel.app) still runs the previous email-signup version; outsiders who sign up there get no data access.
 
 ## Next steps (Teja)
-1. Supabase dashboard → Authentication → URL Configuration → Site URL = `https://dsa-tracker-tan.vercel.app` (otherwise the confirmation email link lands on localhost; the account still gets confirmed).
-2. Both sign up on the site, confirm email, sign in.
-3. Then Authentication → Sign In / Providers → turn off "Allow new users to sign up".
+1. Supabase dashboard → project dsa-tracker → Authentication → Users → Add user → Create new user:
+   email `<username>@dsa.tejam.tech`, a password, tick "Auto Confirm User". Do it twice (you + her).
+2. Sign in at dsa.tejam.tech with the username (part before @) and password. Display name defaults to the username.
+3. Optional: Authentication → Sign In / Providers → turn off "Allow new users to sign up".
+
+## Not yet verified
+- A real sign-in on the live site (needs the accounts from step 1).
+
+## Redeploy
+`bash deploy/deploy.sh` from the repo root (copies files, restarts container, hash-checks live files).
 
 ## Key files
-`app.js`, `index.html`, `style.css`, `config.js`, `data/problems.json`, `scripts/build-data.mjs`, `supabase/schema.sql`, `test/mock-supabase.js`, `CLAUDE.md`
+`app.js`, `index.html`, `style.css`, `config.js`, `data/problems.json`, `supabase/schema.sql`, `deploy/`, `test/mock-supabase.js`, `CLAUDE.md`

@@ -14,14 +14,10 @@
       <h1>DSA Tracker</h1>
       <p class="muted">Striver's A2Z + NeetCode 250, together.</p>
       <form id="auth-form">
-        <label id="name-row" class="hidden">Your name
-          <input id="auth-name" maxlength="30" autocomplete="nickname">
-        </label>
-        <label>Email <input id="auth-email" type="email" required autocomplete="email"></label>
-        <label>Password <input id="auth-pass" type="password" required minlength="6" autocomplete="current-password"></label>
-        <button id="auth-submit" type="submit">Sign in</button>
+        <label>Username <input id="auth-user" required autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+        <label>Password <input id="auth-pass" type="password" required autocomplete="current-password"></label>
+        <button type="submit">Sign in</button>
       </form>
-      <p class="muted small"><a href="#" id="auth-toggle">New here? Create an account</a></p>
       <p id="auth-msg" class="msg"></p>
     </div>
   </main>
