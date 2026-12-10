@@ -16,8 +16,10 @@
       <form id="auth-form">
         <label>Username <input id="auth-user" required autocomplete="username" autocapitalize="none" spellcheck="false"></label>
         <label>Password <input id="auth-pass" type="password" required autocomplete="current-password"></label>
-        <button type="submit">Sign in</button>
+        <label id="confirm-row" class="hidden">Confirm password <input id="auth-pass2" type="password" autocomplete="new-password"></label>
+        <button id="auth-submit" type="submit">Sign in</button>
       </form>
+      <p class="muted small"><a href="#" id="auth-toggle">New here? Create an account</a></p>
       <p id="auth-msg" class="msg"></p>
     </div>
   </main>

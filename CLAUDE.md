@@ -12,7 +12,7 @@ Shared checklist for Striver's A2Z (LeetCode-linked problems only) and NeetCode 
 ## Services
 - Supabase project `dsa-tracker` (ref `sxcpqberkijtjymsdgvt`, ap-south-1, free tier). Publishable key in `config.js` is public by design.
 - Hosting: https://dsa.tejam.tech on the Oracle VPS (`ubuntu@140.245.207.101`, ~/dsa-tracker, nginx container on network `pangolin_frontend`, route in Traefik's `dynamic_config.yml`). Deploy with `bash deploy/deploy.sh`.
-- Accounts: created by hand in the Supabase dashboard as `<username>@dsa.tejam.tech`; RLS (`public.is_member()`) only lets that domain in. Site has no signup.
+- Accounts: `<username>@dsa.tejam.tech`, created by the site's sign-up via Edge Function `signup` (capped at 2 accounts; deploy with the Supabase MCP `deploy_edge_function`, `verify_jwt: false`). RLS (`public.is_member()`) only lets that domain in.
 - Old Vercel copy (project `dsa-tracker`, dsa-tracker-tan.vercel.app) is stale; Teja is deleting it in the Vercel dashboard (the connector can't delete projects).
 
 ## Run / test

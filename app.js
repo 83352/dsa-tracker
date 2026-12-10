@@ -37,12 +37,42 @@ const DOMAIN = 'dsa.tejam.tech';
 const toEmail = (u) => (u.includes('@') ? u : `${u}@${DOMAIN}`);
 const fromEmail = (e) => (e || '').split('@')[0];
 
+let signUpMode = false;
+$('auth-toggle').onclick = (e) => {
+  e.preventDefault();
+  signUpMode = !signUpMode;
+  $('confirm-row').classList.toggle('hidden', !signUpMode);
+  $('auth-pass2').required = signUpMode;
+  $('auth-pass').autocomplete = signUpMode ? 'new-password' : 'current-password';
+  $('auth-submit').textContent = signUpMode ? 'Create account' : 'Sign in';
+  $('auth-toggle').textContent = signUpMode ? 'Have an account? Sign in' : 'New here? Create an account';
+  $('auth-msg').textContent = '';
+};
+
+// Sign-up goes through the "signup" Edge Function (supabase/functions/signup), which creates a
+// confirmed <username>@dsa.tejam.tech account and closes after two accounts exist.
+async function signUp(username, password) {
+  const res = await fetch(`${SUPABASE_URL}/functions/v1/signup`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY },
+    body: JSON.stringify({ username, password }),
+  });
+  const body = await res.json().catch(() => ({}));
+  return res.ok ? null : body.error || `Sign-up failed (${res.status}).`;
+}
+
 $('auth-form').onsubmit = async (e) => {
   e.preventDefault();
   const user = $('auth-user').value.trim().toLowerCase();
+  const password = $('auth-pass').value;
   const msg = $('auth-msg');
+  if (signUpMode && password !== $('auth-pass2').value) return (msg.textContent = 'Passwords do not match.');
   msg.textContent = '…';
-  const { error } = await sb.auth.signInWithPassword({ email: toEmail(user), password: $('auth-pass').value });
+  if (signUpMode) {
+    const err = await signUp(user, password).catch((x) => x.message);
+    if (err) return (msg.textContent = err);
+  }
+  const { error } = await sb.auth.signInWithPassword({ email: toEmail(user), password });
   msg.textContent = error ? (error.message === 'Invalid login credentials' ? 'Wrong username or password.' : error.message) : '';
 };
 
