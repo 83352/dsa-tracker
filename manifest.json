@@ -1,0 +1,17 @@
+{
+  "name": "DSA Tracker",
+  "short_name": "DSA Tracker",
+  "description": "Shared checklist for Striver's A2Z and NeetCode 250, ticked by two people and synced live.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f7f9f6",
+  "theme_color": "#f7f9f6",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

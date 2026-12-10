@@ -714,3 +714,8 @@ sb.auth.onAuthStateChange((_event, session) => {
   // run outside the auth callback (supabase-js recommends not awaiting inside it)
   setTimeout(boot, 0);
 });
+
+// Installable app: the service worker caches the site so it opens from the home screen, even offline.
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+}

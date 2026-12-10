@@ -5,6 +5,7 @@ Shared checklist for Striver's A2Z (all 453 problems) and NeetCode 250, used by 
 ## Layout
 - `index.html`, `style.css`, `app.js`, `config.js`: the whole site (static, no build step).
 - `data/problems.json`: compact problem data, built by `scripts/build-data.mjs` from `raw/*.txt`.
+- Installable app (PWA): `manifest.json`, `sw.js` (network-first for site files, cache-first for the pinned supabase-js CDN file, never caches Supabase API calls; bump `CACHE` in sw.js only if you change caching rules), `icons/` drawn by `scripts/make-icons.py`. The Claude Browser pane cannot register service workers on localhost; test the SW on the live site.
 - `raw/`: scraped source lists (neetcode.io NC250 tab; `a2z-all.txt` = every takeuforward A2Z practice problem: tufSlug|lcSlug|title|tier|step|sub) + NeetCode's problemSiteData.json for difficulty lookup.
 - `supabase/schema.sql`: tables `profiles`, `progress` + RLS (read all, write own rows) + realtime.
 - `test/`: `mock-supabase.js` + `make-dev.mjs` (builds `dev.html`, which swaps supabase-js for the mock via an import map). Mock flags: `?auth`, `?noname`, `?solo`, `?slow`, `?fail`; it stubs the signup fetch so dev never hits the real Edge Function.
