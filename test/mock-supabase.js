@@ -1,8 +1,19 @@
 // In-memory stand-in for supabase-js, used only by dev.html (built by test/make-dev.mjs).
 // Lets the UI be exercised without real accounts. window.__partner(id, done) simulates the partner ticking live.
+// URL flags (dev.html?auth&slow ...):
+//   auth    start signed out (any username/password signs in; password "wrong" fails)
+//   noname  no profile for "me" yet, so the name screen shows
+//   solo    no partner profile (partner has not signed up)
+//   slow    data loads take 1.5 s (loading state)
+//   fail    loading progress fails (error state); window.__failNext = true fails the next tick
+const flags = new URLSearchParams(location.search);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const delay = () => (flags.has('slow') ? wait(1500) : Promise.resolve());
+
 const ME = 'u-me', PARTNER = 'u-partner';
 const db = {
-  profiles: [{ id: ME, display_name: 'Teja' }, { id: PARTNER, display_name: 'Partner' }],
+  profiles: [{ id: ME, display_name: 'Teja' }, { id: PARTNER, display_name: 'Partner' }]
+    .filter((p) => !(flags.has('noname') && p.id === ME) && !(flags.has('solo') && p.id === PARTNER)),
   progress: [
     { user_id: ME, problem_id: 'two-sum' }, { user_id: ME, problem_id: 'valid-anagram' },
     { user_id: PARTNER, problem_id: 'two-sum' }, { user_id: PARTNER, problem_id: 'contains-duplicate' },
@@ -14,32 +25,71 @@ const emit = (table, eventType, row) =>
   listeners.filter((l) => l.table === table).forEach((l) => l.cb({ eventType, new: eventType === 'DELETE' ? {} : row, old: eventType === 'DELETE' ? row : {} }));
 
 function query(table) {
+  const result = async () => {
+    await delay();
+    if (flags.has('fail') && table === 'progress') return { data: null, error: { message: 'simulated network error' } };
+    return { data: [...db[table]], error: null };
+  };
   return {
-    select() { return { range: async () => ({ data: [...db[table]], error: null }), then: (r) => r({ data: [...db[table]], error: null }) }; },
+    select() { return { range: result, then: (ok, bad) => result().then(ok, bad) }; },
     async upsert(row) {
+      await wait(120);
+      if (window.__failNext) { window.__failNext = false; return { error: { message: 'simulated failure' } }; }
       const key = table === 'progress' ? (r) => r.user_id === row.user_id && r.problem_id === row.problem_id : (r) => r.id === row.id;
       if (!db[table].some(key)) db[table].push(row); else Object.assign(db[table].find(key), row);
-      if (window.__failNext) { window.__failNext = false; return { error: { message: 'simulated failure' } }; }
       return { error: null };
     },
     delete() {
-      return { async match(m) { db[table] = db[table].filter((r) => !Object.entries(m).every(([k, v]) => r[k] === v)); return { error: null }; } };
+      return {
+        async match(m) {
+          await wait(120);
+          if (window.__failNext) { window.__failNext = false; return { error: { message: 'simulated failure' } }; }
+          db[table] = db[table].filter((r) => !Object.entries(m).every(([k, v]) => r[k] === v));
+          return { error: null };
+        },
+      };
     },
   };
 }
 
+// The real sign-up posts to the "signup" Edge Function; never let dev.html reach it.
+const realFetch = window.fetch.bind(window);
+window.fetch = async (url, opts) => {
+  if (String(url).includes('/functions/v1/signup')) {
+    await wait(400);
+    const { username } = JSON.parse(opts.body);
+    if (!/^[a-z0-9_]{3,20}$/.test(username)) return new Response(JSON.stringify({ error: 'Username must be 3–20 characters: a–z, 0–9 or _.' }), { status: 400 });
+    if (username === 'taken') return new Response(JSON.stringify({ error: 'That username is taken.' }), { status: 409 });
+    return new Response(JSON.stringify({ ok: true }), { status: 200 });
+  }
+  return realFetch(url, opts);
+};
+
+let authCb = null;
+const session = () => ({ user: { id: ME, user_metadata: {} } });
 export function createClient() {
   return {
     auth: {
-      onAuthStateChange(cb) { setTimeout(() => cb('SIGNED_IN', { user: { id: ME, user_metadata: {} } }), 0); return { data: { subscription: { unsubscribe() {} } } }; },
-      async signOut() {}, async signInWithPassword() { return {}; }, async signUp() { return {}; },
+      onAuthStateChange(cb) {
+        authCb = cb;
+        setTimeout(() => cb(flags.has('auth') ? 'INITIAL_SESSION' : 'SIGNED_IN', flags.has('auth') ? null : session()), 0);
+        return { data: { subscription: { unsubscribe() {} } } };
+      },
+      async signOut() { setTimeout(() => authCb?.('SIGNED_OUT', null), 0); return {}; },
+      async signInWithPassword({ password }) {
+        await wait(500);
+        if (password === 'wrong') return { error: { message: 'Invalid login credentials' } };
+        setTimeout(() => authCb?.('SIGNED_IN', session()), 0);
+        return { error: null };
+      },
+      async signUp() { return {}; },
     },
     from: query,
     channel() {
       const ch = { on(_t, f, cb) { listeners.push({ table: f.table, cb }); return ch; }, subscribe() { return ch; } };
       return ch;
     },
-    removeChannel() {},
+    removeChannel() { listeners.length = 0; },
   };
 }
 

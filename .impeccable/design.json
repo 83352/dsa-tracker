@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-10T21:00:00+05:30",
+  "title": "Design System: DSA Tracker",
+  "extensions": {
+    "colorMeta": {
+      "stamp-green": { "role": "primary", "displayName": "Stamp Green (you)" },
+      "stamp-pink": { "role": "secondary", "displayName": "Stamp Pink (partner)" },
+      "chart-paper": { "role": "neutral", "displayName": "Chart Paper" },
+      "greenbar-band": { "role": "neutral", "displayName": "Greenbar Band" },
+      "signal-blue": { "role": "tertiary", "displayName": "Signal Blue (TUF, focus)" },
+      "night-coach": { "role": "neutral", "displayName": "Night Coach (dark ground)" }
+    },
+    "typographyMeta": {
+      "body": { "displayName": "Body", "purpose": "Rows, section names, controls." },
+      "figure": { "displayName": "Figure", "purpose": "Solved counts in the manifest; tabular." },
+      "label": { "displayName": "Label", "purpose": "Sub-step headings, uppercase." }
+    },
+    "shadows": [
+      { "name": "float", "value": "0 10px 30px -8px rgb(20 30 25 / 0.28), 0 2px 6px -2px rgb(20 30 25 / 0.18)", "purpose": "Gate panel and toast only." }
+    ],
+    "motion": [
+      { "name": "spring", "value": "linear(0, 0.034 1.3%, 0.14 2.9%, 0.31 4.9%, 0.53 7.6%, 0.74 10.7%, 0.88 14%, 0.97 17.6%, 1.02 21.6%, 1.04 26%, 1.035 31%, 1.015 38%, 1 46%, 0.996 56%, 1)", "purpose": "Stamps, seats, chevron, tab ink, FLIP glides." },
+      { "name": "out", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Fades and staggered entrances." },
+      { "name": "exit", "value": "cubic-bezier(0.4, 0, 1, 1)", "purpose": "Collapse and toast exit (faster than entry)." }
+    ],
+    "breakpoints": [
+      { "name": "phone", "value": "720px" },
+      { "name": "wide", "value": "900px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Berth",
+      "kind": "custom",
+      "refersTo": "berth-mine",
+      "description": "A stampable cell: yours (checkbox) or your partner's (read-only, shows their initial).",
+      "html": "<span class=\"ds-berth\"></span> <span class=\"ds-berth on\">&#10003;</span> <span class=\"ds-berth pt\">P</span>",
+      "css": ".ds-berth{display:inline-grid;place-items:center;width:22px;height:22px;border:1.5px solid #c2ccc3;border-radius:5px;background:#fff;font:800 11px system-ui;color:#fff;vertical-align:middle}.ds-berth.on{background:#16975a;border-color:transparent}.ds-berth.pt{background:#d8387a;border-color:transparent}"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Gate actions (sign in, create account, continue).",
+      "html": "<button class=\"ds-btn\">Sign in</button>",
+      "css": ".ds-btn{min-height:46px;padding:0 20px;border:0;border-radius:8px;background:#17201b;color:#f7f9f6;font:600 15px system-ui}"
+    }
+  ],
+  "narrative": {
+    "northStar": "A two-passenger reservation chart",
+    "overview": "Every problem is a printed line with two berths, yours and your partner's, stamped as you solve. Light theme is chart paper with greenbar bands; dark theme is the same chart in a night coach.",
+    "keyCharacteristics": ["Stamped berths", "Seat map of the whole sheet", "Greenbar row banding", "Tabular figures"],
+    "rules": [{ "name": "Two inks", "body": "Green and pink are the two people, never status or decoration.", "section": "colors" }],
+    "dos": ["Update rows in place so focus survives a tick", "Keep touch targets at 44px or more"],
+    "donts": ["No gradients, glass, glows, pills or nested cards", "No costume of the chart (dot-matrix fonts, ticket stubs)"]
+  }
+}

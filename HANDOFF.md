@@ -1,22 +1,26 @@
 # HANDOFF: DSA Tracker (2026-12-10)
 
 ## State
-- Live at **https://dsa.tejam.tech** (Oracle VPS vm-1): nginx container `dsa-tracker` in `~/dsa-tracker`, routed by Traefik's file provider (`~/pangolin/config/traefik/dynamic_config.yml`, backup `*.bak-dsa-20261210`). Let's Encrypt cert issued; HTTP redirects to HTTPS. Other sites (pangolin, catalogs) still 200.
-- Login is username + password. Username `x` = Supabase account `x@dsa.tejam.tech`.
-- Sign-up on the site ("New here? Create an account"): username (3–20 a-z/0-9/_) + password. Handled by Edge Function `signup` (`supabase/functions/signup/index.ts`, service role, `verify_jwt=false`), which creates a confirmed account and **closes after 2 accounts**. Tested: validation errors, dry run (2 slots left), CORS limited to dsa.tejam.tech + localhost:5500. The real create path runs on your first sign-up.
-- Database (Supabase `dsa-tracker`): only `@dsa.tejam.tech` accounts can read or write; each person writes only their own ticks. Verified by SQL impersonation (rolled back): member sees partner's row, can't delete it, outsider sees 0 rows.
-- Data: A2Z 438 (all; 164 link to takeuforward.org/practice/dsa/<slug>, marked TUF, no difficulty), NeetCode 250; 134 shared. Existing ticks kept (LeetCode ids unchanged).
-- Old Vercel copy (dsa-tracker-tan.vercel.app): to be deleted by Teja in the Vercel dashboard (Settings → General → Delete Project). Until then it runs the old email-signup version; signups there get no data access.
-
-## Next steps (Teja)
-1. Both of you: open dsa.tejam.tech → "New here? Create an account" → pick username + password.
-2. To allow a third account later, raise `MAX_USERS` in the function and redeploy it; to free a slot, delete a user in Supabase → Authentication → Users.
+- Live at **https://dsa.tejam.tech** (Oracle VPS vm-1, nginx container `dsa-tracker`, Traefik route). Redesign deployed 2026-12-10, hashes verified; live sign-in screen loads with the real backend.
+- **Redesign done** ("reservation chart" direction, chosen by Teja via Impeccable): each problem row has two berth cells (you green, partner pink) that stamp in; a seat map shows the whole sheet for both of you (tap a section group to jump); sections show both tallies + a two-track extent bar; greenbar row banding; dark/light follow the system.
+- New behaviour: ticks update rows in place (keyboard focus survives); a partner's live tick tints its row until you've seen it, plus a toast; first visit opens section 1; loading, error (with retry) and empty-filter states; `/` focuses search, Esc clears; tabs use arrow keys.
+- Motion: spring stamps, FLIP section expand/collapse (interruptible), staggered entrances; transform/opacity only; reduced motion keeps short fades only. Measured 3–6 ms per section toggle and ~2.6 ms per tick with all 438 rows open.
+- Accounts: username + password; sign-up via Edge Function `signup`, capped at 2 accounts.
 
 ## Not yet verified
-- A real sign-in on the live site (needs the accounts from step 1).
+- A real sign-in / sign-up on the live site (needs your accounts).
+- Real 60fps on a phone: the in-app browser pane throttles frames, so only main-thread cost was measured.
+- The reduced-motion path was not checked visually (the pane can't emulate it).
+
+## Next steps (Teja)
+1. Both of you: open dsa.tejam.tech → "Create an account".
+2. Open it on your phone once and tick something to check the feel.
+
+## Test locally
+`node test/make-dev.mjs`, serve the folder on 5500, open `/dev.html`. Flags: `?auth` (signed out), `?noname`, `?solo`, `?slow`, `?fail`. `__partner(id)` = partner tick; `__failNext = true` = next save fails.
 
 ## Redeploy
-`bash deploy/deploy.sh` from the repo root (copies files, restarts container, hash-checks live files).
+`bash deploy/deploy.sh` from the repo root.
 
 ## Key files
-`app.js`, `index.html`, `style.css`, `config.js`, `data/problems.json`, `supabase/schema.sql`, `deploy/`, `test/mock-supabase.js`, `CLAUDE.md`
+`app.js`, `index.html`, `style.css`, `DESIGN.md`, `PRODUCT.md`, `.impeccable/surfaces/index-html.md` (direction contract), `test/mock-supabase.js`, `CLAUDE.md`

@@ -2,70 +2,132 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>DSA Tracker</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✅</text></svg>">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f7f9f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0d1424" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='8' width='12' height='16' rx='2.5' fill='%2318a265'/%3E%3Crect x='17' y='8' width='12' height='16' rx='2.5' fill='%23e04887'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <!-- Sign in -->
-  <main id="auth" class="auth hidden">
-    <div class="card">
-      <h1>DSA Tracker</h1>
-      <p class="muted">Striver's A2Z + NeetCode 250, together.</p>
-      <form id="auth-form">
-        <label>Username <input id="auth-user" required autocomplete="username" autocapitalize="none" spellcheck="false"></label>
-        <label>Password <input id="auth-pass" type="password" required autocomplete="current-password"></label>
-        <label id="confirm-row" class="hidden">Confirm password <input id="auth-pass2" type="password" autocomplete="new-password"></label>
-        <button id="auth-submit" type="submit">Sign in</button>
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3.5 8.4 6.6 11.3 12.5 4.9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-out" viewBox="0 0 16 16"><path d="M6 3.5h6.5V10M12.2 3.8 4 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.25" fill="none" stroke="currentColor" stroke-width="1.75"/><path d="m10.2 10.2 3.3 3.3" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></symbol>
+    <symbol id="i-down" viewBox="0 0 16 16"><path d="M4 6.25 8 10.25 12 6.25" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </svg>
+
+  <!-- Starting up -->
+  <main id="boot" class="boot" aria-busy="true">
+    <div class="mark" aria-hidden="true"><i class="me"></i><i class="pt"></i></div>
+    <p class="boot-label">Opening the chart…</p>
+  </main>
+
+  <!-- Sign in / create account -->
+  <main id="auth" class="gate hidden">
+    <div class="gate-inner">
+      <div class="wordmark"><span class="mark" aria-hidden="true"><i class="me"></i><i class="pt"></i></span>DSA Tracker</div>
+      <h1 id="auth-title">Sign in</h1>
+      <p class="lede">Striver's A2Z and NeetCode 250, ticked off together.</p>
+      <form id="auth-form" novalidate>
+        <div class="field">
+          <label for="auth-user">Username</label>
+          <input id="auth-user" name="username" required autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="user-hint">
+          <p id="user-hint" class="hint hidden">3–20 characters: lowercase letters, numbers or _</p>
+        </div>
+        <div class="field">
+          <label for="auth-pass">Password</label>
+          <input id="auth-pass" name="password" type="password" required autocomplete="current-password">
+        </div>
+        <div id="confirm-row" class="field hidden">
+          <label for="auth-pass2">Confirm password</label>
+          <input id="auth-pass2" name="password2" type="password" autocomplete="new-password">
+        </div>
+        <p id="auth-msg" class="form-msg" role="alert"></p>
+        <button id="auth-submit" class="btn primary" type="submit">Sign in</button>
       </form>
-      <p class="muted small"><a href="#" id="auth-toggle">New here? Create an account</a></p>
-      <p id="auth-msg" class="msg"></p>
+      <p class="switch"><span id="auth-switch-text">New here?</span> <button type="button" id="auth-toggle" class="link">Create an account</button></p>
     </div>
   </main>
 
   <!-- Pick a display name (first login) -->
-  <main id="name" class="auth hidden">
-    <div class="card">
+  <main id="name" class="gate hidden">
+    <div class="gate-inner">
+      <div class="wordmark"><span class="mark" aria-hidden="true"><i class="me"></i><i class="pt"></i></span>DSA Tracker</div>
       <h1>What should we call you?</h1>
+      <p class="lede">Your partner sees this name next to your progress.</p>
       <form id="name-form">
-        <label>Name <input id="name-input" maxlength="30" required></label>
-        <button type="submit">Save</button>
+        <div class="field">
+          <label for="name-input">Display name</label>
+          <input id="name-input" maxlength="30" required autocomplete="nickname">
+        </div>
+        <p id="name-msg" class="form-msg" role="alert"></p>
+        <button class="btn primary" type="submit">Continue</button>
       </form>
+    </div>
+  </main>
+
+  <!-- Could not load -->
+  <main id="fail" class="gate hidden">
+    <div class="gate-inner">
+      <div class="wordmark"><span class="mark" aria-hidden="true"><i class="me"></i><i class="pt"></i></span>DSA Tracker</div>
+      <h1>The chart didn't load</h1>
+      <p class="lede" id="fail-msg">Check your connection, then try again.</p>
+      <div class="row-actions">
+        <button id="fail-retry" class="btn primary" type="button">Try again</button>
+        <button id="fail-signout" class="btn" type="button">Sign out</button>
+      </div>
     </div>
   </main>
 
   <!-- App -->
   <div id="app" class="hidden">
     <header class="top">
-      <div class="brand">DSA Tracker</div>
-      <nav id="tabs" class="tabs"></nav>
-      <button id="signout" class="ghost small">Sign out</button>
+      <div class="top-inner">
+        <div class="wordmark"><span class="mark" aria-hidden="true"><i class="me"></i><i class="pt"></i></span><span class="wm-text">DSA Tracker</span></div>
+        <nav class="tabs" id="tabs" role="tablist" aria-label="Problem sheet"></nav>
+        <button id="signout" class="btn quiet" type="button">Sign out</button>
+      </div>
     </header>
 
-    <section id="scoreboard" class="scoreboard"></section>
+    <div class="page">
+      <section class="manifest" id="manifest" aria-label="Progress"></section>
 
-    <section class="filters">
-      <input id="search" type="search" placeholder="Search problems…">
-      <select id="f-diff">
-        <option value="">All difficulties</option>
-        <option>Easy</option><option>Medium</option><option>Hard</option>
-      </select>
-      <select id="f-status">
-        <option value="">All problems</option>
-        <option value="todo">Not done by me</option>
-        <option value="mine">Done by me</option>
-        <option value="partner">Partner done, me not</option>
-        <option value="both">Done by both</option>
-      </select>
-      <button id="toggle-all" class="ghost small">Expand all</button>
-    </section>
+      <section class="filters" aria-label="Filter problems">
+        <div class="search">
+          <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+          <input id="search" type="search" placeholder="Search problems" aria-label="Search problems" autocomplete="off" spellcheck="false">
+          <kbd class="kbd" aria-hidden="true">/</kbd>
+        </div>
+        <div class="select">
+          <select id="f-diff" aria-label="Difficulty">
+            <option value="">Any difficulty</option>
+            <option>Easy</option><option>Medium</option><option>Hard</option>
+          </select>
+          <svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>
+        </div>
+        <div class="select">
+          <select id="f-status" aria-label="Status">
+            <option value="">All problems</option>
+            <option value="todo">Not done by me</option>
+            <option value="mine">Done by me</option>
+            <option value="partner">Partner done, me not</option>
+            <option value="both">Done by both</option>
+          </select>
+          <svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>
+        </div>
+        <button id="toggle-all" class="btn" type="button">Expand all</button>
+      </section>
+      <p id="result-count" class="result-count" aria-live="polite"></p>
 
-    <main id="list" class="list"></main>
-    <p class="foot muted small">Problems open on LeetCode, or on takeuforward when marked TUF. Ticks sync live between you two.</p>
+      <main id="list" class="list"></main>
+      <footer class="foot">Problems open on LeetCode, or on takeuforward where marked <span class="tuf">TUF</span>. Ticks sync live between you two.</footer>
+    </div>
   </div>
 
-  <div id="toast" class="toast hidden"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <script type="module" src="app.js"></script>
 </body>
 </html>

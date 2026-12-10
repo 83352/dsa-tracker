@@ -7,7 +7,8 @@ Shared checklist for Striver's A2Z (all 438 problems) and NeetCode 250, used by 
 - `data/problems.json`: compact problem data, built by `scripts/build-data.mjs` from `raw/*.txt`.
 - `raw/`: scraped source lists (neetcode.io NC250 tab; `a2z-all.txt` = every takeuforward A2Z practice problem: tufSlug|lcSlug|title|tier|step|sub) + NeetCode's problemSiteData.json for difficulty lookup.
 - `supabase/schema.sql`: tables `profiles`, `progress` + RLS (read all, write own rows) + realtime.
-- `test/`: `mock-supabase.js` + `make-dev.mjs` (builds `dev.html`, which swaps supabase-js for the mock via an import map).
+- `test/`: `mock-supabase.js` + `make-dev.mjs` (builds `dev.html`, which swaps supabase-js for the mock via an import map). Mock flags: `?auth`, `?noname`, `?solo`, `?slow`, `?fail`; it stubs the signup fetch so dev never hits the real Edge Function.
+- `DESIGN.md` (+ `.impeccable/design.json`): the design system ("reservation chart": green = you, pink = partner, berth cells, seat map). `PRODUCT.md`: product facts. `.impeccable/surfaces/index-html.md`: the direction contract. Design work uses the Impeccable skill (installed in `Desktop/design-project/.claude/skills/impeccable`; its launcher works when run from this folder).
 
 ## Services
 - Supabase project `dsa-tracker` (ref `sxcpqberkijtjymsdgvt`, ap-south-1, free tier). Publishable key in `config.js` is public by design.
@@ -20,5 +21,6 @@ Shared checklist for Striver's A2Z (all 438 problems) and NeetCode 250, used by 
 - Local: `python -m http.server 5500` in this folder; open `/index.html` (real backend) or `/dev.html` after `node test/make-dev.mjs` (mock backend, `window.__partner('two-sum')` simulates a partner tick).
 
 ## Conventions
+- UI: ticks update rows in place (never re-render the list; keyboard focus must survive); animate only transform/opacity; honour prefers-reduced-motion; green/pink only ever mean the two people.
 - Problem id = LeetCode slug; a problem in both sheets shares one tick.
 - Never type real credentials into the site from automation; test UI via `dev.html`, test RLS via SQL impersonation in a rolled-back transaction.
