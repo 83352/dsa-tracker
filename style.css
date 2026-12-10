@@ -227,7 +227,6 @@ input[type="search"]::-webkit-search-cancel-button { display: none; }
 .seat.m::before, .seat.p::after { opacity: 1; transform: none; }
 .seatmap.solo .seat::after { display: none; }
 .seat.fresh { box-shadow: 0 0 0 1.5px var(--pt); overflow: visible; }
-.sm-coach:hover .seat { background: var(--rule-2); }
 .seat-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; font-size: 12px; color: var(--ink-2); }
 .seat-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .lg { width: 7px; height: 8px; border-radius: 2px 2px 0 0; background: var(--me); }
@@ -243,12 +242,12 @@ input[type="search"]::-webkit-search-cancel-button { display: none; }
 
 /* filters */
 .filters { display: flex; flex-wrap: wrap; gap: 8px; padding: 16px 0 12px; }
-.search { position: relative; flex: 1 1 260px; display: flex; align-items: center; }
+.search { position: relative; flex: 1 1 200px; display: flex; align-items: center; }
 .search .icon { position: absolute; left: 12px; color: var(--ink-3); pointer-events: none; }
 .search input { padding-left: 36px; padding-right: 36px; }
 .search .kbd { position: absolute; right: 10px; pointer-events: none; }
 .search input:focus ~ .kbd, .search input:not(:placeholder-shown) ~ .kbd { opacity: 0; }
-.select { position: relative; flex: 0 1 190px; display: flex; align-items: center; }
+.select { position: relative; flex: 0 1 172px; display: flex; align-items: center; }
 .select select { appearance: none; padding-right: 34px; cursor: pointer; }
 .select .icon { position: absolute; right: 10px; color: var(--ink-2); pointer-events: none; }
 .result-count { font-size: 13px; color: var(--ink-2); min-height: 0; padding-bottom: 4px; }
@@ -262,7 +261,6 @@ input[type="search"]::-webkit-search-cancel-button { display: none; }
   width: 100%; display: grid; grid-template-columns: 16px 26px minmax(0, 1fr) auto; align-items: center; column-gap: 10px;
   min-height: 52px; padding: 8px 4px; border: 0; background: none; text-align: left; border-radius: 5px;
 }
-.coach-toggle:hover .cname { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--rule-2); }
 .coach-toggle:focus-visible { outline-offset: -2px; }
 .chev { width: 16px; height: 16px; color: var(--ink-2); transition: transform 300ms var(--spring); }
 .coach-toggle[aria-expanded="true"] .chev { transform: rotate(90deg); }
@@ -295,7 +293,6 @@ input[type="search"]::-webkit-search-cancel-button { display: none; }
 .list.solo .line { grid-template-columns: 26px minmax(0, 1fr) auto; }
 /* greenbar: three lines plain, three lines banded */
 .line:nth-of-type(6n+4), .line:nth-of-type(6n+5), .line:nth-of-type(6n+6) { background: var(--band); }
-.line:hover { background: var(--hover); }
 .line.fresh { background: var(--pt-wash); }
 
 .berth { position: relative; display: grid; place-items: center; align-self: stretch; }
@@ -327,7 +324,6 @@ input[type="search"]::-webkit-search-cancel-button { display: none; }
 .berth.pt .cell { border-style: dashed; background: transparent; }
 .line.theirs .berth.pt .cell { border-style: solid; border-color: transparent; }
 .line.mine .berth.me .cell { border-color: transparent; }
-.berth.me:hover .cell { border-color: var(--me); }
 .tick { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .tick:focus-visible + .cell { outline: 2px solid var(--focus); outline-offset: 2px; }
 .line.fresh .berth.pt .cell { animation: ping 1.2s var(--out) 2; }
@@ -338,10 +334,9 @@ input[type="search"]::-webkit-search-cancel-button { display: none; }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   text-decoration: none; font-size: 15px;
 }
-.pname:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--rule-2); }
 .pname:focus-visible { outline-offset: -2px; border-radius: 5px; }
 .out { width: 12px; height: 12px; margin-left: 6px; vertical-align: -1px; color: var(--ink-3); opacity: 0; transition: opacity 140ms; }
-.pname:hover .out, .pname:focus-visible .out { opacity: 1; }
+.pname:focus-visible .out { opacity: 1; }
 .line.mine .pname { color: var(--ink-2); }
 
 .meta { display: grid; grid-template-columns: 28px 34px 82px; align-items: center; column-gap: 10px; font-size: 12px; color: var(--ink-2); white-space: nowrap; }
@@ -411,4 +406,14 @@ input[type="search"]::-webkit-search-cancel-button { display: none; }
   }
   .berth .cell::before, .stamp, .seat::before, .seat::after { transform: none !important; }
   .boot .mark i { animation: none; }
+}
+
+/* hover only where a pointer can actually hover (no sticky hover after a tap on phones) */
+@media (hover: hover) {
+  .sm-coach:hover .seat { background: var(--rule-2); }
+  .coach-toggle:hover .cname { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--rule-2); }
+  .line:hover { background: var(--hover); }
+  .berth.me:hover .cell { border-color: var(--me); }
+  .pname:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--rule-2); }
+  .pname:hover .out { opacity: 1; }
 }
