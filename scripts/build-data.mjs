@@ -1,0 +1,61 @@
+// Builds data/problems.json from the scraped lists in raw/.
+// raw/nc250.txt : slug|title|E/M/H|pattern        (neetcode.io/practice, NeetCode 250 tab)
+// raw/a2z.txt   : slug|title|B/C/P|step|substep   (takeuforward.org A2Z sheet, LeetCode-linked items only)
+// raw/nc.json   : neetcode-gh/leetcode .problemSiteData.json (used only for LeetCode difficulty lookup)
+import fs from 'node:fs';
+import path from 'node:path';
+
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/(\w:)/, '$1')), '..');
+const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
+const lines = (f) => read(f).split(/\r?\n/).filter(Boolean).map((l) => l.split('|').map((s) => s.trim()));
+
+const DIFF = { E: 'Easy', M: 'Medium', H: 'Hard' };
+const TIER = { B: 'Basic', C: 'Core', P: 'Pro' };
+
+// LeetCode difficulty lookup from NeetCode's full problem list
+const lcDiff = {};
+try {
+  for (const p of JSON.parse(read('raw/nc.json'))) {
+    const slug = p.link.replace(/\/$/, '');
+    lcDiff[slug] = p.difficulty;
+  }
+} catch { /* optional */ }
+
+const nc250 = lines('raw/nc250.txt').map(([id, title, d, section]) => {
+  lcDiff[id] = DIFF[d];
+  return { id, title, diff: DIFF[d], section };
+});
+
+const seen = new Set();
+const a2z = [];
+for (const [id, title, tier, step, sub] of lines('raw/a2z.txt')) {
+  if (seen.has(id)) continue;
+  seen.add(id);
+  a2z.push({ id, title, diff: lcDiff[id] || null, tier: TIER[tier], section: step, sub });
+}
+
+// Compact output: rows are [id, title, diff letter, tier letter, sectionIndex, sub]; app.js expands them.
+const pack = (items) => {
+  const sections = [...new Set(items.map((p) => p.section))];
+  return {
+    sections,
+    rows: items.map((p) => {
+      const r = [p.id, p.title, p.diff ? p.diff[0] : '', p.tier ? p.tier[0] : '', sections.indexOf(p.section)];
+      if (p.sub) r.push(p.sub);
+      return r;
+    }),
+  };
+};
+const out = {
+  generated: new Date().toISOString().slice(0, 10),
+  sheets: [
+    { key: 'a2z', name: "Striver's A2Z", ...pack(a2z) },
+    { key: 'nc250', name: 'NeetCode 250', ...pack(nc250) },
+  ],
+};
+fs.writeFileSync(path.join(root, 'data/problems.json'), JSON.stringify(out));
+
+const both = a2z.filter((p) => nc250.some((q) => q.id === p.id)).length;
+console.log(`A2Z: ${a2z.length} (with LC difficulty: ${a2z.filter((p) => p.diff).length})`);
+console.log(`NC250: ${nc250.length}`);
+console.log(`In both sheets: ${both}; unique overall: ${a2z.length + nc250.length - both}`);

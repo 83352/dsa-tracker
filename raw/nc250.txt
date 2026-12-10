@@ -1,0 +1,250 @@
+concatenation-of-array|Concatenation of Array|E|Arrays & Hashing
+contains-duplicate|Contains Duplicate|E|Arrays & Hashing
+valid-anagram|Valid Anagram|E|Arrays & Hashing
+two-sum|Two Sum|E|Arrays & Hashing
+longest-common-prefix|Longest Common Prefix|E|Arrays & Hashing
+group-anagrams|Group Anagrams|M|Arrays & Hashing
+remove-element|Remove Element|E|Arrays & Hashing
+majority-element|Majority Element|E|Arrays & Hashing
+design-hashset|Design HashSet|E|Arrays & Hashing
+design-hashmap|Design HashMap|E|Arrays & Hashing
+sort-an-array|Sort an Array|M|Arrays & Hashing
+sort-colors|Sort Colors|M|Arrays & Hashing
+top-k-frequent-elements|Top K Frequent Elements|M|Arrays & Hashing
+encode-and-decode-strings|Encode and Decode Strings|M|Arrays & Hashing
+range-sum-query-2d-immutable|Range Sum Query 2D Immutable|M|Arrays & Hashing
+product-of-array-except-self|Product of Array Except Self|M|Arrays & Hashing
+valid-sudoku|Valid Sudoku|M|Arrays & Hashing
+longest-consecutive-sequence|Longest Consecutive Sequence|M|Arrays & Hashing
+best-time-to-buy-and-sell-stock-ii|Best Time to Buy And Sell Stock II|M|Arrays & Hashing
+majority-element-ii|Majority Element II|M|Arrays & Hashing
+subarray-sum-equals-k|Subarray Sum Equals K|M|Arrays & Hashing
+first-missing-positive|First Missing Positive|H|Arrays & Hashing
+reverse-string|Reverse String|E|Two Pointers
+valid-palindrome|Valid Palindrome|E|Two Pointers
+valid-palindrome-ii|Valid Palindrome II|E|Two Pointers
+merge-strings-alternately|Merge Strings Alternately|E|Two Pointers
+merge-sorted-array|Merge Sorted Array|E|Two Pointers
+remove-duplicates-from-sorted-array|Remove Duplicates From Sorted Array|E|Two Pointers
+two-sum-ii-input-array-is-sorted|Two Sum II Input Array Is Sorted|M|Two Pointers
+3sum|3Sum|M|Two Pointers
+4sum|4Sum|M|Two Pointers
+rotate-array|Rotate Array|M|Two Pointers
+container-with-most-water|Container With Most Water|M|Two Pointers
+boats-to-save-people|Boats to Save People|M|Two Pointers
+trapping-rain-water|Trapping Rain Water|H|Two Pointers
+contains-duplicate-ii|Contains Duplicate II|E|Sliding Window
+best-time-to-buy-and-sell-stock|Best Time to Buy And Sell Stock|E|Sliding Window
+longest-substring-without-repeating-characters|Longest Substring Without Repeating Characters|M|Sliding Window
+longest-repeating-character-replacement|Longest Repeating Character Replacement|M|Sliding Window
+permutation-in-string|Permutation In String|M|Sliding Window
+minimum-size-subarray-sum|Minimum Size Subarray Sum|M|Sliding Window
+find-k-closest-elements|Find K Closest Elements|M|Sliding Window
+minimum-window-substring|Minimum Window Substring|H|Sliding Window
+sliding-window-maximum|Sliding Window Maximum|H|Sliding Window
+binary-search|Binary Search|E|Binary Search
+search-insert-position|Search Insert Position|E|Binary Search
+guess-number-higher-or-lower|Guess Number Higher Or Lower|E|Binary Search
+sqrtx|Sqrt(x)|E|Binary Search
+search-a-2d-matrix|Search a 2D Matrix|M|Binary Search
+koko-eating-bananas|Koko Eating Bananas|M|Binary Search
+capacity-to-ship-packages-within-d-days|Capacity to Ship Packages Within D Days|M|Binary Search
+find-minimum-in-rotated-sorted-array|Find Minimum In Rotated Sorted Array|M|Binary Search
+search-in-rotated-sorted-array|Search In Rotated Sorted Array|M|Binary Search
+search-in-rotated-sorted-array-ii|Search In Rotated Sorted Array II|M|Binary Search
+time-based-key-value-store|Time Based Key Value Store|M|Binary Search
+split-array-largest-sum|Split Array Largest Sum|H|Binary Search
+median-of-two-sorted-arrays|Median of Two Sorted Arrays|H|Binary Search
+find-in-mountain-array|Find in Mountain Array|H|Binary Search
+reverse-linked-list|Reverse Linked List|E|Linked List
+merge-two-sorted-lists|Merge Two Sorted Lists|E|Linked List
+linked-list-cycle|Linked List Cycle|E|Linked List
+reorder-list|Reorder List|M|Linked List
+remove-nth-node-from-end-of-list|Remove Nth Node From End of List|M|Linked List
+copy-list-with-random-pointer|Copy List With Random Pointer|M|Linked List
+add-two-numbers|Add Two Numbers|M|Linked List
+find-the-duplicate-number|Find The Duplicate Number|M|Linked List
+reverse-linked-list-ii|Reverse Linked List II|M|Linked List
+design-circular-queue|Design Circular Queue|M|Linked List
+lru-cache|LRU Cache|M|Linked List
+lfu-cache|LFU Cache|H|Linked List
+merge-k-sorted-lists|Merge K Sorted Lists|H|Linked List
+reverse-nodes-in-k-group|Reverse Nodes In K Group|H|Linked List
+baseball-game|Baseball Game|E|Stack
+valid-parentheses|Valid Parentheses|E|Stack
+implement-stack-using-queues|Implement Stack Using Queues|E|Stack
+implement-queue-using-stacks|Implement Queue using Stacks|E|Stack
+min-stack|Min Stack|M|Stack
+evaluate-reverse-polish-notation|Evaluate Reverse Polish Notation|M|Stack
+asteroid-collision|Asteroid Collision|M|Stack
+daily-temperatures|Daily Temperatures|M|Stack
+online-stock-span|Online Stock Span|M|Stack
+car-fleet|Car Fleet|M|Stack
+simplify-path|Simplify Path|M|Stack
+decode-string|Decode String|M|Stack
+maximum-frequency-stack|Maximum Frequency Stack|H|Stack
+largest-rectangle-in-histogram|Largest Rectangle In Histogram|H|Stack
+binary-tree-inorder-traversal|Binary Tree Inorder Traversal|E|Trees
+binary-tree-preorder-traversal|Binary Tree Preorder Traversal|E|Trees
+binary-tree-postorder-traversal|Binary Tree Postorder Traversal|E|Trees
+invert-binary-tree|Invert Binary Tree|E|Trees
+maximum-depth-of-binary-tree|Maximum Depth of Binary Tree|E|Trees
+diameter-of-binary-tree|Diameter of Binary Tree|E|Trees
+balanced-binary-tree|Balanced Binary Tree|E|Trees
+same-tree|Same Tree|E|Trees
+subtree-of-another-tree|Subtree of Another Tree|E|Trees
+lowest-common-ancestor-of-a-binary-search-tree|Lowest Common Ancestor of a Binary Search Tree|M|Trees
+insert-into-a-binary-search-tree|Insert into a Binary Search Tree|M|Trees
+delete-node-in-a-bst|Delete Node in a BST|M|Trees
+binary-tree-level-order-traversal|Binary Tree Level Order Traversal|M|Trees
+binary-tree-right-side-view|Binary Tree Right Side View|M|Trees
+construct-quad-tree|Construct Quad Tree|M|Trees
+count-good-nodes-in-binary-tree|Count Good Nodes In Binary Tree|M|Trees
+validate-binary-search-tree|Validate Binary Search Tree|M|Trees
+kth-smallest-element-in-a-bst|Kth Smallest Element In a Bst|M|Trees
+construct-binary-tree-from-preorder-and-inorder-traversal|Construct Binary Tree From Preorder And Inorder Traversal|M|Trees
+house-robber-iii|House Robber III|M|Trees
+delete-leaves-with-a-given-value|Delete Leaves With a Given Value|M|Trees
+binary-tree-maximum-path-sum|Binary Tree Maximum Path Sum|H|Trees
+serialize-and-deserialize-binary-tree|Serialize And Deserialize Binary Tree|H|Trees
+implement-trie-prefix-tree|Implement Trie Prefix Tree|M|Tries
+design-add-and-search-words-data-structure|Design Add And Search Words Data Structure|M|Tries
+extra-characters-in-a-string|Extra Characters in a String|M|Tries
+word-search-ii|Word Search II|H|Tries
+sum-of-all-subset-xor-totals|Sum of All Subsets XOR Total|E|Backtracking
+subsets|Subsets|M|Backtracking
+combination-sum|Combination Sum|M|Backtracking
+combination-sum-ii|Combination Sum II|M|Backtracking
+combinations|Combinations|M|Backtracking
+permutations|Permutations|M|Backtracking
+subsets-ii|Subsets II|M|Backtracking
+permutations-ii|Permutations II|M|Backtracking
+generate-parentheses|Generate Parentheses|M|Backtracking
+word-search|Word Search|M|Backtracking
+palindrome-partitioning|Palindrome Partitioning|M|Backtracking
+letter-combinations-of-a-phone-number|Letter Combinations of a Phone Number|M|Backtracking
+matchsticks-to-square|Matchsticks to Square|M|Backtracking
+partition-to-k-equal-sum-subsets|Partition to K Equal Sum Subsets|M|Backtracking
+n-queens|N Queens|H|Backtracking
+n-queens-ii|N Queens II|H|Backtracking
+word-break-ii|Word Break II|H|Backtracking
+kth-largest-element-in-a-stream|Kth Largest Element In a Stream|E|Heap / Priority Queue
+last-stone-weight|Last Stone Weight|E|Heap / Priority Queue
+k-closest-points-to-origin|K Closest Points to Origin|M|Heap / Priority Queue
+kth-largest-element-in-an-array|Kth Largest Element In An Array|M|Heap / Priority Queue
+task-scheduler|Task Scheduler|M|Heap / Priority Queue
+design-twitter|Design Twitter|M|Heap / Priority Queue
+single-threaded-cpu|Single Threaded CPU|M|Heap / Priority Queue
+reorganize-string|Reorganize String|M|Heap / Priority Queue
+longest-happy-string|Longest Happy String|M|Heap / Priority Queue
+car-pooling|Car Pooling|M|Heap / Priority Queue
+find-median-from-data-stream|Find Median From Data Stream|H|Heap / Priority Queue
+ipo|IPO|H|Heap / Priority Queue
+island-perimeter|Island Perimeter|E|Graphs
+verifying-an-alien-dictionary|Verifying An Alien Dictionary|E|Graphs
+find-the-town-judge|Find the Town Judge|E|Graphs
+number-of-islands|Number of Islands|M|Graphs
+max-area-of-island|Max Area of Island|M|Graphs
+clone-graph|Clone Graph|M|Graphs
+walls-and-gates|Walls And Gates|M|Graphs
+rotting-oranges|Rotting Oranges|M|Graphs
+pacific-atlantic-water-flow|Pacific Atlantic Water Flow|M|Graphs
+surrounded-regions|Surrounded Regions|M|Graphs
+open-the-lock|Open The Lock|M|Graphs
+course-schedule|Course Schedule|M|Graphs
+course-schedule-ii|Course Schedule II|M|Graphs
+graph-valid-tree|Graph Valid Tree|M|Graphs
+course-schedule-iv|Course Schedule IV|M|Graphs
+number-of-connected-components-in-an-undirected-graph|Number of Connected Components In An Undirected Graph|M|Graphs
+redundant-connection|Redundant Connection|M|Graphs
+accounts-merge|Accounts Merge|M|Graphs
+evaluate-division|Evaluate Division|M|Graphs
+minimum-height-trees|Minimum Height Trees|M|Graphs
+word-ladder|Word Ladder|H|Graphs
+path-with-minimum-effort|Path with Minimum Effort|M|Advanced Graphs
+network-delay-time|Network Delay Time|M|Advanced Graphs
+reconstruct-itinerary|Reconstruct Itinerary|H|Advanced Graphs
+min-cost-to-connect-all-points|Min Cost to Connect All Points|M|Advanced Graphs
+swim-in-rising-water|Swim In Rising Water|H|Advanced Graphs
+alien-dictionary|Alien Dictionary|H|Advanced Graphs
+cheapest-flights-within-k-stops|Cheapest Flights Within K Stops|M|Advanced Graphs
+find-critical-and-pseudo-critical-edges-in-minimum-spanning-tree|Find Critical and Pseudo Critical Edges in Minimum Spanning Tree|H|Advanced Graphs
+build-a-matrix-with-conditions|Build a Matrix With Conditions|H|Advanced Graphs
+greatest-common-divisor-traversal|Greatest Common Divisor Traversal|H|Advanced Graphs
+climbing-stairs|Climbing Stairs|E|1-D Dynamic Programming
+min-cost-climbing-stairs|Min Cost Climbing Stairs|E|1-D Dynamic Programming
+n-th-tribonacci-number|N-th Tribonacci Number|E|1-D Dynamic Programming
+house-robber|House Robber|M|1-D Dynamic Programming
+house-robber-ii|House Robber II|M|1-D Dynamic Programming
+longest-palindromic-substring|Longest Palindromic Substring|M|1-D Dynamic Programming
+palindromic-substrings|Palindromic Substrings|M|1-D Dynamic Programming
+decode-ways|Decode Ways|M|1-D Dynamic Programming
+coin-change|Coin Change|M|1-D Dynamic Programming
+maximum-product-subarray|Maximum Product Subarray|M|1-D Dynamic Programming
+word-break|Word Break|M|1-D Dynamic Programming
+longest-increasing-subsequence|Longest Increasing Subsequence|M|1-D Dynamic Programming
+partition-equal-subset-sum|Partition Equal Subset Sum|M|1-D Dynamic Programming
+combination-sum-iv|Combination Sum IV|M|1-D Dynamic Programming
+perfect-squares|Perfect Squares|M|1-D Dynamic Programming
+integer-break|Integer Break|M|1-D Dynamic Programming
+stone-game-iii|Stone Game III|H|1-D Dynamic Programming
+unique-paths|Unique Paths|M|2-D Dynamic Programming
+unique-paths-ii|Unique Paths II|M|2-D Dynamic Programming
+minimum-path-sum|Minimum Path Sum|M|2-D Dynamic Programming
+longest-common-subsequence|Longest Common Subsequence|M|2-D Dynamic Programming
+last-stone-weight-ii|Last Stone Weight II|M|2-D Dynamic Programming
+best-time-to-buy-and-sell-stock-with-cooldown|Best Time to Buy And Sell Stock With Cooldown|M|2-D Dynamic Programming
+coin-change-ii|Coin Change II|M|2-D Dynamic Programming
+target-sum|Target Sum|M|2-D Dynamic Programming
+interleaving-string|Interleaving String|M|2-D Dynamic Programming
+stone-game|Stone Game|M|2-D Dynamic Programming
+stone-game-ii|Stone Game II|M|2-D Dynamic Programming
+longest-increasing-path-in-a-matrix|Longest Increasing Path In a Matrix|H|2-D Dynamic Programming
+distinct-subsequences|Distinct Subsequences|H|2-D Dynamic Programming
+edit-distance|Edit Distance|M|2-D Dynamic Programming
+burst-balloons|Burst Balloons|H|2-D Dynamic Programming
+regular-expression-matching|Regular Expression Matching|H|2-D Dynamic Programming
+lemonade-change|Lemonade Change|E|Greedy
+maximum-subarray|Maximum Subarray|M|Greedy
+maximum-sum-circular-subarray|Maximum Sum Circular Subarray|M|Greedy
+longest-turbulent-subarray|Longest Turbulent Subarray|M|Greedy
+jump-game|Jump Game|M|Greedy
+jump-game-ii|Jump Game II|M|Greedy
+jump-game-vii|Jump Game VII|M|Greedy
+gas-station|Gas Station|M|Greedy
+hand-of-straights|Hand of Straights|M|Greedy
+dota2-senate|Dota2 Senate|M|Greedy
+merge-triplets-to-form-target-triplet|Merge Triplets to Form Target Triplet|M|Greedy
+partition-labels|Partition Labels|M|Greedy
+valid-parenthesis-string|Valid Parenthesis String|M|Greedy
+candy|Candy|H|Greedy
+insert-interval|Insert Interval|M|Intervals
+merge-intervals|Merge Intervals|M|Intervals
+non-overlapping-intervals|Non Overlapping Intervals|M|Intervals
+meeting-rooms|Meeting Rooms|E|Intervals
+meeting-rooms-ii|Meeting Rooms II|M|Intervals
+meeting-rooms-iii|Meeting Rooms III|H|Intervals
+minimum-interval-to-include-each-query|Minimum Interval to Include Each Query|H|Intervals
+single-number|Single Number|E|Bit Manipulation
+number-of-1-bits|Number of 1 Bits|E|Bit Manipulation
+counting-bits|Counting Bits|E|Bit Manipulation
+add-binary|Add Binary|E|Bit Manipulation
+reverse-bits|Reverse Bits|E|Bit Manipulation
+missing-number|Missing Number|E|Bit Manipulation
+sum-of-two-integers|Sum of Two Integers|M|Bit Manipulation
+reverse-integer|Reverse Integer|M|Bit Manipulation
+bitwise-and-of-numbers-range|Bitwise AND of Numbers Range|M|Bit Manipulation
+minimum-array-end|Minimum Array End|M|Bit Manipulation
+excel-sheet-column-title|Excel Sheet Column Title|E|Math & Geometry
+greatest-common-divisor-of-strings|Greatest Common Divisor of Strings|E|Math & Geometry
+insert-greatest-common-divisors-in-linked-list|Insert Greatest Common Divisors in Linked List|M|Math & Geometry
+transpose-matrix|Transpose Matrix|E|Math & Geometry
+rotate-image|Rotate Image|M|Math & Geometry
+spiral-matrix|Spiral Matrix|M|Math & Geometry
+set-matrix-zeroes|Set Matrix Zeroes|M|Math & Geometry
+happy-number|Happy Number|E|Math & Geometry
+plus-one|Plus One|E|Math & Geometry
+roman-to-integer|Roman to Integer|E|Math & Geometry
+powx-n|Pow(x, n)|M|Math & Geometry
+multiply-strings|Multiply Strings|M|Math & Geometry
+detect-squares|Detect Squares|M|Math & Geometry

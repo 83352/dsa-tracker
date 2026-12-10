@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DSA Tracker</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✅</text></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Sign in -->
+  <main id="auth" class="auth hidden">
+    <div class="card">
+      <h1>DSA Tracker</h1>
+      <p class="muted">Striver's A2Z + NeetCode 250, together.</p>
+      <form id="auth-form">
+        <label id="name-row" class="hidden">Your name
+          <input id="auth-name" maxlength="30" autocomplete="nickname">
+        </label>
+        <label>Email <input id="auth-email" type="email" required autocomplete="email"></label>
+        <label>Password <input id="auth-pass" type="password" required minlength="6" autocomplete="current-password"></label>
+        <button id="auth-submit" type="submit">Sign in</button>
+      </form>
+      <p class="muted small"><a href="#" id="auth-toggle">New here? Create an account</a></p>
+      <p id="auth-msg" class="msg"></p>
+    </div>
+  </main>
+
+  <!-- Pick a display name (first login) -->
+  <main id="name" class="auth hidden">
+    <div class="card">
+      <h1>What should we call you?</h1>
+      <form id="name-form">
+        <label>Name <input id="name-input" maxlength="30" required></label>
+        <button type="submit">Save</button>
+      </form>
+    </div>
+  </main>
+
+  <!-- App -->
+  <div id="app" class="hidden">
+    <header class="top">
+      <div class="brand">DSA Tracker</div>
+      <nav id="tabs" class="tabs"></nav>
+      <button id="signout" class="ghost small">Sign out</button>
+    </header>
+
+    <section id="scoreboard" class="scoreboard"></section>
+
+    <section class="filters">
+      <input id="search" type="search" placeholder="Search problems…">
+      <select id="f-diff">
+        <option value="">All difficulties</option>
+        <option>Easy</option><option>Medium</option><option>Hard</option>
+      </select>
+      <select id="f-status">
+        <option value="">All problems</option>
+        <option value="todo">Not done by me</option>
+        <option value="mine">Done by me</option>
+        <option value="partner">Partner done, me not</option>
+        <option value="both">Done by both</option>
+      </select>
+      <button id="toggle-all" class="ghost small">Expand all</button>
+    </section>
+
+    <main id="list" class="list"></main>
+    <p class="foot muted small">Problems open on LeetCode. Ticks sync live between you two.</p>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

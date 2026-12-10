@@ -1,0 +1,274 @@
+reverse-integer|Reverse a number|C|Beginner Problems|Basic Maths
+palindrome-number|Palindrome Number|B|Beginner Problems|Basic Maths
+armstrong-number|Check if the Number is Armstrong|B|Beginner Problems|Basic Maths
+perfect-number|Check for Perfect Number|B|Beginner Problems|Basic Maths
+count-primes|Count of Prime Numbers till N|B|Beginner Problems|Basic Maths
+frequency-of-the-most-frequent-element|Highest Occurring Element in an Array|C|Beginner Problems|Basic Hashing
+reverse-string|Reverse a String II|B|Beginner Problems|Basic Strings
+valid-palindrome|Palindrome Check|C|Beginner Problems|Basic Strings
+largest-odd-number-in-string|Largest Odd Number in a String|C|Beginner Problems|Basic Strings
+longest-common-prefix|Longest Common Prefix|C|Beginner Problems|Basic Strings
+isomorphic-strings|Isomorphic Strings|B|Beginner Problems|Basic Strings
+rotate-string|Rotate String|C|Beginner Problems|Basic Strings
+valid-anagram|Valid Anagram|B|Beginner Problems|Basic Strings
+sort-characters-by-frequency|Sort Characters by Frequency|C|Beginner Problems|Basic Strings
+check-if-array-is-sorted-and-rotated|Check if the Array is Sorted II|B|Beginner Problems|Basic Recursion
+fibonacci-number|Fibonacci Number|C|Beginner Problems|Basic Recursion
+max-consecutive-ones|Maximum Consecutive Ones|B|Arrays|Fundamentals
+rotate-array|Left Rotate Array by One|B|Arrays|Fundamentals
+move-zeroes|Move Zeros to End|B|Arrays|Logic Building
+remove-duplicates-from-sorted-array|Remove duplicates from sorted array|B|Arrays|Logic Building
+missing-number|Find missing number|B|Arrays|Logic Building
+majority-element|Majority Element-I|C|Arrays|FAQs (Medium)
+buildings-with-an-ocean-view|Leaders in an Array|C|Arrays|FAQs (Medium)
+rearrange-array-elements-by-sign|Rearrange array elements by sign|C|Arrays|FAQs (Medium)
+spiral-matrix|Print the matrix in spiral manner|C|Arrays|FAQs (Medium)
+pascals-triangle|Pascal's Triangle I|C|Arrays|FAQs (Medium)
+pascals-triangle-ii|Pascal's Triangle II|C|Arrays|FAQs (Medium)
+rotate-image|Rotate matrix by 90 degrees|C|Arrays|FAQs (Medium)
+set-matrix-zeroes|Set Matrix Zeroes|C|Arrays|FAQs (Medium)
+two-sum|Two Sum|B|Arrays|FAQs (Medium)
+3sum|3 Sum|C|Arrays|FAQs (Medium)
+4sum|4 Sum|P|Arrays|FAQs (Medium)
+sort-colors|Sort an array of 0's 1's and 2's|C|Arrays|FAQs (Medium)
+maximum-subarray|Kadane's Algorithm|C|Arrays|FAQs (Medium)
+next-permutation|Next Permutation|C|Arrays|FAQs (Medium)
+majority-element-ii|Majority Element-II|C|Arrays|FAQs (Hard)
+reverse-pairs|Reverse Pairs|P|Arrays|FAQs (Hard)
+maximum-product-subarray|Maximum Product Subarray in an Array|C|Arrays|FAQs (Hard)
+merge-sorted-array|Merge two sorted arrays without extra space|C|Arrays|FAQs (Hard)
+longest-consecutive-sequence|Longest Consecutive Sequence in an Array|C|Hashing|FAQs
+maximum-size-subarray-sum-equals-k|Longest subarray with sum K|C|Hashing|FAQs
+subarray-sum-equals-k|Count subarrays with given sum|C|Hashing|FAQs
+binary-search|Search X in sorted array|B|Binary Search|Fundamentals
+search-insert-position|Search insert position|B|Binary Search|Logic Building
+find-first-and-last-position-of-element-in-sorted-array|First and last occurrence|C|Binary Search|Logic Building
+search-in-rotated-sorted-array|Search in rotated sorted array-I|C|Binary Search|Logic Building
+search-in-rotated-sorted-array-ii|Search in rotated sorted array-II|C|Binary Search|Logic Building
+find-minimum-in-rotated-sorted-array|Find minimum in Rotated Sorted Array|C|Binary Search|Logic Building
+single-element-in-a-sorted-array|Single element in sorted array|C|Binary Search|Logic Building
+sqrtx|Find square root of a number|C|Binary Search|On answers
+find-the-smallest-divisor-given-a-threshold|Find the smallest divisor|C|Binary Search|On answers
+koko-eating-bananas|Koko eating bananas|P|Binary Search|On answers
+minimum-number-of-days-to-make-m-bouquets|Minimum days to make M bouquets|P|Binary Search|On answers
+capacity-to-ship-packages-within-d-days|Capacity to Ship Packages Within D Days|P|Binary Search|On answers
+kth-missing-positive-number|Kth Missing Positive Number|P|Binary Search|On answers
+split-array-largest-sum|Painter's Partition|P|Binary Search|On answers
+find-peak-element|Find peak element|C|Binary Search|FAQs
+median-of-two-sorted-arrays|Median of 2 sorted arrays|P|Binary Search|FAQs
+minimize-max-distance-to-gas-station|Minimize Max Distance to Gas Station|P|Binary Search|FAQs
+search-a-2d-matrix|Search in a 2D Matrix|C|Binary Search|2D Arrays
+search-a-2d-matrix-ii|Search in 2D matrix - II|C|Binary Search|2D Arrays
+find-a-peak-element-ii|Find Peak Element - II|C|Binary Search|2D Arrays
+median-of-a-row-wise-sorted-matrix|Matrix Median|P|Binary Search|2D Arrays
+remove-outermost-parentheses|Remove Outermost Parentheses|C|Strings (Basic and Medium)|Parentheses
+maximum-nesting-depth-of-the-parentheses|Maximum Nesting Depth of the Parentheses|C|Strings (Basic and Medium)|Parentheses
+roman-to-integer|Roman to Integer|B|Strings (Basic and Medium)|String Conversions
+string-to-integer-atoi|String to Integer (atoi)|C|Strings (Basic and Medium)|String Conversions
+longest-palindromic-substring|Longest Palindromic Substring|C|Strings (Basic and Medium)|Substring Problems
+sum-of-beauty-of-all-substrings|Sum of Beauty of All Substrings|C|Strings (Basic and Medium)|Substring Problems
+powx-n|Pow(x,n)|C|Recursion|Implementation Problems
+generate-parentheses|Generate Parentheses|C|Recursion|Implementation Problems
+subsets|Power Set|C|Recursion|Implementation Problems
+count-good-numbers|Count Good Numbers|C|Recursion|Implementation Problems
+combination-sum|Combination Sum|C|Recursion|FAQs (Medium)
+combination-sum-ii|Combination Sum II|C|Recursion|FAQs (Medium)
+subsets-ii|Subsets II|C|Recursion|FAQs (Medium)
+combination-sum-iii|Combination Sum III|P|Recursion|FAQs (Medium)
+letter-combinations-of-a-phone-number|Letter Combinations of a Phone Number|P|Recursion|FAQs (Hard)
+palindrome-partitioning|Palindrome partitioning|P|Recursion|FAQs (Hard)
+word-search|Word Search|P|Recursion|FAQs (Hard)
+n-queens|N Queen|P|Recursion|FAQs (Hard)
+sudoku-solver|Sudoku Solver|P|Recursion|FAQs (Hard)
+expression-add-operators|Expression Add Operators|P|Recursion|FAQs (Hard)
+delete-node-in-a-linked-list|Deletion of the head of LL|C|Linked-List|Fundamentals (Single LL)
+reverse-linked-list|Reverse a Doubly Linked List|C|Linked-List|Fundamentals (Doubly LL)
+add-two-numbers|Add two numbers in Linked List|C|Linked-List|Logic Building
+odd-even-linked-list|Segregate odd and even nodes in Linked List|C|Linked-List|Logic Building
+remove-nth-node-from-end-of-list|Remove Nth node from the back of the LL|C|Linked-List|Logic Building
+plus-one-linked-list|Add one to a number represented by LL|C|Linked-List|FAQs (Medium)
+middle-of-the-linked-list|Find Middle of Linked List|B|Linked-List|FAQs (Medium)
+delete-the-middle-node-of-a-linked-list|Delete the middle node in LL|C|Linked-List|FAQs (Medium)
+palindrome-linked-list|Check if LL is palindrome or not|C|Linked-List|FAQs (Medium)
+intersection-of-two-linked-lists|Find the intersection point of Y LL|C|Linked-List|FAQs (Medium)
+linked-list-cycle|Detect a loop in LL|C|Linked-List|FAQs (Medium)
+linked-list-cycle-ii|Find the starting point in LL|C|Linked-List|FAQs (Medium)
+reverse-nodes-in-k-group|Reverse LL in group of given size K|P|Linked-List|FAQs (Hard)
+rotate-list|Rotate a LL|C|Linked-List|FAQs (Hard)
+merge-two-sorted-lists|Merge two Sorted Lists|B|Linked-List|FAQs (Hard)
+merge-k-sorted-lists|Flattening of LL|P|Linked-List|FAQs (Hard)
+sort-list|Sort LL|C|Linked-List|FAQs (Hard)
+copy-list-with-random-pointer|Clone a LL with random and next pointer|P|Linked-List|FAQs (Hard)
+power-of-two|Check if a Number is Power of 2 or Not|B|Bit Manipulation|Bit Fundamentals
+number-of-1-bits|Count the Number of Set Bits|B|Bit Manipulation|Bit Fundamentals
+minimum-bit-flips-to-convert-number|Minimum Bit Flips to Convert Number|B|Bit Manipulation|Problems
+single-number|Single Number - I|B|Bit Manipulation|Problems
+single-number-ii|Single Number - II|C|Bit Manipulation|Problems
+single-number-iii|Single Number - III|P|Bit Manipulation|Problems
+divide-two-integers|Divide two numbers without multiplication and division|C|Bit Manipulation|Problems
+assign-cookies|Assign Cookies|C|Greedy Algorithms|Easy
+lemonade-change|Lemonade Change|C|Greedy Algorithms|Easy
+jump-game|Jump Game - I|C|Greedy Algorithms|Easy
+non-overlapping-intervals|Non-overlapping Intervals|C|Greedy Algorithms|Scheduling and Interval Problems
+insert-interval|Insert Interval|C|Greedy Algorithms|Scheduling and Interval Problems
+merge-intervals|Merge Intervals|C|Greedy Algorithms|Scheduling and Interval Problems
+divide-intervals-into-minimum-number-of-groups|Minimum number of platforms required for a railway|C|Greedy Algorithms|Scheduling and Interval Problems
+valid-parenthesis-string|Valid Parenthesis Checker|P|Greedy Algorithms|Hard
+candy|Candy|P|Greedy Algorithms|Hard
+jump-game-ii|Jump Game II|P|Greedy Algorithms|Hard
+maximum-points-you-can-obtain-from-cards|Maximum Points You Can Obtain from Cards|C|Sliding Window / 2 Pointer|Constant Window
+longest-substring-without-repeating-characters|Longest Substring Without Repeating Characters|C|Sliding Window / 2 Pointer|Longest and Smallest Window Problems
+max-consecutive-ones-iii|Max Consecutive Ones III|C|Sliding Window / 2 Pointer|Longest and Smallest Window Problems
+fruit-into-baskets|Fruit Into Baskets|C|Sliding Window / 2 Pointer|Longest and Smallest Window Problems
+longest-substring-with-at-most-k-distinct-characters|Longest Substring With At Most K Distinct Characters|P|Sliding Window / 2 Pointer|Longest and Smallest Window Problems
+longest-repeating-character-replacement|Longest Repeating Character Replacement|P|Sliding Window / 2 Pointer|Longest and Smallest Window Problems
+minimum-window-substring|Minimum Window Substring|P|Sliding Window / 2 Pointer|Longest and Smallest Window Problems
+minimum-window-subsequence|Minimum Window Subsequence|P|Sliding Window / 2 Pointer|Longest and Smallest Window Problems
+number-of-substrings-containing-all-three-characters|Number of Substrings Containing All Three Characters|C|Sliding Window / 2 Pointer|Counting Subarrays / Substrings Problems
+binary-subarrays-with-sum|Binary Subarrays With Sum|C|Sliding Window / 2 Pointer|Counting Subarrays / Substrings Problems
+count-number-of-nice-subarrays|Count number of Nice subarrays|P|Sliding Window / 2 Pointer|Counting Subarrays / Substrings Problems
+subarrays-with-k-different-integers|Subarrays with K Different Integers|P|Sliding Window / 2 Pointer|Counting Subarrays / Substrings Problems
+implement-stack-using-queues|Implement Stack using Queue|C|Stack / Queues|Implementation
+implement-queue-using-stacks|Implement Queue using Stack|C|Stack / Queues|Implementation
+valid-parentheses|Balanced Paranthesis|C|Stack / Queues|Implementation
+next-greater-element-i|Next Greater Element|C|Stack / Queues|Monotonic Stack
+next-greater-element-ii|Next Greater Element - 2|C|Stack / Queues|Monotonic Stack
+asteroid-collision|Asteroid Collision|C|Stack / Queues|Monotonic Stack
+sum-of-subarray-minimums|Sum of Subarray Minimums|C|Stack / Queues|Monotonic Stack
+sum-of-subarray-ranges|Sum of Subarray Ranges|C|Stack / Queues|Monotonic Stack
+remove-k-digits|Remove K Digits|C|Stack / Queues|Monotonic Stack
+min-stack|Implement Min Stack|C|Stack / Queues|FAQs
+sliding-window-maximum|Sliding Window Maximum|P|Stack / Queues|FAQs
+trapping-rain-water|Trapping Rainwater|P|Stack / Queues|FAQs
+largest-rectangle-in-histogram|Largest rectangle in a histogram|P|Stack / Queues|FAQs
+maximal-rectangle|Maximum Rectangles|P|Stack / Queues|FAQs
+online-stock-span|Stock span problem|C|Stack / Queues|FAQs
+find-the-celebrity|Celebrity Problem|C|Stack / Queues|FAQs
+lru-cache|LRU Cache|P|Stack / Queues|FAQs
+lfu-cache|LFU Cache|P|Stack / Queues|FAQs
+binary-tree-inorder-traversal|Inorder Traversal|B|Binary Trees|Theory/Traversals
+binary-tree-preorder-traversal|Preorder Traversal|B|Binary Trees|Theory/Traversals
+binary-tree-postorder-traversal|Postorder Traversal|B|Binary Trees|Theory/Traversals
+binary-tree-level-order-traversal|Level Order Traversal|C|Binary Trees|Theory/Traversals
+maximum-depth-of-binary-tree|Maximum Depth in BT|C|Binary Trees|Medium Problems
+same-tree|Check if two trees are identical or not|C|Binary Trees|Medium Problems
+balanced-binary-tree|Check for balanced binary tree|C|Binary Trees|Medium Problems
+diameter-of-binary-tree|Diameter of Binary Tree|C|Binary Trees|Medium Problems
+binary-tree-maximum-path-sum|Maximum path sum|P|Binary Trees|Medium Problems
+symmetric-tree|Check for symmetrical BTs|C|Binary Trees|Medium Problems
+binary-tree-zigzag-level-order-traversal|Zig Zag or Spiral Traversal|C|Binary Trees|FAQs
+boundary-of-binary-tree|Boundary Traversal|C|Binary Trees|FAQs
+vertical-order-traversal-of-a-binary-tree|Vertical Order Traversal|P|Binary Trees|FAQs
+binary-tree-right-side-view|Right/Left View of BT|C|Binary Trees|FAQs
+lowest-common-ancestor-of-a-binary-tree|Lowest Common Ancestor in BT|P|Binary Trees|FAQs
+maximum-width-of-binary-tree|Maximum Width of BT|P|Binary Trees|FAQs
+all-nodes-distance-k-in-binary-tree|Print all nodes at a distance of K in BT|P|Binary Trees|FAQs
+count-complete-tree-nodes|Count total nodes in a complete BT|C|Binary Trees|FAQs
+flatten-binary-tree-to-linked-list|Flatten Binary Tree to Linked List|P|Binary Trees|FAQs
+construct-binary-tree-from-preorder-and-inorder-traversal|Construct a BT from Preorder and Inorder|C|Binary Trees|Construction Problems
+construct-binary-tree-from-inorder-and-postorder-traversal|Construct a BT from Postorder and Inorder|C|Binary Trees|Construction Problems
+serialize-and-deserialize-binary-tree|Serialize and De-serialize BT|P|Binary Trees|Construction Problems
+search-in-a-binary-search-tree|Search in BST|B|Binary Search Trees|Theory and Basics
+insert-into-a-binary-search-tree|Insert a given node in BST|C|Binary Search Trees|Medium
+delete-node-in-a-bst|Delete a node in BST|C|Binary Search Trees|Medium
+kth-smallest-element-in-a-bst|Kth Smallest and Largest element in BST|C|Binary Search Trees|Medium
+validate-binary-search-tree|Check if a tree is a BST or not|C|Binary Search Trees|Medium
+lowest-common-ancestor-of-a-binary-search-tree|LCA in BST|C|Binary Search Trees|Medium
+construct-binary-search-tree-from-preorder-traversal|Construct a BST from a preorder traversal|C|Binary Search Trees|Medium
+inorder-successor-in-bst|Inorder successor and predecessor in BST|C|Binary Search Trees|Medium
+binary-search-tree-iterator|BST iterator|C|Binary Search Trees|FAQs
+two-sum-iv-input-is-a-bst|Two sum in BST|C|Binary Search Trees|FAQs
+recover-binary-search-tree|Correct BST with two nodes swapped|P|Binary Search Trees|FAQs
+largest-bst-subtree|Largest BST in Binary Tree|P|Binary Search Trees|FAQs
+kth-largest-element-in-an-array|K-th Largest element in an array|P|Heaps|Theory and Implementation
+kth-largest-element-in-a-stream|Kth largest element in a stream of running integers|P|Heaps|FAQs
+rank-transform-of-an-array|Replace Elements by Their Rank|C|Heaps|FAQs
+task-scheduler|Task Scheduler|C|Heaps|FAQs
+hand-of-straights|Hand of Straights|C|Heaps|FAQs
+design-twitter|Design Twitter|C|Heaps|FAQs
+minimum-cost-to-connect-sticks|Minimum Cost to Connect Sticks|C|Heaps|FAQs
+find-median-from-data-stream|Find Median from Data Stream|P|Heaps|FAQs
+top-k-frequent-elements|Top K Frequent Elements|C|Heaps|FAQs
+number-of-connected-components-in-an-undirected-graph|Connected Components|C|Graphs|Theory and traversals
+number-of-provinces|Number of provinces|C|Graphs|Traversal Problems
+number-of-islands|Number of islands|C|Graphs|Traversal Problems
+flood-fill|Flood fill algorithm|C|Graphs|Traversal Problems
+number-of-enclaves|Number of enclaves|C|Graphs|Traversal Problems
+rotting-oranges|Rotten Oranges|C|Graphs|Traversal Problems
+01-matrix|Distance of nearest cell having one|C|Graphs|Traversal Problems
+surrounded-regions|Surrounded Regions|C|Graphs|Traversal Problems
+number-of-distinct-islands|Number of distinct islands|C|Graphs|Traversal Problems
+course-schedule|Detect a cycle in an undirected graph|C|Graphs|Cycles
+is-graph-bipartite|Bipartite graph|C|Graphs|Cycles
+find-eventual-safe-states|Find eventual safe states|P|Graphs|Hard Problems
+course-schedule-ii|Course Schedule II|P|Graphs|Hard Problems
+alien-dictionary|Alien Dictionary|P|Graphs|Hard Problems
+word-ladder|Word ladder I|P|Graphs|Hard Problems
+word-ladder-ii|Word ladder II|P|Graphs|Hard Problems
+shortest-path-in-binary-matrix|Shortest Distance in a Binary Maze|C|Graphs|Shortest Path Algorithms
+path-with-minimum-effort|Path with minimum effort|C|Graphs|Shortest Path Algorithms
+cheapest-flights-within-k-stops|Cheapest flight within K stops|P|Graphs|Shortest Path Algorithms
+number-of-ways-to-arrive-at-destination|Number of ways to arrive at destination|P|Graphs|Shortest Path Algorithms
+find-the-city-with-the-smallest-number-of-neighbors-at-a-threshold-distance|Find the city with the smallest number of neighbors|P|Graphs|Shortest Path Algorithms
+network-delay-time|Network Delay Time|C|Graphs|Shortest Path Algorithms
+swim-in-rising-water|Swim in Rising Water|P|Graphs|Shortest Path Algorithms
+connecting-cities-with-minimum-cost|Find the MST weight|C|Graphs|Minimum Spanning Tree
+number-of-operations-to-make-network-connected|Number of operations to make network connected|C|Graphs|Hard Problems II
+accounts-merge|Accounts merge|C|Graphs|Hard Problems II
+number-of-islands-ii|Number of islands II|P|Graphs|Hard Problems II
+making-a-large-island|Making a large island|P|Graphs|Hard Problems II
+most-stones-removed-with-same-row-or-column|Most stones removed with same row or column|P|Graphs|Hard Problems II
+maximum-number-of-non-overlapping-substrings|Kosaraju's algorithm|P|Graphs|Additional Algorithms
+critical-connections-in-a-network|Bridges in graph|P|Graphs|Additional Algorithms
+climbing-stairs|Climbing stairs|C|Dynamic Programming|1D DP
+house-robber|Maximum sum of non adjacent elements|C|Dynamic Programming|1D DP
+house-robber-ii|House robber|C|Dynamic Programming|1D DP
+unique-paths|Grid unique paths|C|Dynamic Programming|DP on grids
+unique-paths-ii|Unique paths II|P|Dynamic Programming|DP on grids
+minimum-falling-path-sum|Minimum Falling Path Sum|C|Dynamic Programming|DP on grids
+triangle|Triangle|C|Dynamic Programming|DP on grids
+cherry-pickup-ii|Cherry pickup II|P|Dynamic Programming|DP on grids
+count-square-submatrices-with-all-ones|Count Square Submatrices with All Ones|P|Dynamic Programming|DP on grids
+best-time-to-buy-and-sell-stock|Best time to buy and sell stock|C|Dynamic Programming|DP on stocks
+best-time-to-buy-and-sell-stock-ii|Best time to buy and sell stock II|C|Dynamic Programming|DP on stocks
+best-time-to-buy-and-sell-stock-iii|Best time to buy and sell stock III|P|Dynamic Programming|DP on stocks
+best-time-to-buy-and-sell-stock-iv|Best time to buy and sell stock IV|P|Dynamic Programming|DP on stocks
+best-time-to-buy-and-sell-stock-with-transaction-fee|Best time to buy and sell stock with transaction fees|C|Dynamic Programming|DP on stocks
+best-time-to-buy-and-sell-stock-with-cooldown|Best Time to Buy and Sell Stock with Cooldown|C|Dynamic Programming|DP on stocks
+partition-equal-subset-sum|Partition equal subset sum|C|Dynamic Programming|DP on subsequences
+last-stone-weight-ii|Partition a set into two subsets with minimum absolute sum difference|P|Dynamic Programming|DP on subsequences
+coin-change|Minimum coins|C|Dynamic Programming|DP on subsequences
+target-sum|Target sum|C|Dynamic Programming|DP on subsequences
+coin-change-ii|Coin change II|P|Dynamic Programming|DP on subsequences
+longest-increasing-subsequence|Longest Increasing Subsequence|C|Dynamic Programming|LIS
+largest-divisible-subset|Largest Divisible Subset|C|Dynamic Programming|LIS
+longest-string-chain|Longest String Chain|C|Dynamic Programming|LIS
+number-of-longest-increasing-subsequence|Number of Longest Increasing Subsequences|C|Dynamic Programming|LIS
+longest-common-subsequence|Longest common subsequence|C|Dynamic Programming|DP on strings
+longest-palindromic-subsequence|Longest palindromic subsequence|C|Dynamic Programming|DP on strings
+minimum-insertion-steps-to-make-a-string-palindrome|Minimum insertions to make string palindrome|P|Dynamic Programming|DP on strings
+delete-operation-for-two-strings|Minimum insertions or deletions to convert string A to B|C|Dynamic Programming|DP on strings
+shortest-common-supersequence|Shortest common supersequence|P|Dynamic Programming|DP on strings
+distinct-subsequences|Distinct subsequences|P|Dynamic Programming|DP on strings
+edit-distance|Edit distance|P|Dynamic Programming|DP on strings
+wildcard-matching|Wildcard matching|P|Dynamic Programming|DP on strings
+word-break|Word Break|C|Dynamic Programming|DP on strings
+count-palindromic-subsequences|Count Palindromic Subsequences|P|Dynamic Programming|DP on strings
+burst-balloons|Burst balloons|P|Dynamic Programming|MCM DP
+palindrome-partitioning-ii|Palindrome partitioning II|P|Dynamic Programming|MCM DP
+partition-array-for-maximum-sum|Partition Array for Maximum Sum|P|Dynamic Programming|MCM DP
+minimum-cost-to-cut-a-stick|Minimum cost to cut the stick|P|Dynamic Programming|MCM DP
+parsing-a-boolean-expression|Different Ways to Evaluate a Boolean Expression|P|Dynamic Programming|MCM DP
+implement-trie-prefix-tree|Trie Implementation and Operations|C|Tries|Theory
+implement-trie-ii-prefix-tree|Trie Implementation and Advanced Operations|C|Tries|Theory
+longest-word-with-all-prefixes|Longest Word with All Prefixes|C|Tries|Problems
+number-of-distinct-substrings-in-a-string|Number of distinct substrings in a string|P|Tries|Problems
+maximum-xor-of-two-numbers-in-an-array|Maximum XOR of two numbers in an array|C|Tries|Problems
+maximum-xor-with-an-element-from-array|Maximum Xor with an element from an array|P|Tries|Problems
+reverse-words-in-a-string|Reverse every word in a string|C|Strings (Advanced Algo)|Medium Problems
+minimum-add-to-make-parentheses-valid|Minimum number of bracket reversals to make an expression balanced|C|Strings (Advanced Algo)|Medium Problems
+count-and-say|Count and say|C|Strings (Advanced Algo)|Medium Problems
+repeated-string-match|Rabin Karp Algorithm|P|Strings (Advanced Algo)|Advanced Problems (Less asked)
+implement-strstr|KMP Algorithm or LPS array|P|Strings (Advanced Algo)|Advanced Problems (Less asked)
+shortest-palindrome|Shortest Palindrome|P|Strings (Advanced Algo)|Advanced Problems (Less asked)
+longest-happy-prefix|Longest happy prefix|P|Strings (Advanced Algo)|Advanced Problems (Less asked)
