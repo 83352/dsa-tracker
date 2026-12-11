@@ -10,7 +10,7 @@
 - DESIGN.md + `.impeccable/design.json` rewritten for the new world.
 
 ## Fixed issue
-- 2026-12-11: Teja's phone hung on "Drawing the dots…": his network blocks cdn.jsdelivr.net and the SW cache bump (v2) dropped the cached supabase-js. Fixed by self-hosting it in `vendor/` (SW v3). Boot steps also time out and name themselves on the fail screen.
+- 2026-12-11: Teja's phone hung on "Drawing the dots…": his network blocks cdn.jsdelivr.net and the SW cache bump (v2) dropped the cached supabase-js. Fixed by self-hosting it in `vendor/` (SW v3), plus nginx Cache-Control (deploy/nginx.conf) and ?v=<hash> on app.js/style.css at deploy, because phones were running a heuristically cached old app.js. Boot steps also time out and name themselves on the fail screen.
 
 ## Not yet verified
 - Real sign-in on the live backend (live sign-in screen loads; flows tested only in `dev.html`).

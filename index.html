@@ -146,13 +146,27 @@
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <script type="module" src="app.js"></script>
   <script>
-    // If app.js (or the supabase-js it imports from the CDN) never runs, say so instead of spinning forever.
-    window.addEventListener('error', function (e) { if (!window.__appRan && e.target && e.target.src) window.__loadErr = e.target.src; }, true);
-    setTimeout(function () {
-      if (window.__appRan) return;
-      var l = document.querySelector('.boot-label');
-      if (l) l.textContent = 'The app didn’t load. Check your connection and reload.';
-    }, 15000);
+    // If app.js never runs, show why on the loading screen instead of spinning forever.
+    (function () {
+      var errs = [];
+      window.addEventListener('error', function (e) {
+        if (window.__appRan) return;
+        errs.push(e.message ? e.message + (e.filename ? ' @ ' + e.filename.replace(location.origin, '') + ':' + e.lineno : '') : 'failed to load ' + ((e.target && (e.target.src || e.target.href)) || '?').replace(location.origin, ''));
+      }, true);
+      window.addEventListener('unhandledrejection', function (e) { if (!window.__appRan) errs.push(String(e.reason && e.reason.message || e.reason)); });
+      setTimeout(function () {
+        if (window.__appRan) return;
+        var files = ['app.js', 'config.js', 'vendor/supabase-js-2.120.0.js'];
+        Promise.all(files.map(function (f) {
+          return fetch(f, { cache: 'no-store' }).then(function (r) { return f + ' ' + r.status + ' ' + (r.headers.get('content-type') || ''); }, function (x) { return f + ' fetch failed: ' + x.message; });
+        })).then(function (probe) {
+          var l = document.querySelector('.boot-label');
+          if (!l) return;
+          l.style.cssText = 'max-width: 34ch; text-align: center; white-space: pre-wrap; user-select: text';
+          l.textContent = 'The app didn’t load. Please send a screenshot of this.\n\n' + (errs.length ? errs.join('\n') : 'No error reported.') + '\n\n' + probe.join('\n') + '\n' + navigator.userAgent;
+        });
+      }, 12000);
+    })();
   </script>
 </body>
 </html>

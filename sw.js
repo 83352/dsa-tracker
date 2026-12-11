@@ -24,7 +24,8 @@ self.addEventListener('fetch', (e) => {
 
   if (url.origin === location.origin) {
     e.respondWith(
-      fetch(req)
+      // no-cache: revalidate with the server, never run a stale copy from the browser's HTTP cache
+      (req.mode === 'navigate' ? fetch(req) : fetch(req, { cache: 'no-cache' }))
         .then((res) => {
           if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
           return res;
