@@ -2,6 +2,6 @@
 // Usage: node test/make-dev.mjs, then serve the folder and open /dev.html
 import fs from 'node:fs';
 const html = fs.readFileSync('index.html', 'utf8');
-const map = `<script type="importmap">{"imports":{"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm":"./test/mock-supabase.js"}}</script>\n`;
+const map = `<script type="importmap">{"imports":{"./vendor/supabase-js-2.120.0.js":"./test/mock-supabase.js"}}</script>\n`;
 fs.writeFileSync('dev.html', html.replace('<script type="module"', map + '  <script type="module"'));
 console.log('dev.html written');

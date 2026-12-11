@@ -9,8 +9,8 @@
 - Motion: springs via `linear()`, transform/opacity only, number roll-ins, loop draws; reduced motion honoured. ~6.4 ms per tick with all 453 rows open.
 - DESIGN.md + `.impeccable/design.json` rewritten for the new world.
 
-## Open issue
-- 2026-12-11: Teja's phone hung on "Drawing the dots…" after sign-in; cause unknown (real data is normal, dev works on phone size). Boot now times out per step and names it on the fail screen; an inline watchdog reports if app.js/supabase-js CDN never loads. Waiting for the message from his phone.
+## Fixed issue
+- 2026-12-11: Teja's phone hung on "Drawing the dots…": his network blocks cdn.jsdelivr.net and the SW cache bump (v2) dropped the cached supabase-js. Fixed by self-hosting it in `vendor/` (SW v3). Boot steps also time out and name themselves on the fail screen.
 
 ## Not yet verified
 - Real sign-in on the live backend (live sign-in screen loads; flows tested only in `dev.html`).

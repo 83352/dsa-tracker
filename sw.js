@@ -1,8 +1,8 @@
 // Service worker: makes the tracker installable and lets it open without a connection.
 // Same-origin files: network first (so a deploy shows up on the next open), cache as fallback.
-// supabase-js from the CDN: cache first (the URL is pinned to v2). Supabase API calls are never cached.
-const CACHE = 'dsa-tracker-v2';
-const SHELL = ['/', '/index.html', '/style.css', '/app.js', '/fonts/anek-latin-latin.woff2', '/config.js', '/data/problems.json', '/manifest.json', '/icons/icon-192.png'];
+// supabase-js is self-hosted in /vendor (pinned version in the file name). Supabase API calls are never cached.
+const CACHE = 'dsa-tracker-v3';
+const SHELL = ['/', '/index.html', '/style.css', '/app.js', '/fonts/anek-latin-latin.woff2', '/config.js', '/data/problems.json', '/manifest.json', '/icons/icon-192.png', '/vendor/supabase-js-2.120.0.js'];
 const CDN = 'https://cdn.jsdelivr.net/';
 
 self.addEventListener('install', (e) => {
