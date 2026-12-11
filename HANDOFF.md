@@ -2,7 +2,7 @@
 
 ## State
 - **Deployed 2026-12-11** to https://dsa.tejam.tech (commit e5956fd, not pushed). All file hashes match; font served as font/woff2; SW cache now `dsa-tracker-v2`. Deploy script now also copies `fonts/`.
-- **New redesign done locally: "Morning muggulu"** (Impeccable, chosen by Teja). The sheet is drawn as a rice-flour kolam dot grid: green dot = you, pink = partner, a drawn loop round a dot where both solved and round a section both finished. Turmeric is used only for Up next.
+- **Redesign: "Morning muggulu"** (Impeccable, chosen by Teja). The sheet is drawn as a rice-flour kolam dot grid: green dot = you, pink = partner, a drawn loop round a dot where both solved and round a section both finished. Turmeric is used only for Up next.
 - Hero: both people's counts + Today, an **Up next** card (first unsolved in the section you last ticked; Open / Mark solved), the dot map (tap a section to jump), and a "today" strip for each person. On phones Up next becomes a bottom bar once the card scrolls away.
 - Section headers: both tallies + a small dot strip. Rows: comfortable 60px, check draws in. Partner live tick still tints the row + toast. Filters unchanged.
 - Font: Anek Latin, self-hosted (`fonts/`, 45 KB, added to the SW shell). Icons + browser-tab favicon redrawn (`scripts/make-icons.py`). Cool light theme, warm dark; follows the system.
@@ -21,7 +21,7 @@
 `node test/make-dev.mjs`, serve on 5500, open `/dev.html`. Flags: `?auth`, `?noname`, `?solo`, `?slow`, `?fail`, `?rich` (lots of progress for both, some today). `__partner(id)` = partner tick; `__failNext = true` = next save fails.
 
 ## Key files
-`app.js`, `index.html`, `style.css`, `DESIGN.md`, `.impeccable/surfaces/index-html.md` (direction contract), `test/mock-supabase.js`, `CLAUDE.md`. Old app.js is in git (HEAD).
+`app.js`, `index.html`, `style.css`, `DESIGN.md`, `.impeccable/surfaces/index-html.md` (direction contract), `test/mock-supabase.js`, `CLAUDE.md`. Old design is in git before e5956fd.
 
 ## Earlier (2026-12-10)
 - A2Z has all 453 problems (15 `tuf-<slug>` rows restored). PWA deployed. LeetCode auto-tick (Edge Function `leetcode`, cron 15 min). PRODUCT.md confirmed (principle 5: encourage, don't rank).
