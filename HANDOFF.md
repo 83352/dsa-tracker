@@ -1,29 +1,27 @@
-# HANDOFF: DSA Tracker (2026-12-10)
+# HANDOFF: DSA Tracker (2026-12-11)
 
 ## State
-- Live at **https://dsa.tejam.tech** (Oracle VPS vm-1, nginx container `dsa-tracker`, Traefik route). Redesign deployed 2026-12-10, hashes verified; live sign-in screen loads with the real backend.
-- **Redesign done** ("reservation chart" direction, chosen by Teja via Impeccable): each problem row has two berth cells (you green, partner pink) that stamp in; a seat map shows the whole sheet for both of you (tap a section group to jump); sections show both tallies + a two-track extent bar; greenbar row banding; dark/light follow the system.
-- New behaviour: ticks update rows in place (keyboard focus survives); a partner's live tick tints its row until you've seen it, plus a toast; first visit opens section 1; loading, error (with retry) and empty-filter states; `/` focuses search, Esc clears; tabs use arrow keys.
-- Motion: spring stamps, FLIP section expand/collapse (interruptible), staggered entrances; transform/opacity only; reduced motion keeps short fades only. Measured 3–6 ms per section toggle and ~2.6 ms per tick with all 438 rows open (A2Z now has 453).
-- Accounts: username + password; sign-up via Edge Function `signup`, capped at 2 accounts.
+- Live at **https://dsa.tejam.tech** still runs the OLD "reservation chart" design. The new design is local only: **not committed, not deployed** (waiting for Teja's OK).
+- **New redesign done locally: "Morning muggulu"** (Impeccable, chosen by Teja). The sheet is drawn as a rice-flour kolam dot grid: green dot = you, pink = partner, a drawn loop round a dot where both solved and round a section both finished. Turmeric is used only for Up next.
+- Hero: both people's counts + Today, an **Up next** card (first unsolved in the section you last ticked; Open / Mark solved), the dot map (tap a section to jump), and a "today" strip for each person. On phones Up next becomes a bottom bar once the card scrolls away.
+- Section headers: both tallies + a small dot strip. Rows: comfortable 60px, check draws in. Partner live tick still tints the row + toast. Filters unchanged.
+- Font: Anek Latin, self-hosted (`fonts/`, 45 KB, added to the SW shell). Icons redrawn (`scripts/make-icons.py`). Cool light theme, warm dark; follows the system.
+- Motion: springs via `linear()`, transform/opacity only, number roll-ins, loop draws; reduced motion honoured. ~6.4 ms per tick with all 453 rows open.
+- DESIGN.md + `.impeccable/design.json` rewritten for the new world.
 
 ## Not yet verified
-- A real sign-in / sign-up on the live site (needs your accounts).
-- Real 60fps on a phone: the in-app browser pane throttles frames, so only main-thread cost was measured.
-- The reduced-motion path was not checked visually (the pane can't emulate it).
+- Real sign-in on the live backend (tested only in `dev.html`).
+- Real 60 fps on a phone; reduced-motion visuals; SW offline caching of the font on the live site.
 
 ## Next steps (Teja)
-1. Both of you: open dsa.tejam.tech → "Create an account".
-2. Open it on your phone once and tick something to check the feel.
+1. Look at it: `python -m http.server 5500`, open `http://localhost:5500/dev.html?rich`.
+2. If happy: say "commit and deploy" (then `bash deploy/deploy.sh`).
 
 ## Test locally
-`node test/make-dev.mjs`, serve the folder on 5500, open `/dev.html`. Flags: `?auth` (signed out), `?noname`, `?solo`, `?slow`, `?fail`. `__partner(id)` = partner tick; `__failNext = true` = next save fails.
-
-## Redeploy
-`bash deploy/deploy.sh` from the repo root.
+`node test/make-dev.mjs`, serve on 5500, open `/dev.html`. Flags: `?auth`, `?noname`, `?solo`, `?slow`, `?fail`, `?rich` (lots of progress for both, some today). `__partner(id)` = partner tick; `__failNext = true` = next save fails.
 
 ## Key files
-`app.js`, `index.html`, `style.css`, `DESIGN.md`, `PRODUCT.md`, `.impeccable/surfaces/index-html.md` (direction contract), `test/mock-supabase.js`, `CLAUDE.md`
-- 2026-12-10: A2Z now has all 453 sheet problems. 15 distinct TUF problems that shared a LeetCode link with an earlier one (e.g. Morris Inorder) had been merged away; they are now separate `tuf-<slug>` rows. No existing ids changed. NC250 order verified identical to neetcode.io.
-- 2026-12-10: Installable app (PWA). manifest.json + sw.js + icons/ deployed; SW verified active and caching on the live site. Not verified: the actual install prompt and offline open on a phone.
-- 2026-12-10: LeetCode auto-tick. Connect your LeetCode username in your row; new accepted solves tick within 15 min (cron) or on app open. Verified: function reaches LeetCode from Supabase, cron→function works, RLS read ok, full UI flow in dev. Not verified: a real link with a real sign-in (I can't sign in).
+`app.js`, `index.html`, `style.css`, `DESIGN.md`, `.impeccable/surfaces/index-html.md` (direction contract), `test/mock-supabase.js`, `CLAUDE.md`. Old app.js is in git (HEAD).
+
+## Earlier (2026-12-10)
+- A2Z has all 453 problems (15 `tuf-<slug>` rows restored). PWA deployed. LeetCode auto-tick (Edge Function `leetcode`, cron 15 min). PRODUCT.md confirmed (principle 5: encourage, don't rank).

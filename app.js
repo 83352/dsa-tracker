@@ -15,6 +15,7 @@ const state = {
   me: null,              // auth user
   profiles: new Map(),   // id -> display_name
   done: new Map(),       // user_id -> Set(problem_id)
+  at: new Map(),         // `${user_id}|${problem_id}` -> time solved (ms)
   sheet: localStorage.getItem('sheet') || 'a2z',
   // first visit on this device: open the first section of each sheet so there is something to tick
   open: new Set(JSON.parse(localStorage.getItem('open') || '["a2z::Beginner Problems","nc250::Arrays & Hashing"]')),
@@ -22,7 +23,8 @@ const state = {
   seq: new Map(),        // problem id -> latest local toggle number (so a stale failure can't undo a newer tick)
   channel: null,
   lc: new Map(),         // user_id -> { username, checked_at } (LeetCode auto-tick)
-  lcEdit: false,         // the LeetCode form is open in my row
+  lcEdit: false,         // the LeetCode form is open in my column
+  nextId: null,          // problem currently shown as Up next
 };
 
 // ---------- motion ----------
@@ -33,6 +35,7 @@ const SPRING = CSS.supports('transition-timing-function', 'linear(0, 1)')
   : 'cubic-bezier(0.16, 1, 0.3, 1)';
 const OUT = 'cubic-bezier(0.16, 1, 0.3, 1)';
 const EXIT = 'cubic-bezier(0.4, 0, 1, 1)';
+const phoneMQ = matchMedia('(max-width: 760px)');
 
 // Fade/slide a list of elements in, staggered. Capped so long lists never wait.
 function staggerIn(els, { y = 6, step = 22, max = 12, duration = 300 } = {}) {
@@ -56,10 +59,21 @@ function flip(els, change) {
     const dy = before[i] - top;
     if (!dy || (top > vh + 40 && before[i] > vh + 40)) return; // off-screen both before and after
     el.getAnimations().forEach((a) => a.id === 'flip' && a.cancel());
-    const a = el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 380, easing: SPRING });
+    const a = el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 420, easing: SPRING });
     a.id = 'flip';
   });
   return result;
+}
+
+// A number that changed rolls in from below (or above, when it went down).
+function setNum(el, n, roll = false) {
+  if (!el) return;
+  const old = +el.textContent;
+  if (old === n && el.textContent !== '') return;
+  el.textContent = n;
+  if (!roll || reduced() || Number.isNaN(old)) return;
+  const dir = n > old ? 1 : -1;
+  el.animate([{ transform: `translateY(${0.35 * dir}em)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: SPRING });
 }
 
 // ---------- small helpers ----------
@@ -67,18 +81,19 @@ const VIEWS = ['boot', 'auth', 'name', 'fail', 'app'];
 function show(id) {
   VIEWS.forEach((x) => $(x).classList.toggle('hidden', x !== id));
   const view = $(id);
-  if (id !== 'boot' && id !== 'app') staggerIn(view.querySelector('.gate-inner').children, { y: 8, step: 40, duration: 420 });
+  if (id !== 'boot' && id !== 'app') staggerIn(view.querySelector('.gate-inner').children, { y: 10, step: 45, duration: 520 });
+  if (id !== 'app') setNextbar(false);
 }
 
-function toast(msg, ms = 3200) {
+function toast(msg, ms = 3200, who = null) {
   const t = $('toast');
   t.getAnimations().forEach((a) => a.cancel());
-  t.textContent = msg;
+  t.innerHTML = `${who ? `<span class="td ${who}" aria-hidden="true"></span>` : ''}<span>${esc(msg)}</span>`;
   t.hidden = false;
-  t.animate(reduced() ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translate(-50%, 14px)' }, { opacity: 1, transform: 'translate(-50%, 0)' }], { duration: 320, easing: SPRING });
+  t.animate(reduced() ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translate(-50%, 16px) scale(.96)' }, { opacity: 1, transform: 'translate(-50%, 0) scale(1)' }], { duration: 420, easing: SPRING });
   clearTimeout(toast.t);
   toast.t = setTimeout(() => {
-    const out = t.animate([{ opacity: 1 }, { opacity: 0, transform: reduced() ? 'translate(-50%, 0)' : 'translate(-50%, 8px)' }], { duration: 160, easing: EXIT, fill: 'forwards' });
+    const out = t.animate([{ opacity: 1 }, { opacity: 0, transform: reduced() ? 'translate(-50%, 0)' : 'translate(-50%, 8px) scale(.98)' }], { duration: 180, easing: EXIT, fill: 'forwards' });
     out.onfinish = () => { t.hidden = true; out.cancel(); };
   }, ms);
 }
@@ -87,12 +102,13 @@ const doneSet = (uid) => state.done.get(uid) || state.done.set(uid, new Set()).g
 const others = () => [...state.profiles.keys()].filter((id) => id !== state.me.id);
 const partnerId = () => others()[0] || null;
 const nameOf = (id) => state.profiles.get(id) || 'Partner';
-const initialOf = (id) => (nameOf(id).trim()[0] || 'P').toUpperCase();
 const currentSheet = () => state.data.sheets.find((s) => s.key === state.sheet) || state.data.sheets[0];
 const filters = () => ({ q: $('search').value.trim().toLowerCase(), diff: $('f-diff').value, status: $('f-status').value });
 const isFiltering = () => { const f = filters(); return !!(f.q || f.diff || f.status); };
 const saveOpen = () => localStorage.setItem('open', JSON.stringify([...state.open]));
-const pct = (n, total) => (total ? Math.round((n / total) * 100) : 0);
+const atKey = (uid, pid) => `${uid}|${pid}`;
+const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
+const siteOf = (p) => (p.tuf ? 'takeuforward' : 'LeetCode');
 
 // ---------- auth ----------
 // Accounts are <username>@dsa.tejam.tech, created by the "signup" Edge Function.
@@ -112,7 +128,7 @@ function setAuthMode(up) {
   $('auth-switch-text').textContent = up ? 'Have an account?' : 'New here?';
   $('auth-toggle').textContent = up ? 'Sign in instead' : 'Create an account';
   authMsg('');
-  if (up && !reduced()) $('confirm-row').animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: OUT });
+  if (up && !reduced()) $('confirm-row').animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: OUT });
 }
 $('auth-toggle').onclick = () => { setAuthMode(!signUpMode); $('auth-user').focus(); };
 
@@ -201,10 +217,14 @@ async function loadLinks() {
 }
 
 async function loadProgress() {
-  const { data, error } = await sb.from('progress').select('user_id, problem_id').range(0, 9999);
+  const { data, error } = await sb.from('progress').select('user_id, problem_id, done_at').range(0, 9999);
   if (error) throw error;
   state.done = new Map();
-  for (const r of data) doneSet(r.user_id).add(r.problem_id);
+  state.at = new Map();
+  for (const r of data) {
+    doneSet(r.user_id).add(r.problem_id);
+    if (r.done_at) state.at.set(atKey(r.user_id, r.problem_id), Date.parse(r.done_at));
+  }
 }
 
 function subscribe() {
@@ -216,17 +236,20 @@ function subscribe() {
       if (!row?.user_id || !row?.problem_id) return;
       const set = doneSet(row.user_id);
       const had = set.has(row.problem_id);
-      if (p.eventType === 'DELETE') set.delete(row.problem_id);
-      else set.add(row.problem_id);
+      if (p.eventType === 'DELETE') { set.delete(row.problem_id); state.at.delete(atKey(row.user_id, row.problem_id)); }
+      else { set.add(row.problem_id); if (!had) state.at.set(atKey(row.user_id, row.problem_id), row.done_at ? Date.parse(row.done_at) : Date.now()); }
       if (!state.profiles.has(row.user_id)) { await loadProfiles().catch(() => {}); return render(); }
-      if (row.user_id !== state.me.id && p.eventType !== 'DELETE' && !had) {
+      const live = row.user_id !== state.me.id && p.eventType !== 'DELETE' && !had;
+      if (live) {
         state.fresh.add(row.problem_id);
         const prob = state.byId.get(row.problem_id);
-        if (prob) toast(`${nameOf(row.user_id)} solved ${prob.title}`);
+        if (prob) toast(`${nameOf(row.user_id)} solved ${prob.title}`, 3600, 'pt');
       }
       if (p.eventType === 'DELETE') state.fresh.delete(row.problem_id);
-      refreshProblem(row.problem_id);
-      refreshCounts();
+      refreshProblem(row.problem_id, { landed: live ? 'pt' : (row.user_id === state.me.id && !had && p.eventType !== 'DELETE' ? 'me' : null) });
+      refreshCounts({ roll: true });
+      if (row.user_id === state.me.id) refreshNext();
+      refreshToday();
     })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, () => loadProfiles().then(render).catch(() => {}))
     .subscribe();
@@ -236,17 +259,28 @@ async function toggle(problemId, checked) {
   const mine = doneSet(state.me.id);
   const n = (state.seq.get(problemId) || 0) + 1;
   state.seq.set(problemId, n);
-  checked ? mine.add(problemId) : mine.delete(problemId);
-  refreshProblem(problemId, true);
-  refreshCounts();
+  const key = atKey(state.me.id, problemId);
+  const prevAt = state.at.get(key);
+  const sheet = currentSheet();
+  const prob = sheet.items.find((p) => p.id === problemId);
+  const group = prob ? sheet.groups.find((g) => g.idx === prob.sec) : null;
+  const wasComplete = group ? group.items.every((p) => mine.has(p.id)) : false;
+  if (checked) { mine.add(problemId); state.at.set(key, Date.now()); } else { mine.delete(problemId); state.at.delete(key); }
+  refreshProblem(problemId, { landed: checked ? 'me' : null });
+  refreshCounts({ roll: true });
+  refreshNext();
+  refreshToday();
+  if (checked && group && !wasComplete && group.items.every((p) => mine.has(p.id))) celebrateSection(group.idx);
   const { error } = await Promise.resolve(checked
     ? sb.from('progress').upsert({ user_id: state.me.id, problem_id: problemId }, { ignoreDuplicates: true })
     : sb.from('progress').delete().match({ user_id: state.me.id, problem_id: problemId })
   ).catch((err) => ({ error: err }));
   if (error && state.seq.get(problemId) === n) {
-    checked ? mine.delete(problemId) : mine.add(problemId);
+    if (checked) { mine.delete(problemId); state.at.delete(key); } else { mine.add(problemId); if (prevAt) state.at.set(key, prevAt); }
     refreshProblem(problemId);
     refreshCounts();
+    refreshNext();
+    refreshToday();
     const title = state.byId.get(problemId)?.title || 'that problem';
     toast(`Couldn't save "${title}". Check your connection and try again.`, 5000);
   }
@@ -269,30 +303,199 @@ function placeInk(animate = true) {
   ink.style.transition = animate && !reduced() ? '' : 'none';
   ink.style.transform = `translateX(${tab.offsetLeft}px) scaleX(${tab.offsetWidth})`;
 }
-addEventListener('resize', () => placeInk(false));
+let relayout;
+addEventListener('resize', () => {
+  placeInk(false);
+  // the map reflows: redraw finished-section loops around their new boxes
+  clearTimeout(relayout);
+  relayout = setTimeout(() => { if (!state.me || !$('hero').childElementCount) return; document.querySelectorAll('.cl-loop').forEach((l) => l.remove()); refreshCounts(); }, 150);
+});
+document.fonts?.ready.then(() => placeInk(false));
 
-// ---------- render: manifest (who has done what, plus the seat map) ----------
-function renderManifest() {
+// ---------- render: hero (the two of you, up next, the muggulu, today) ----------
+function personHTML(uid, cls) {
+  const sheet = currentSheet();
+  if (!uid) {
+    return `<div class="person pt"><p class="p-name"><i aria-hidden="true"></i><span class="nm">Partner</span></p>
+      <p class="p-wait">Waiting for your partner to create their account.</p></div>`;
+  }
+  return `<div class="person ${cls}" data-uid="${uid}">
+    <p class="p-name"><i aria-hidden="true"></i><span class="nm">${esc(nameOf(uid))}</span>${uid === state.me.id ? '<span class="you">you</span>' : ''}</p>
+    <p class="p-count"><b data-n>0</b><span class="of">/ ${sheet.items.length}</span></p>
+    <p class="p-sub"><span class="today-n" data-today>0</span> today · <span data-pct>0</span>% of the sheet</p>
+    ${lcHTML(uid)}
+  </div>`;
+}
+
+// Short labels for the map only; headers, title and aria-label keep the full name.
+const SHORT = {
+  'Beginner Problems': 'Beginner', 'Strings (Basic and Medium)': 'Strings I', 'Strings (Advanced Algo)': 'Strings II',
+  'Linked-List': 'Linked List', 'Bit Manipulation': 'Bits', 'Greedy Algorithms': 'Greedy',
+  'Sliding Window / 2 Pointer': 'Window', 'Stack / Queues': 'Stacks', 'Binary Search Trees': 'BST',
+  'Binary Search': 'Bin. Search', 'Dynamic Programming': 'DP', 'Arrays & Hashing': 'Arrays',
+  'Two Pointers': 'Pointers', 'Sliding Window': 'Window', 'Heap / Priority Queue': 'Heaps',
+  'Advanced Graphs': 'Adv. Graphs', '1-D Dynamic Programming': '1-D DP', '2-D Dynamic Programming': '2-D DP',
+  'Backtracking': 'Backtrack', 'Math & Geometry': 'Maths', 'Binary Trees': 'Trees',
+};
+
+function mugHTML() {
   const sheet = currentSheet();
   const pid = partnerId();
-  const pax = (uid, cls) => {
-    const label = uid ? esc(nameOf(uid)) : 'Partner';
-    return `<div class="pax ${cls}" data-uid="${uid || ''}">
-      <span class="swatch" aria-hidden="true"></span>
-      <span class="pax-name">${label}${uid === state.me.id ? '<span class="you">you</span>' : ''}</span>
-      ${uid ? `<span class="pax-count"><b data-n>0</b><span class="of">/ ${sheet.items.length}</span></span>
-      <span class="pax-pct" data-pct>0%</span>
-      <span class="pax-split" data-split></span>
-      ${lcHTML(uid)}` : '<span class="pax-wait">Seat open: waiting for your partner to sign up.</span>'}
-    </div>`;
-  };
-  const coaches = sheet.groups
-    .map((g) => `<a class="sm-coach" href="#coach-${g.idx}" data-sec="${g.idx}" title="${String(g.idx + 1).padStart(2, '0')} ${esc(g.name)}">${g.items.map((p) => `<i class="seat" data-id="${p.id}"></i>`).join('')}</a>`)
+  const clusters = sheet.groups
+    .map((g) => `<a class="cl" href="#coach-${g.idx}" data-sec="${g.idx}" title="${esc(g.name)}" aria-label="${esc(g.name)}">
+      <span class="cl-dots">${g.items.map((p) => `<i class="d" data-id="${esc(p.id)}"></i>`).join('')}</span>
+      <span class="cl-n" aria-hidden="true">${esc(SHORT[g.name] || g.name)}</span>
+    </a>`)
     .join('');
-  $('manifest').innerHTML = `
-    <div class="pax-list">${pax(state.me.id, 'me')}${pax(pid, 'pt')}</div>
-    <div class="seatmap${pid ? '' : ' solo'}" role="group" aria-label="Seat map: every problem in ${esc(sheet.name)}, top half you, bottom half your partner. Pick a section to jump to it.">${coaches}</div>
-    <p class="seat-legend" aria-hidden="true"><span><i class="lg me"></i>${esc(nameOf(state.me.id))}</span>${pid ? `<span><i class="lg pt"></i>${esc(nameOf(pid))}</span>` : ''}<span class="lg-note">Each mark is one problem. Tap a section to jump there.</span></p>`;
+  return `<div class="mug" role="group" aria-label="Every problem in ${esc(sheet.name)}, one dot each, grouped by section. Pick a section to jump to it.">
+    <div class="mug-grid" id="mug">${clusters}</div>
+    <p class="mug-legend" aria-hidden="true"><span><i class="d m"></i>${esc(nameOf(state.me.id))}</span>${pid ? `<span><i class="d p"></i>${esc(nameOf(pid))}</span><span><i class="d m p"></i>Both of you</span>` : ''}<span><i class="d"></i>Not yet</span><span>Tap a group to jump to that section</span></p>
+  </div>`;
+}
+
+function renderHero() {
+  const pid = partnerId();
+  $('hero').innerHTML = `
+    <div class="hero-left">
+      <div class="people">${personHTML(state.me.id, 'me')}${personHTML(pid, 'pt')}</div>
+      <div class="upnext" id="next"></div>
+    </div>
+    ${mugHTML()}
+    <div class="today" id="today"></div>`;
+  state.nextId = null;
+  refreshNext(false);
+  refreshToday();
+  observeNext();
+}
+
+// ---------- up next ----------
+// Your next problem: the first unsolved one in the section you last ticked in, then onwards through the sheet.
+function nextProblem() {
+  const sheet = currentSheet();
+  const mine = doneSet(state.me.id);
+  let anchor = -1;
+  let latest = 0;
+  sheet.items.forEach((p, i) => {
+    const t = state.at.get(atKey(state.me.id, p.id));
+    if (t && t > latest && mine.has(p.id)) { latest = t; anchor = i; }
+  });
+  if (anchor >= 0) {
+    const sec = sheet.items[anchor].sec;
+    const inSec = sheet.items.find((p) => p.sec === sec && !mine.has(p.id));
+    if (inSec) return inSec;
+    const after = sheet.items.slice(anchor).find((p) => !mine.has(p.id));
+    if (after) return after;
+  }
+  return sheet.items.find((p) => !mine.has(p.id)) || null;
+}
+
+function nextMeta(p) {
+  const bits = [currentSheet().sections[p.sec], p.diff || p.tier, siteOf(p)].filter(Boolean);
+  return `<span class="k">Up next</span> · ${bits.map(esc).join(' · ')}`;
+}
+
+function refreshNext(animate = true) {
+  const el = $('next');
+  if (!el) return;
+  const p = nextProblem();
+  const id = p?.id || '__done';
+  if (id === state.nextId) return;
+  const first = state.nextId === null;
+  state.nextId = id;
+  const html = p
+    ? `<span class="next-dot" aria-hidden="true"></span>
+      <div class="next-body">
+        <a class="next-title" href="${esc(problemUrl(p))}" target="_blank" rel="noopener">${esc(p.title)}<span class="sr"> (opens in a new tab)</span></a>
+        <p class="next-meta">${nextMeta(p)}</p>
+      </div>
+      <div class="next-actions">
+        <a class="btn next" href="${esc(problemUrl(p))}" target="_blank" rel="noopener">Open problem<svg class="icon" aria-hidden="true"><use href="#i-out"/></svg><span class="sr"> (opens in a new tab)</span></a>
+        <button class="btn" type="button" data-next-done="${esc(p.id)}" aria-label="Mark ${esc(p.title)} solved">Mark solved</button>
+      </div>`
+    : `<span class="next-dot" aria-hidden="true"></span><p class="next-done">You've solved every problem in ${esc(currentSheet().name)}.</p>`;
+  // a newer change always wins: drop any half-run swap and write the latest content
+  el.getAnimations().forEach((a) => a.cancel());
+  clearTimeout(el._swap);
+  const swap = () => { clearTimeout(el._swap); el.innerHTML = html; };
+  if (!animate || first || reduced()) { swap(); if (!first && reduced()) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 }); }
+  else {
+    el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-6px)' }], { duration: 140, easing: EXIT, fill: 'forwards' });
+    el._swap = setTimeout(() => {
+      swap();
+      el.getAnimations().forEach((a) => a.cancel());
+      el.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 460, easing: SPRING });
+    }, 140);
+  }
+  renderNextbar(p);
+}
+
+// Phone: once the Up next block scrolls away, a small bar keeps it one tap from your thumb.
+let nextVisible = true;
+const nextIO = new IntersectionObserver(([e]) => { nextVisible = e.isIntersecting || e.boundingClientRect.top > 0; setNextbar(!nextVisible); });
+function observeNext() { nextIO.disconnect(); if ($('next')) nextIO.observe($('next')); }
+function renderNextbar(p) {
+  const bar = $('nextbar');
+  bar.innerHTML = p
+    ? `<span class="next-dot" aria-hidden="true"></span>
+      <a href="${esc(problemUrl(p))}" target="_blank" rel="noopener"><span class="sr">Up next: </span>${esc(p.title)}<span class="sr"> (opens in a new tab)</span></a>
+      <button class="btn next" type="button" data-next-done="${esc(p.id)}" aria-label="Mark ${esc(p.title)} solved">Solved</button>`
+    : '';
+  if (!p) setNextbar(false);
+}
+function setNextbar(on) {
+  const bar = $('nextbar');
+  const want = on && phoneMQ.matches && !!bar.innerHTML.trim() && !$('app').classList.contains('hidden');
+  if (want === !bar.hidden) return;
+  document.body.classList.toggle('has-nextbar', want);
+  bar.getAnimations().forEach((a) => a.cancel());
+  if (want) {
+    bar.hidden = false;
+    bar.animate(reduced() ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translateY(24px) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 460, easing: SPRING });
+  } else {
+    const out = bar.animate([{ opacity: 1 }, { opacity: 0, transform: reduced() ? 'none' : 'translateY(16px)' }], { duration: 160, easing: EXIT, fill: 'forwards' });
+    out.onfinish = () => { bar.hidden = true; out.cancel(); };
+  }
+}
+phoneMQ.addEventListener('change', () => setNextbar(!nextVisible));
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-next-done]');
+  if (!b) return;
+  const id = b.dataset.nextDone;
+  if (doneSet(state.me.id).has(id)) return;
+  toggle(id, true);
+  const p = state.byId.get(id);
+  if (p) toast(`Solved ${p.title}`, 2400, 'me');
+});
+
+// ---------- today ----------
+function todayFor(uid) {
+  const since = startOfToday();
+  return currentSheet().items
+    .map((p) => ({ p, t: state.at.get(atKey(uid, p.id)) || 0 }))
+    .filter((x) => x.t >= since && doneSet(uid).has(x.p.id))
+    .sort((a, b) => b.t - a.t)
+    .map((x) => x.p);
+}
+function refreshToday() {
+  const el = $('today');
+  if (!el) return;
+  const pid = partnerId();
+  const col = (uid, cls) => {
+    const list = todayFor(uid);
+    const shown = list.slice(0, 4).map((p) => `<a href="${esc(problemUrl(p))}" target="_blank" rel="noopener">${esc(p.title)}</a>`).join(', ');
+    const items = list.length
+      ? shown + (list.length > 4 ? `, and ${list.length - 4} more` : '')
+      : (uid === state.me.id ? 'Nothing yet today. Your next one is waiting above.' : 'Nothing yet today.');
+    return `<div class="today-col ${cls}"><h3><i aria-hidden="true"></i>${uid === state.me.id ? 'You today' : `${esc(nameOf(uid))} today`}</h3><p class="today-list">${items}</p></div>`;
+  };
+  el.innerHTML = col(state.me.id, 'me') + (pid ? col(pid, 'pt') : '');
+  for (const p of $('hero').querySelectorAll('.person[data-uid]')) {
+    const n = todayFor(p.dataset.uid).length;
+    const t = p.querySelector('[data-today]');
+    setNum(t, n, true);
+    t.classList.toggle('on', n > 0);
+  }
 }
 
 // ---------- render: list ----------
@@ -314,14 +517,13 @@ function lineHTML(p, mine, theirs, pid) {
   const fresh = t && state.fresh.has(p.id);
   const pName = pid ? esc(nameOf(pid)) : '';
   const meta = [
-    p.tuf ? '<span class="tuf" title="Opens on takeuforward.org">TUF</span>' : '<span></span>',
-    p.tier ? `<span class="tier">${p.tier}</span>` : '<span class="tier"></span>',
-    p.diff ? `<span class="diff ${p.diff}" title="${p.diff}"><i></i><i></i><i></i><span class="dl">${p.diff}</span></span>` : '<span class="diff"></span>',
+    p.tuf ? '<span class="tuf" title="Opens on takeuforward.org">TUF</span>' : '',
+    p.diff ? `<span class="diff ${p.diff}">${p.diff}</span>` : p.tier ? `<span class="tier">${p.tier}</span>` : '',
   ].join('');
-  return `<div class="line${d ? ' mine' : ''}${t ? ' theirs' : ''}${fresh ? ' fresh' : ''}" data-id="${p.id}">
-    <label class="berth me"><input type="checkbox" class="tick" data-id="${p.id}"${d ? ' checked' : ''} aria-label="${esc(p.title)}: solved by me"><span class="cell"><svg class="stamp" aria-hidden="true"><use href="#i-check"/></svg></span></label>
-    ${pid ? `<span class="berth pt" role="img" aria-label="${pName} ${t ? 'solved this' : "hasn't solved this yet"}" title="${pName} ${t ? 'solved this' : "hasn't solved this yet"}"><span class="cell"><b>${esc(initialOf(pid))}</b></span></span>` : ''}
-    <a class="pname" href="${esc(problemUrl(p))}" target="_blank" rel="noopener">${esc(p.title)}<svg class="out" aria-hidden="true"><use href="#i-out"/></svg><span class="sr"> (opens in a new tab)</span></a>
+  return `<div class="line${d ? ' mine' : ''}${t ? ' theirs' : ''}${fresh ? ' fresh' : ''}" data-id="${esc(p.id)}">
+    <label class="berth me"><input type="checkbox" class="tick" data-id="${esc(p.id)}"${d ? ' checked' : ''} aria-label="${esc(p.title)}: solved by me"><span class="box"><svg aria-hidden="true"><use href="#i-check"/></svg></span></label>
+    ${pid ? `<span class="berth pt" role="img" aria-label="${pName} ${t ? 'solved this' : "hasn't solved this yet"}" title="${pName} ${t ? 'solved this' : "hasn't solved this yet"}"><i></i></span>` : ''}
+    <a class="pname" href="${esc(problemUrl(p))}" target="_blank" rel="noopener"><span class="t">${esc(p.title)}</span><svg class="out" aria-hidden="true"><use href="#i-out"/></svg><span class="sr"> (opens in a new tab)</span></a>
     <span class="meta">${meta}</span>
   </div>`;
 }
@@ -362,11 +564,10 @@ function renderList({ entrance = false } = {}) {
     html += `<section class="coach${open ? ' is-open' : ''}" id="coach-${g.idx}" data-sec="${g.idx}" data-key="${esc(key)}">
       <h2 class="coach-h"><button type="button" class="coach-toggle" aria-expanded="${open}" aria-controls="cb-${g.idx}">
         <svg class="chev" aria-hidden="true"><use href="#i-chev"/></svg>
-        <span class="code">${String(g.idx + 1).padStart(2, '0')}</span>
         <span class="cname">${esc(g.name)}</span>
-        <span class="tally"><span class="t-me" data-me>0</span>${pid ? '<span class="t-pt" data-pt>0</span>' : ''}<span class="t-of">/ ${g.items.length}</span>${filtering ? `<span class="t-match">${count} shown</span>` : ''}</span>
+        <span class="tally">${filtering ? `<span class="t-match">${count} shown</span>` : ''}<span class="t-pair"><span class="t-me" data-me>0</span>${pid ? '<span class="t-pt" data-pt>0</span>' : ''}<span class="t-of"><span class="sl">/ </span>${g.items.length}<span class="pw"> problems</span></span></span>
+          <span class="strip" aria-hidden="true">${g.items.map((p) => `<i class="d" data-id="${esc(p.id)}"></i>`).join('')}</span></span>
       </button></h2>
-      <div class="extent" aria-hidden="true"><span class="trk"><i class="x-me"></i></span>${pid ? '<span class="trk"><i class="x-pt"></i></span>' : ''}</div>
       <div class="coach-body" id="cb-${g.idx}" role="group" aria-label="${esc(g.name)}"${open ? '' : ' hidden'}>${open ? bodyHTML(g, f, mine, theirs, pid) : ''}</div>
     </section>`;
   }
@@ -374,27 +575,27 @@ function renderList({ entrance = false } = {}) {
   $('result-count').textContent = filtering ? `${shown} ${shown === 1 ? 'problem matches' : 'problems match'}` : '';
   syncToggleAll();
   refreshCounts();
+  if ($('hero').childElementCount) refreshDots();
   observeFresh();
-  if (entrance || firstPaint) staggerIn(list.children, { step: 24, max: 10 });
+  if (entrance || firstPaint) staggerIn(list.children, { step: 26, max: 10, duration: 420, y: 10 });
   firstPaint = false;
 }
 
 function render({ entrance = false } = {}) {
   if (!state.me || !state.data) return;
   renderTabs();
-  renderManifest();
+  renderHero();
   renderList({ entrance });
-  refreshSeats();
+  refreshDots();
 }
 
 // ---------- in-place updates (no re-render, so focus and scroll stay put) ----------
-function refreshProblem(id, stamp = false) {
+function refreshProblem(id, { landed = null } = {}) {
   const mine = doneSet(state.me.id).has(id);
   const pid = partnerId();
   const theirs = pid ? doneSet(pid).has(id) : false;
   const fresh = theirs && state.fresh.has(id);
   for (const line of $('list').querySelectorAll(`.line[data-id="${CSS.escape(id)}"]`)) {
-    const wasTheirs = line.classList.contains('theirs');
     line.classList.toggle('mine', mine);
     line.classList.toggle('theirs', theirs);
     line.classList.toggle('fresh', fresh);
@@ -405,32 +606,51 @@ function refreshProblem(id, stamp = false) {
       const label = `${nameOf(pid)} ${theirs ? 'solved this' : "hasn't solved this yet"}`;
       pt.setAttribute('aria-label', label);
       pt.title = label;
+      if (landed === 'pt' && !reduced()) pt.querySelector('i').animate([{ transform: 'scale(.2)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 520, easing: SPRING });
     }
-    if (stamp && mine && !reduced()) {
-      line.querySelector('.berth.me .cell').animate(
-        [{ transform: 'scale(1)' }, { transform: 'scale(0.86)', offset: 0.35 }, { transform: 'scale(1)' }],
-        { duration: 320, easing: OUT },
-      );
+    if (landed === 'me' && !reduced()) {
+      line.querySelector('.box').animate([{ transform: 'scale(.82)' }, { transform: 'scale(1)' }], { duration: 420, easing: SPRING });
     }
-    if (theirs && !wasTheirs && fresh) observeFresh();
   }
-  const seat = $('manifest').querySelector(`.seat[data-id="${CSS.escape(id)}"]`);
-  if (seat) {
-    seat.classList.toggle('m', mine);
-    seat.classList.toggle('p', theirs);
-    seat.classList.toggle('fresh', fresh);
+  if (fresh) observeFresh();
+  for (const dot of document.querySelectorAll(`#app .d[data-id="${CSS.escape(id)}"]`)) {
+    const had = dot.className;
+    paintDot(dot, mine, theirs, fresh);
+    if (landed && had !== dot.className && !reduced()) {
+      dot.animate([{ transform: 'scale(.55)' }, { transform: 'scale(1.45)', offset: 0.5 }, { transform: 'scale(1)' }], { duration: 620, easing: OUT });
+      if (mine && theirs && dot.closest('.cl')) drawDotLoop(dot);
+    }
   }
 }
 
-function refreshSeats() {
+// Both of you have it now: a rice-flour loop draws itself around the dot.
+function drawDotLoop(dot) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'd-loop');
+  svg.setAttribute('viewBox', '0 0 20 20');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = '<circle cx="10" cy="10" r="8.5" pathLength="1" transform="rotate(-90 10 10)"/>';
+  dot.classList.add('drawing');
+  dot.append(svg);
+  const a = svg.firstChild.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 420, delay: 180, easing: OUT, fill: 'backwards' });
+  const done = () => { svg.remove(); dot.classList.remove('drawing'); };
+  a.onfinish = done;
+  setTimeout(done, 1200);
+}
+
+function paintDot(dot, m, p, fresh) {
+  dot.classList.toggle('m', m);
+  dot.classList.toggle('p', p);
+  dot.classList.toggle('fresh', !!fresh);
+}
+
+function refreshDots() {
   const mine = doneSet(state.me.id);
   const pid = partnerId();
   const theirs = pid ? doneSet(pid) : new Set();
-  for (const seat of $('manifest').querySelectorAll('.seat')) {
-    const id = seat.dataset.id;
-    seat.classList.toggle('m', mine.has(id));
-    seat.classList.toggle('p', theirs.has(id));
-    seat.classList.toggle('fresh', theirs.has(id) && state.fresh.has(id));
+  for (const dot of document.querySelectorAll('#hero .cl .d, #list .strip .d')) {
+    const id = dot.dataset.id;
+    paintDot(dot, mine.has(id), theirs.has(id), theirs.has(id) && state.fresh.has(id));
   }
 }
 
@@ -444,47 +664,76 @@ function refreshAll() {
     line.classList.toggle('theirs', theirs.has(id));
     line.querySelector('.tick').checked = mine.has(id);
   }
-  refreshSeats();
+  refreshDots();
   refreshCounts();
+  refreshNext();
+  refreshToday();
 }
 
-function refreshCounts() {
+function refreshCounts({ roll = false } = {}) {
   const sheet = currentSheet();
   const mine = doneSet(state.me.id);
   const pid = partnerId();
   const theirs = pid ? doneSet(pid) : new Set();
   const total = sheet.items.length;
 
-  for (const el of $('manifest').querySelectorAll('.pax[data-uid]')) {
-    const uid = el.dataset.uid;
-    if (!uid) continue;
-    const set = uid === state.me.id ? mine : theirs;
-    const items = sheet.items.filter((p) => set.has(p.id));
-    const by = (d) => items.filter((p) => p.diff === d).length;
-    el.querySelector('[data-n]').textContent = items.length;
-    el.querySelector('[data-pct]').textContent = `${pct(items.length, total)}%`;
-    el.querySelector('[data-split]').innerHTML = `<span class="d Easy">Easy ${by('Easy')}</span><span class="d Medium">Medium ${by('Medium')}</span><span class="d Hard">Hard ${by('Hard')}</span>`;
+  for (const el of $('hero').querySelectorAll('.person[data-uid]')) {
+    const set = el.dataset.uid === state.me.id ? mine : theirs;
+    const n = sheet.items.filter((p) => set.has(p.id)).length;
+    setNum(el.querySelector('[data-n]'), n, roll);
+    el.querySelector('[data-pct]').textContent = total ? Math.round((n / total) * 100) : 0;
   }
 
-  for (const sec of $('list').querySelectorAll('.coach')) {
-    const g = sheet.groups[+sec.dataset.sec];
+  for (const g of sheet.groups) {
     const nMe = g.items.filter((p) => mine.has(p.id)).length;
     const nPt = g.items.filter((p) => theirs.has(p.id)).length;
-    sec.querySelector('[data-me]').textContent = nMe;
-    const ptEl = sec.querySelector('[data-pt]');
-    if (ptEl) ptEl.textContent = nPt;
-    sec.querySelector('.x-me').style.transform = `scaleX(${nMe / g.items.length})`;
-    const xp = sec.querySelector('.x-pt');
-    if (xp) xp.style.transform = `scaleX(${nPt / g.items.length})`;
-    sec.querySelector('.coach-toggle').setAttribute('aria-label',
-      `${g.name}: you ${nMe}${pid ? `, ${nameOf(pid)} ${nPt}` : ''}, of ${g.items.length}`);
+    const len = g.items.length;
+    const sec = $(`coach-${g.idx}`);
+    if (sec) {
+      setNum(sec.querySelector('[data-me]'), nMe, roll);
+      setNum(sec.querySelector('[data-pt]'), nPt, roll);
+      sec.querySelector('[data-me]').classList.toggle('z', !nMe);
+      sec.querySelector('[data-pt]')?.classList.toggle('z', !nPt);
+      sec.querySelector('.t-pair').classList.toggle('zero', !nMe && !nPt);
+      sec.classList.toggle('done-me', nMe === len);
+      sec.querySelector('.coach-toggle').setAttribute('aria-label',
+        `${g.name}: you ${nMe}${pid ? `, ${nameOf(pid)} ${nPt}` : ''}, of ${len}${nMe === len ? '. You finished this section' : ''}`);
+    }
+    const cl = $('hero').querySelector(`.cl[data-sec="${g.idx}"]`);
+    if (cl) {
+      cl.setAttribute('aria-label', `${g.name}: you ${nMe}${pid ? `, ${nameOf(pid)} ${nPt}` : ''}, of ${len}`);
+      setLoop(cl, !!pid && nMe === len && nPt === len, roll);
+    }
   }
-  for (const a of $('manifest').querySelectorAll('.sm-coach')) {
-    const g = sheet.groups[+a.dataset.sec];
-    const nMe = g.items.filter((p) => mine.has(p.id)).length;
-    const nPt = g.items.filter((p) => theirs.has(p.id)).length;
-    a.setAttribute('aria-label', `${g.name}: you ${nMe}${pid ? `, ${nameOf(pid)} ${nPt}` : ''}, of ${g.items.length}`);
+}
+
+// When both of you finish a section, a loop closes around its dots, like a finished muggulu.
+function setLoop(cl, on, draw) {
+  let svg = cl.querySelector('.cl-loop');
+  if (!on) { svg?.remove(); return; }
+  if (svg) return;
+  // a stadium-shaped loop around the cluster's dots (not its label)
+  const dots = cl.querySelector('.cl-dots');
+  const box = cl.getBoundingClientRect();
+  const r = dots.getBoundingClientRect();
+  const pad = 5;
+  const x = r.left - box.left - pad, y = r.top - box.top - pad, w = r.width + pad * 2, h = r.height + pad * 2;
+  cl.insertAdjacentHTML('beforeend', `<svg class="cl-loop" aria-hidden="true"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(h, w) / 2}" pathLength="1"/></svg>`);
+  svg = cl.querySelector('.cl-loop');
+  const rect = svg.querySelector('rect');
+  if (draw && !reduced()) {
+    rect.style.strokeDasharray = '1';
+    rect.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 900, easing: OUT, fill: 'backwards' });
   }
+}
+
+// Your own finished section: its dots ripple once, and the header's mark lands.
+function celebrateSection(idx) {
+  if (reduced()) return;
+  const dots = [...$('hero').querySelectorAll(`.cl[data-sec="${idx}"] .d`)];
+  dots.forEach((d, i) => d.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.4)' }, { transform: 'scale(1)' }], { duration: 520, delay: Math.min(i * 12, 420), easing: OUT }));
+  const h = $(`coach-${idx}`)?.querySelector('.cname');
+  h?.animate([{ transform: 'none' }, { transform: 'translateY(-2px)' }, { transform: 'none' }], { duration: 520, easing: SPRING });
 }
 
 // Partner ticks that arrived live stay marked until you've looked at them.
@@ -502,7 +751,7 @@ function observeFresh() {
 function markSeen(id) {
   if (!state.fresh.delete(id)) return;
   for (const line of $('list').querySelectorAll(`.line[data-id="${CSS.escape(id)}"]`)) line.classList.remove('fresh');
-  $('manifest').querySelector(`.seat[data-id="${CSS.escape(id)}"]`)?.classList.remove('fresh');
+  for (const d of document.querySelectorAll(`#app .d[data-id="${CSS.escape(id)}"]`)) d.classList.remove('fresh');
 }
 
 // ---------- sections ----------
@@ -537,9 +786,9 @@ function setOpen(sec, open, { animate = true, remember = true } = {}) {
       observeFresh();
     }
     flip(later, () => { body.hidden = false; });
-    if (animate) staggerIn(body.children, { y: -4, step: 16, max: 14, duration: 260 });
+    if (animate) staggerIn(body.children, { y: -6, step: 18, max: 14, duration: 360 });
   } else if (animate && !reduced()) {
-    const out = body.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateY(-4px)' }], { duration: 130, easing: EXIT, fill: 'forwards' });
+    const out = body.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateY(-6px)' }], { duration: 140, easing: EXIT, fill: 'forwards' });
     out.onfinish = () => {
       if (btn.getAttribute('aria-expanded') === 'true') return out.cancel(); // reopened mid-exit
       flip(later, () => { body.hidden = true; });
@@ -575,10 +824,13 @@ function selectSheet(key) {
     t.tabIndex = on ? 0 : -1;
   }
   placeInk();
-  renderManifest();
-  refreshSeats();
+  renderHero();
+  refreshDots();
   renderList({ entrance: true });
-  staggerIn([$('manifest')], { y: 4, duration: 260 });
+  if (!reduced()) {
+    $('hero').animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: OUT });
+    staggerIn($('mug').children, { y: 4, step: 14, max: 24, duration: 360 });
+  }
 }
 
 $('list').addEventListener('change', (e) => {
@@ -588,7 +840,10 @@ $('list').addEventListener('click', (e) => {
   const t = e.target.closest('.coach-toggle');
   if (t) {
     const sec = t.closest('.coach');
-    setOpen(sec, t.getAttribute('aria-expanded') !== 'true');
+    const opening = t.getAttribute('aria-expanded') !== 'true';
+    // closing a section whose header is stuck to the top: bring its start back into view first
+    if (!opening && sec.getBoundingClientRect().top < 0) sec.scrollIntoView({ block: 'start' });
+    setOpen(sec, opening);
     return;
   }
   if (e.target.closest('[data-clear]')) clearFilters();
@@ -602,10 +857,10 @@ $('list').addEventListener('focusin', (e) => {
   if (line) markSeen(line.dataset.id);
 });
 
-$('manifest').addEventListener('click', (e) => {
+$('hero').addEventListener('click', (e) => {
   const lc = e.target.closest('[data-lc]');
   if (lc) return lcAction(lc.dataset.lc);
-  const a = e.target.closest('.sm-coach');
+  const a = e.target.closest('.cl');
   if (!a) return;
   e.preventDefault();
   let sec = $(`coach-${a.dataset.sec}`);
@@ -614,7 +869,7 @@ $('manifest').addEventListener('click', (e) => {
   setOpen(sec, true, { animate: false });
   sec.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
   sec.querySelector('.coach-toggle').focus({ preventScroll: true });
-  if (!reduced()) sec.querySelector('.coach-h').animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 600, delay: 250, easing: OUT });
+  if (!reduced()) staggerIn(sec.querySelector('.coach-body').children, { y: 8, step: 20, max: 10, duration: 420 });
 });
 
 function clearFilters() {
@@ -646,6 +901,13 @@ $('toggle-all').onclick = () => {
   saveOpen();
   renderList({ entrance: true });
 };
+
+// the top bar gains its rule once the page scrolls under it
+let scrolled = false;
+addEventListener('scroll', () => {
+  const s = scrollY > 4;
+  if (s !== scrolled) { scrolled = s; document.querySelector('.top').classList.toggle('scrolled', s); }
+}, { passive: true });
 
 // catch up on anything missed while the tab was in the background
 document.addEventListener('visibilitychange', async () => {
@@ -703,9 +965,18 @@ async function boot() {
   firstPaint = true;
   show('app');
   render({ entrance: true });
-  staggerIn([$('manifest'), document.querySelector('.filters')], { y: 6, step: 60, duration: 380 });
+  arrive();
   subscribe();
   lcSync();
+}
+
+// The one orchestrated entrance: people, then Up next, then the dots fill in section by section.
+function arrive() {
+  if (reduced()) { $('app').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 }); return; }
+  staggerIn($('hero').querySelectorAll('.person, .upnext'), { y: 10, step: 70, duration: 560 });
+  const clusters = [...$('hero').querySelectorAll('.cl')];
+  clusters.forEach((cl, i) => cl.animate([{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 520, delay: 120 + i * 22, easing: OUT, fill: 'backwards' }));
+  staggerIn([$('today'), document.querySelector('.filters')], { y: 8, step: 60, duration: 480 });
 }
 
 let booted; // undefined until the first auth event, so a signed-out start still shows the login form
@@ -741,37 +1012,37 @@ const LC_FN = `${SUPABASE_URL}/functions/v1/leetcode`;
 function ago(iso) {
   if (!iso) return 'not checked yet';
   const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
-  if (m < 1) return 'just now';
-  if (m < 60) return `${m} min ago`;
+  if (m < 1) return 'checked just now';
+  if (m < 60) return `checked ${m} min ago`;
   const h = Math.round(m / 60);
-  return h < 24 ? `${h} h ago` : `${Math.round(h / 24)} d ago`;
+  return h < 24 ? `checked ${h} h ago` : `checked ${Math.round(h / 24)} d ago`;
 }
 
 function lcHTML(uid) {
   const link = state.lc.get(uid);
   if (uid !== state.me.id) {
-    return link ? `<span class="pax-lc">LeetCode <b>${esc(link.username)}</b></span>` : '';
+    return link ? `<p class="p-lc">LeetCode <b>${esc(link.username)}</b></p>` : '';
   }
   if (state.lcEdit) {
-    return `<form class="pax-lc lc-form" id="lc-form" novalidate>
+    return `<form class="lc-form" id="lc-form" novalidate>
       <label class="sr" for="lc-input">LeetCode username</label>
       <input id="lc-input" name="username" placeholder="LeetCode username" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" value="${esc(link?.username || '')}">
       <button class="btn primary" type="submit">${link ? 'Save' : 'Connect'}</button>
-      <button class="btn quiet" type="button" data-lc="cancel">Cancel</button>
-      ${link ? '<button class="btn quiet" type="button" data-lc="unlink">Disconnect</button>' : ''}
       <p class="lc-msg" id="lc-msg" role="alert"></p>
       <p class="lc-help">New accepted solutions on LeetCode tick here automatically (within 15 minutes, or when you open the app). Unticking stays manual.</p>
+      <div class="lc-row"><button class="btn quiet" type="button" data-lc="cancel">Cancel</button>${link ? '<button class="btn quiet" type="button" data-lc="unlink">Disconnect</button>' : ''}</div>
     </form>`;
   }
-  if (!link) return '<span class="pax-lc"><button class="link" type="button" data-lc="edit">Connect LeetCode</button><span class="lc-note">to tick problems automatically</span></span>';
-  return `<span class="pax-lc">LeetCode <b>${esc(link.username)}</b><span class="lc-note" title="Last checked">${ago(link.checked_at)}</span><button class="link" type="button" data-lc="sync" aria-label="Sync with LeetCode now">Sync</button><button class="link" type="button" data-lc="edit">Change</button></span>`;
+  if (!link) return '<p class="p-lc"><button class="lc-btn" type="button" data-lc="edit">Connect LeetCode</button><span>to tick solves automatically</span></p>';
+  return `<p class="p-lc"><span>LeetCode <b>${esc(link.username)}</b></span><span title="Last checked">${ago(link.checked_at)}</span><button class="lc-btn" type="button" data-lc="sync" aria-label="Sync with LeetCode now"><svg class="icon" aria-hidden="true"><use href="#i-sync"/></svg>Sync</button><button class="lc-btn" type="button" data-lc="edit">Change</button></p>`;
 }
 
-function redrawManifest(focus) {
-  renderManifest();
+function redrawPeople(focus) {
+  const pid = partnerId();
+  $('hero').querySelector('.people').innerHTML = personHTML(state.me.id, 'me') + personHTML(pid, 'pt');
   refreshCounts();
-  refreshSeats();
-  if (focus) $('manifest').querySelector(focus)?.focus();
+  refreshToday();
+  if (focus) $('hero').querySelector(focus)?.focus();
 }
 
 async function lcCall(action, extra = {}) {
@@ -796,28 +1067,28 @@ async function lcSync(manual = false) {
     const { results = [] } = await lcCall('sync');
     const mine = results.find((r) => r.user_id === state.me.id);
     for (const r of results) if (!r.skipped && !r.error && state.lc.has(r.user_id)) state.lc.get(r.user_id).checked_at = new Date().toISOString();
-    if (mine?.added?.length) toast(`From LeetCode: ticked ${titles(mine.added)}`);
+    if (mine?.added?.length) toast(`From LeetCode: ticked ${titles(mine.added)}`, 3600, 'me');
     else if (manual) toast(mine?.error ? `LeetCode sync failed: ${mine.error}` : mine?.skipped ? 'Checked less than a minute ago. Try again shortly.' : 'Up to date: no new sheet problems solved on LeetCode.');
   } catch (err) {
     if (manual) toast(`LeetCode sync failed: ${err.message}`);
   } finally {
     lcBusy = false;
-    if (!state.lcEdit) redrawManifest(manual ? '[data-lc="sync"]' : null);
+    if (!state.lcEdit && $('hero').querySelector('.people')) redrawPeople(manual ? '[data-lc="sync"]' : null);
   }
 }
 
 function lcAction(what) {
-  if (what === 'edit') { state.lcEdit = true; redrawManifest('#lc-input'); return; }
-  if (what === 'cancel') { state.lcEdit = false; redrawManifest('[data-lc="edit"]'); return; }
+  if (what === 'edit') { state.lcEdit = true; redrawPeople('#lc-input'); return; }
+  if (what === 'cancel') { state.lcEdit = false; redrawPeople('[data-lc="edit"]'); return; }
   if (what === 'sync') { toast('Checking LeetCode…', 1500); lcSync(true); return; }
   if (what === 'unlink') {
     lcCall('unlink')
-      .then(() => { state.lc.delete(state.me.id); state.lcEdit = false; redrawManifest('[data-lc="edit"]'); toast('LeetCode disconnected.'); })
+      .then(() => { state.lc.delete(state.me.id); state.lcEdit = false; redrawPeople('[data-lc="edit"]'); toast('LeetCode disconnected.'); })
       .catch((err) => { $('lc-msg').textContent = err.message; });
   }
 }
 
-$('manifest').addEventListener('submit', async (e) => {
+$('hero').addEventListener('submit', async (e) => {
   if (e.target.id !== 'lc-form') return;
   e.preventDefault();
   const input = $('lc-input');
@@ -830,8 +1101,8 @@ $('manifest').addEventListener('submit', async (e) => {
     const r = await lcCall('link', { username });
     state.lc.set(state.me.id, { username: r.username, checked_at: new Date().toISOString() });
     state.lcEdit = false;
-    redrawManifest('[data-lc="sync"]');
-    toast(r.added?.length ? `Connected ${r.username}. Ticked ${titles(r.added)} from your recent solves.` : `Connected ${r.username}. New solves will tick here automatically.`, 4200);
+    redrawPeople('[data-lc="sync"]');
+    toast(r.added?.length ? `Connected ${r.username}. Ticked ${titles(r.added)} from your recent solves.` : `Connected ${r.username}. New solves will tick here automatically.`, 4200, 'me');
   } catch (err) {
     setBusy(btn, false, state.lc.has(state.me.id) ? 'Save' : 'Connect');
     msg.textContent = err.message;

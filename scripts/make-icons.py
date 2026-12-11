@@ -1,11 +1,12 @@
-# Draws the app icons (two berths: green = me, pink = partner) as PNGs into icons/.
+# Draws the app icons ("morning muggulu": a green dot for you and a pink dot for your partner,
+# one rice-flour loop around both, on swept-earth ground with a ring of pulli dots) as PNGs into icons/.
 # Run from the repo root: python scripts/make-icons.py   (standard library only)
-import os, struct, zlib
+import math, os, struct, zlib
 
-PAPER = (247, 249, 246)
-NIGHT = (13, 20, 36)
-ME = (22, 151, 90)
-PT = (216, 56, 122)
+EARTH = (19, 17, 14)
+RICE = (241, 236, 226)
+ME = (56, 191, 120)
+PT = (238, 106, 160)
 
 
 def rounded(x, y, x0, y0, x1, y1, r):
@@ -16,38 +17,50 @@ def rounded(x, y, x0, y0, x1, y1, r):
     return (x - cx) ** 2 + (y - cy) ** 2 <= r * r
 
 
-def draw(size, bg, scale, corner):
-    """scale: share of the canvas the two berths span (smaller for maskable safe zone)."""
+def draw(size, scale, corner):
+    """scale: share of the canvas the motif spans (smaller for the maskable safe zone)."""
     ss = 4  # supersampling for smooth edges
     n = size * ss
+    c = n / 2
     span = n * scale
-    gap = span * 0.1
-    w = (span - gap) / 2
-    h = span * 0.72
-    left = (n - span) / 2
-    top = (n - h) / 2
-    r = w * 0.2
-    boxes = [(left, top, left + w, top + h, ME), (left + w + gap, top, left + span, top + h, PT)]
+    dot_r = span * 0.16
+    off = span * 0.17
+    loop_r = span * 0.39
+    loop_w = span * 0.028
+    pulli_r = span * 0.028
+    pulli = [(c + loop_r * 1.18 * math.cos(a), c + loop_r * 1.18 * math.sin(a)) for a in [i * math.pi / 4 for i in range(8)]]
     rad = n * corner
+
+    def colour(x, y):
+        if corner and not rounded(x, y, 0, 0, n, n, rad):
+            return None
+        d = math.hypot(x - c, y - c)
+        if (x - (c - off)) ** 2 + (y - c) ** 2 <= dot_r ** 2:
+            return ME
+        if (x - (c + off)) ** 2 + (y - c) ** 2 <= dot_r ** 2:
+            return PT
+        if abs(d - loop_r) <= loop_w / 2:
+            return RICE
+        for px, py in pulli:
+            if (x - px) ** 2 + (y - py) ** 2 <= pulli_r ** 2:
+                return tuple(round(e * 0.55 + g * 0.45) for e, g in zip(RICE, EARTH))
+        return EARTH
+
     rows = []
     for py in range(size):
         row = bytearray([0])
         for px in range(size):
-            acc = [0, 0, 0, 0]
+            acc = [0, 0, 0]
+            hits = 0
             for sy in range(ss):
                 for sx in range(ss):
-                    x, y = px * ss + sx + 0.5, py * ss + sy + 0.5
-                    if corner and not rounded(x, y, 0, 0, n, n, rad):
+                    col = colour(px * ss + sx + 0.5, py * ss + sy + 0.5)
+                    if col is None:
                         continue
-                    col = bg
-                    for x0, y0, x1, y1, c in boxes:
-                        if rounded(x, y, x0, y0, x1, y1, r):
-                            col = c
-                    acc[0] += col[0]; acc[1] += col[1]; acc[2] += col[2]; acc[3] += 255
-            k = ss * ss
-            a = acc[3] / k
-            if a:
-                row += bytes([round(acc[0] / (acc[3] / 255)), round(acc[1] / (acc[3] / 255)), round(acc[2] / (acc[3] / 255)), round(a)])
+                    hits += 1
+                    acc[0] += col[0]; acc[1] += col[1]; acc[2] += col[2]
+            if hits:
+                row += bytes([round(acc[0] / hits), round(acc[1] / hits), round(acc[2] / hits), round(255 * hits / (ss * ss))])
             else:
                 row += bytes([0, 0, 0, 0])
         rows.append(bytes(row))
@@ -62,10 +75,10 @@ def draw(size, bg, scale, corner):
 
 os.makedirs('icons', exist_ok=True)
 jobs = {
-    'icon-192.png': (192, PAPER, 0.62, 0.22),
-    'icon-512.png': (512, PAPER, 0.62, 0.22),
-    'maskable-512.png': (512, PAPER, 0.5, 0),   # full-bleed; berths inside the 80% safe zone
-    'apple-touch-icon.png': (180, PAPER, 0.6, 0),  # iOS rounds the corners itself
+    'icon-192.png': (192, 0.78, 0.22),
+    'icon-512.png': (512, 0.78, 0.22),
+    'maskable-512.png': (512, 0.6, 0),      # full-bleed; motif inside the 80% safe zone
+    'apple-touch-icon.png': (180, 0.74, 0),  # iOS rounds the corners itself
 }
 for name, args in jobs.items():
     with open(os.path.join('icons', name), 'wb') as f:

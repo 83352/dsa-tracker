@@ -2,7 +2,7 @@
 
 <!-- impeccable:product-schema 1 -->
 
-_Written from the redesign brief of 2026-12-10 (no interview round; facts below come from that brief and the code)._
+_Written from the redesign brief of 2026-12-10; confirmed in an interview round the same day._
 
 ## Platform
 
@@ -14,17 +14,19 @@ Exactly two people: Teja and his girlfriend, both students preparing for coding 
 
 ## Product Purpose
 
-A shared checklist for Striver's A2Z (453 problems) and NeetCode 250 (250 problems). Tick a problem when solved; the partner sees the tick live. Success: both keep a steady streak and always know what to do next and how the other is doing.
+A shared checklist for Striver's A2Z (453 problems) and NeetCode 250 (250 problems). Tick a problem when solved; the partner sees the tick live. Success is daily consistency, not a deadline or finishing first: each solves something most days, and seeing the other's progress keeps both going.
 
 ## Positioning
 
-It is a two-person ledger, not a solo tracker or a social leaderboard: every row shows both people's state side by side ("me" green, "partner" pink), and the two sheets share ticks for the 134 problems they have in common.
+It is a two-person ledger, not a solo tracker or a social leaderboard: every row shows both people's state side by side ("me" green, "partner" pink), and the two sheets share ticks for the 134 problems they have in common. The two go at their own pace, usually in different sections; the partner side is for glancing at where the other is and being nudged by it, not for racing or comparing scores.
 
 ## Operating Context
 
 - Used daily alongside LeetCode and takeuforward.org; each row links out (TUF-only problems are marked TUF).
 - Ticks are optimistic and sync through Supabase realtime; the tab catches up when it regains focus.
 - Sections (A2Z steps, NeetCode topics) are long collapsible groups; open state persists per device.
+- LeetCode auto-tick: each person can link their LeetCode username; accepted submissions tick matching problems (every 15 min, and when the app opens or regains focus). Manual unticks stick; TUF-only problems are never auto-ticked.
+- Installable app (PWA) at https://dsa.tejam.tech; used from the home screen on phones.
 
 ## Capabilities and Constraints
 
@@ -50,6 +52,7 @@ Real problem data in `data/problems.json`. No logo, no imagery. No stats or clai
 2. Both people's progress is visible together, never one hidden behind the other.
 3. Ticking is instant and feels good; nothing waits on the network.
 4. Calm and dense: a working tool used daily, not a dashboard to admire.
+5. Encourage, don't rank: the partner's progress motivates; no leaderboards, "ahead/behind" framing or competitive scoring.
 
 ## Accessibility & Inclusion
 

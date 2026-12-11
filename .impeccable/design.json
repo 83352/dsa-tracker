@@ -1,58 +1,170 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-10T21:00:00+05:30",
+  "generatedAt": "2026-12-11T12:00:00+05:30",
   "title": "Design System: DSA Tracker",
   "extensions": {
     "colorMeta": {
-      "stamp-green": { "role": "primary", "displayName": "Stamp Green (you)" },
-      "stamp-pink": { "role": "secondary", "displayName": "Stamp Pink (partner)" },
-      "chart-paper": { "role": "neutral", "displayName": "Chart Paper" },
-      "greenbar-band": { "role": "neutral", "displayName": "Greenbar Band" },
-      "signal-blue": { "role": "tertiary", "displayName": "Signal Blue (TUF, focus)" },
-      "night-coach": { "role": "neutral", "displayName": "Night Coach (dark ground)" }
+      "parrot-green": { "role": "primary", "displayName": "Parrot Green (you)", "canonical": "#178a4e", "tonalRamp": ["#0b3a20", "#0f5a31", "#13773f", "#178a4e", "#38bf78", "#5bd493", "#a6e8c3", "#e3f6ec"] },
+      "rani-pink": { "role": "secondary", "displayName": "Rani Pink (partner)", "canonical": "#c92d6c", "tonalRamp": ["#4a0f27", "#7a1a40", "#b0245c", "#c92d6c", "#ee6aa0", "#f48ab5", "#f9bdd4", "#fceaf1"] },
+      "turmeric": { "role": "tertiary", "displayName": "Turmeric (Up next only)", "canonical": "#e2a015", "tonalRamp": ["#3d2900", "#5e4000", "#8a5a00", "#c58a0c", "#e2a015", "#f0b230", "#f5c15a", "#fbe8b8"] },
+      "ground": { "role": "neutral", "displayName": "Lime-washed Stone (ground)", "canonical": "#f1f4f3", "tonalRamp": ["#161a1a", "#4f5857", "#6c7676", "#7f8a89", "#cdd4d3", "#d6dcdb", "#e6ebea", "#f1f4f3"] },
+      "ground-dark": { "role": "neutral", "displayName": "Wet Swept Earth (dark ground)", "canonical": "#13110e", "tonalRamp": ["#0f0d0b", "#13110e", "#1b1814", "#221e19", "#2c2721", "#36302a", "#8a8173", "#f1ece2"] },
+      "ink": { "role": "neutral", "displayName": "Earth Ink / Rice-flour White", "canonical": "#161a1a" },
+      "pulli": { "role": "neutral", "displayName": "Pulli (unsolved dot)", "canonical": "#7f8a89" }
     },
     "typographyMeta": {
-      "body": { "displayName": "Body", "purpose": "Rows, section names, controls." },
-      "figure": { "displayName": "Figure", "purpose": "Solved counts in the manifest; tabular." },
-      "label": { "displayName": "Label", "purpose": "Sub-step headings, uppercase." }
+      "display": { "displayName": "Display", "purpose": "The two solved counts only." },
+      "headline": { "displayName": "Headline", "purpose": "Gate headings." },
+      "title": { "displayName": "Title", "purpose": "The Up next problem and empty-state title." },
+      "section": { "displayName": "Section", "purpose": "Section names and wordmark." },
+      "body": { "displayName": "Body", "purpose": "Problem names, ledes." },
+      "label": { "displayName": "Label", "purpose": "Buttons, tabs, field labels, names, tallies." },
+      "caption": { "displayName": "Caption", "purpose": "Hints, meta, legend, cluster names, sub-step headings." }
     },
     "shadows": [
-      { "name": "float", "value": "0 10px 30px -8px rgb(20 30 25 / 0.28), 0 2px 6px -2px rgb(20 30 25 / 0.18)", "purpose": "Gate panel and toast only." }
+      { "name": "tab-ink", "value": "0 1px 2px rgba(0,0,0,.08), 0 2px 8px -2px rgba(0,0,0,.1)", "purpose": "The sliding active-tab plate." },
+      { "name": "float", "value": "0 1px 2px rgba(27,25,21,.06), 0 8px 24px -8px rgba(27,25,21,.14)", "purpose": "Lifted surfaces (--shadow)." },
+      { "name": "float-lg", "value": "0 2px 6px rgba(27,25,21,.08), 0 24px 48px -16px rgba(27,25,21,.28)", "purpose": "Toast and phone Up next bar (--shadow-lg). Dark theme uses heavier black." },
+      { "name": "focus-halo", "value": "0 0 0 3px color-mix(in srgb, #161a1a 12%, transparent)", "purpose": "Focused inputs and selects." }
     ],
     "motion": [
-      { "name": "spring", "value": "linear(0, 0.034 1.3%, 0.14 2.9%, 0.31 4.9%, 0.53 7.6%, 0.74 10.7%, 0.88 14%, 0.97 17.6%, 1.02 21.6%, 1.04 26%, 1.035 31%, 1.015 38%, 1 46%, 0.996 56%, 1)", "purpose": "Stamps, seats, chevron, tab ink, FLIP glides." },
-      { "name": "out", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Fades and staggered entrances." },
-      { "name": "exit", "value": "cubic-bezier(0.4, 0, 1, 1)", "purpose": "Collapse and toast exit (faster than entry)." }
+      { "name": "spring", "value": "linear(0, .034 1.3%, .14 2.9%, .31 4.9%, .53 7.6%, .74 10.7%, .88 14%, .97 17.6%, 1.02 21.6%, 1.04 26%, 1.035 31%, 1.015 38%, 1 46%, .996 56%, 1)", "purpose": "Arrivals and presses: tab ink (420 ms), chevron (380 ms), dots (500 ms), check box, toast in, rolling counts, FLIP glides. Fallback cubic-bezier(.34, 1.36, .64, 1)." },
+      { "name": "out", "value": "cubic-bezier(.16, 1, .3, 1)", "purpose": "Fades, staggered entrances, tick draw, loop draws." },
+      { "name": "exit", "value": "cubic-bezier(.4, 0, 1, 1)", "purpose": "Departures (toast out 180 ms, Up next swap out 140 ms)." },
+      { "name": "loop-pair", "value": "stroke-dashoffset 1 to 0, 420 ms, delay 180 ms, out", "purpose": "Rare moment: the ring drawn around a dot when both have solved it." },
+      { "name": "loop-section", "value": "stroke-dashoffset 1 to 0, 900 ms, out", "purpose": "Rare moment: one loop drawn around a finished section's cluster." },
+      { "name": "partner-tick", "value": "marker scale .2 to 1, 520 ms spring; pink wash on row; toast with pink dot", "purpose": "Rare moment: a partner tick that arrives live." },
+      { "name": "reduced-motion", "value": "160 ms opacity fade; no transform, FLIP, roll or draw", "purpose": "prefers-reduced-motion: reduce. CSS durations collapse to .01 ms." }
     ],
     "breakpoints": [
-      { "name": "phone", "value": "720px" },
-      { "name": "wide", "value": "900px" }
+      { "name": "tablet", "value": "1040px", "purpose": "Hero stacks to one column." },
+      { "name": "phone", "value": "760px", "purpose": "Phone layout: snap-scroll map, two-line rows, fixed Up next bar, 20px gutter." },
+      { "name": "narrow", "value": "380px", "purpose": "Tighter people gap, 13px tab text." }
     ]
   },
   "components": [
     {
-      "name": "Berth",
-      "kind": "custom",
-      "refersTo": "berth-mine",
-      "description": "A stampable cell: yours (checkbox) or your partner's (read-only, shows their initial).",
-      "html": "<span class=\"ds-berth\"></span> <span class=\"ds-berth on\">&#10003;</span> <span class=\"ds-berth pt\">P</span>",
-      "css": ".ds-berth{display:inline-grid;place-items:center;width:22px;height:22px;border:1.5px solid #c2ccc3;border-radius:5px;background:#fff;font:800 11px system-ui;color:#fff;vertical-align:middle}.ds-berth.on{background:#16975a;border-color:transparent}.ds-berth.pt{background:#d8387a;border-color:transparent}"
+      "name": "Default Button",
+      "kind": "button",
+      "refersTo": "button-default",
+      "description": "Neutral action such as Open.",
+      "html": "<button class=\"ds-btn\">Open</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border:1px solid #d6dcdb;border-radius:10px;background:#fff;color:#161a1a;font:600 14px/1.5 'Anek Latin',system-ui,sans-serif;cursor:pointer;transition:transform .18s,border-color .15s}.ds-btn:hover{border-color:#6c7676}.ds-btn:active{transform:scale(.97)}.ds-btn:focus-visible{outline:2px solid #161a1a;outline-offset:2px}"
     },
     {
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "Gate actions (sign in, create account, continue).",
-      "html": "<button class=\"ds-btn\">Sign in</button>",
-      "css": ".ds-btn{min-height:46px;padding:0 20px;border:0;border-radius:8px;background:#17201b;color:#f7f9f6;font:600 15px system-ui}"
+      "description": "Ink-filled main action in forms.",
+      "html": "<button class=\"ds-btn-primary\">Sign in</button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border:1px solid #161a1a;border-radius:10px;background:#161a1a;color:#f1f4f3;font:600 14px/1.5 'Anek Latin',system-ui,sans-serif;cursor:pointer;transition:transform .18s}.ds-btn-primary:active{transform:scale(.97)}.ds-btn-primary:focus-visible{outline:2px solid #161a1a;outline-offset:2px}"
+    },
+    {
+      "name": "Next Button",
+      "kind": "button",
+      "refersTo": "button-next",
+      "description": "Turmeric action, used only for the Up next problem.",
+      "html": "<button class=\"ds-btn-next\">Mark solved</button>",
+      "css": ".ds-btn-next{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border:1px solid #e2a015;border-radius:10px;background:#e2a015;color:#1b1915;font:600 14px/1.5 'Anek Latin',system-ui,sans-serif;cursor:pointer;transition:transform .18s}.ds-btn-next:hover{background:#cc9114;border-color:transparent}.ds-btn-next:active{transform:scale(.97)}.ds-btn-next:focus-visible{outline:2px solid #161a1a;outline-offset:2px}"
+    },
+    {
+      "name": "Sheet Tabs",
+      "kind": "nav",
+      "refersTo": "tabs",
+      "description": "Sheet switcher with a raised plate that slides to the selected tab.",
+      "html": "<div class=\"ds-tabs\"><span class=\"ds-ink\"></span><button aria-selected=\"true\">Striver A2Z</button><button>NeetCode 250</button></div>",
+      "css": ".ds-tabs{position:relative;display:inline-flex;padding:3px;border-radius:12px;background:#e6ebea}.ds-tabs button{position:relative;z-index:1;border:0;background:none;min-height:38px;padding:0 16px;border-radius:9px;color:#4f5857;font:600 14px 'Anek Latin',system-ui,sans-serif;cursor:pointer}.ds-tabs button[aria-selected=true]{color:#161a1a}.ds-ink{position:absolute;left:3px;top:3px;bottom:3px;width:104px;background:#fff;border-radius:9px;box-shadow:0 1px 2px rgba(0,0,0,.08),0 2px 8px -2px rgba(0,0,0,.1)}"
+    },
+    {
+      "name": "Hero People",
+      "kind": "custom",
+      "refersTo": "display",
+      "description": "Two people side by side: colour dot, name, big count, today line.",
+      "html": "<div class=\"ds-people\"><div><div class=\"ds-nm\"><i style=\"background:#178a4e\"></i>Teja <span>you</span></div><div class=\"ds-count\"><b>128</b><span>of 453</span></div><div class=\"ds-sub\"><b style=\"color:#13773f\">3</b> today</div></div><div><div class=\"ds-nm\"><i style=\"background:#c92d6c\"></i>Partner</div><div class=\"ds-count\"><b>96</b><span>of 453</span></div><div class=\"ds-sub\"><b>0</b> today</div></div></div>",
+      "css": ".ds-people{display:grid;grid-template-columns:1fr 1fr;gap:24px;font-family:'Anek Latin',system-ui,sans-serif;color:#161a1a;font-variant-numeric:tabular-nums}.ds-nm{display:flex;align-items:center;gap:8px;font-weight:600;font-size:16px}.ds-nm i{width:10px;height:10px;border-radius:50%}.ds-nm span{color:#6c7676;font-weight:500;font-size:14px}.ds-count{display:flex;align-items:baseline;gap:6px;line-height:1;margin-top:10px}.ds-count b{font-size:56px;font-weight:600;letter-spacing:-.035em}.ds-count span{color:#6c7676;font-size:18px;font-weight:500}.ds-sub{color:#4f5857;font-size:14px;margin-top:6px}"
+    },
+    {
+      "name": "Up Next",
+      "kind": "custom",
+      "refersTo": "button-next",
+      "description": "Turmeric dot, problem title, meta, Open and Mark solved.",
+      "html": "<div class=\"ds-next\"><i></i><div><div class=\"ds-t\">Two Sum</div><div class=\"ds-m\"><span>Up next</span> · Arrays · Easy</div><div class=\"ds-a\"><button class=\"ds-b\">Open</button><button class=\"ds-b ds-y\">Mark solved</button></div></div></div>",
+      "css": ".ds-next{display:grid;grid-template-columns:14px 1fr;gap:2px 12px;padding-top:24px;border-top:1px solid #d6dcdb;font-family:'Anek Latin',system-ui,sans-serif;color:#161a1a}.ds-next i{width:12px;height:12px;margin-top:9px;border-radius:50%;background:#e2a015}.ds-t{font-size:24px;font-weight:600;letter-spacing:-.015em;line-height:1.2}.ds-m{color:#4f5857;font-size:14px;margin-top:6px}.ds-m span{color:#8a5a00;font-weight:600}.ds-a{display:flex;gap:8px;margin-top:16px}.ds-b{min-height:44px;padding:0 16px;border:1px solid #d6dcdb;border-radius:10px;background:#fff;font:600 14px 'Anek Latin',system-ui,sans-serif;cursor:pointer}.ds-y{background:#e2a015;border-color:#e2a015;color:#1b1915}"
+    },
+    {
+      "name": "Muggulu Cluster",
+      "kind": "custom",
+      "refersTo": "display",
+      "description": "One section as a dot cluster: unsolved pulli, green, pink, and a both-solved split dot with a loop.",
+      "html": "<div class=\"ds-cl\"><div class=\"ds-dots\"><i class=\"u\"></i><i class=\"g\"></i><i class=\"u\"></i><i class=\"p\"></i><i class=\"u\"></i><i class=\"b\"></i><i class=\"g\"></i><i class=\"u\"></i><i class=\"u\"></i><i class=\"u\"></i></div><div class=\"ds-cn\">Arrays</div></div>",
+      "css": ".ds-cl{display:grid;gap:6px;padding:6px;width:max-content;font-family:'Anek Latin',system-ui,sans-serif}.ds-dots{display:grid;grid-auto-flow:column;grid-template-rows:repeat(5,8px);grid-auto-columns:8px;gap:5px}.ds-dots i{position:relative;width:8px;height:8px;border-radius:50%;background:#7f8a89;transform:scale(.55)}.ds-dots i.g{background:#178a4e;transform:none}.ds-dots i.p{background:#c92d6c;transform:none}.ds-dots i.b{transform:none;background:linear-gradient(90deg,#178a4e 50%,#c92d6c 50%);box-shadow:0 0 0 2.5px #f1f4f3,0 0 0 3.5px rgba(22,26,26,.55)}.ds-cn{font-size:11.5px;font-weight:600;color:#6c7676}"
+    },
+    {
+      "name": "Section Header",
+      "kind": "custom",
+      "refersTo": "section",
+      "description": "Chevron, section name, your and partner tallies, and the dot strip.",
+      "html": "<div class=\"ds-sh\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"#6c7676\" stroke-width=\"1.6\" stroke-linecap=\"round\"><path d=\"M6 3l5 5-5 5\"/></svg><span class=\"ds-sn\">Arrays</span><span class=\"ds-tl\"><b class=\"g\">12</b><b class=\"p\">9</b><span>/ 40</span></span></div>",
+      "css": ".ds-sh{display:grid;grid-template-columns:20px 1fr auto;align-items:center;gap:12px;min-height:68px;border-bottom:1px solid #d6dcdb;font-family:'Anek Latin',system-ui,sans-serif;color:#161a1a;background:#f1f4f3}.ds-sn{font-size:18px;font-weight:600;letter-spacing:-.01em}.ds-tl{display:flex;gap:8px;align-items:baseline;font-size:14px;color:#6c7676}.ds-tl b{font-weight:600}.ds-tl .g{color:#13773f}.ds-tl .p{color:#b0245c}"
+    },
+    {
+      "name": "Problem Row",
+      "kind": "custom",
+      "refersTo": "problem-row",
+      "description": "Your check box, partner marker, problem name and meta.",
+      "html": "<div class=\"ds-row\"><span class=\"ds-box on\"><svg viewBox=\"0 0 16 16\" width=\"15\" height=\"15\" fill=\"none\" stroke=\"#f1f4f3\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3.5 8.5l3 3 6-7\"/></svg></span><span class=\"ds-pm\"></span><span class=\"ds-pn\">Two Sum</span><span class=\"ds-pmeta\">Easy</span></div>",
+      "css": ".ds-row{display:grid;grid-template-columns:44px 28px 1fr auto;align-items:center;min-height:60px;padding-right:12px;border-radius:12px;font-family:'Anek Latin',system-ui,sans-serif;color:#161a1a}.ds-row:hover{background:#e6ebea}.ds-box{justify-self:center;width:22px;height:22px;border-radius:7px;border:1.5px solid #6c7676;display:grid;place-items:center;box-sizing:border-box}.ds-box.on{background:#178a4e;border-color:#178a4e}.ds-pm{justify-self:center;width:10px;height:10px;border-radius:50%;background:#c92d6c;border:1.5px solid #c92d6c;box-sizing:border-box}.ds-pn{padding:10px 16px 10px 6px;font-size:16px;font-weight:500;color:#4f5857}.ds-pmeta{font-size:12.5px;color:#4f5857}"
+    },
+    {
+      "name": "Toast",
+      "kind": "custom",
+      "refersTo": "toast",
+      "description": "Dark pill announcing a partner tick or a save error.",
+      "html": "<div class=\"ds-toast\"><i></i>Partner solved Two Sum</div>",
+      "css": ".ds-toast{display:inline-flex;align-items:center;gap:10px;padding:12px 18px;border-radius:14px;background:#161a1a;color:#f1f4f3;font:500 14px 'Anek Latin',system-ui,sans-serif;box-shadow:0 2px 6px rgba(27,25,21,.08),0 24px 48px -16px rgba(27,25,21,.28)}.ds-toast i{width:8px;height:8px;border-radius:50%;background:#c92d6c}"
+    },
+    {
+      "name": "Phone Next Bar",
+      "kind": "custom",
+      "refersTo": "next-bar",
+      "description": "Fixed bottom bar on phones with the Up next title and a Next button.",
+      "html": "<div class=\"ds-nb\"><i></i><a>Two Sum</a><button>Solved</button></div>",
+      "css": ".ds-nb{display:grid;grid-template-columns:10px minmax(0,1fr) auto;align-items:center;gap:12px;padding:8px 8px 8px 16px;border-radius:16px;background:#fff;border:1px solid #d6dcdb;box-shadow:0 2px 6px rgba(27,25,21,.08),0 24px 48px -16px rgba(27,25,21,.28);font-family:'Anek Latin',system-ui,sans-serif;max-width:360px}.ds-nb i{width:10px;height:10px;border-radius:50%;background:#e2a015}.ds-nb a{font-weight:600;font-size:16px;color:#161a1a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ds-nb button{min-height:44px;padding:0 16px;border:1px solid #e2a015;border-radius:10px;background:#e2a015;color:#1b1915;font:600 14px 'Anek Latin',system-ui,sans-serif}"
     }
   ],
   "narrative": {
-    "northStar": "A two-passenger reservation chart",
-    "overview": "Every problem is a printed line with two berths, yours and your partner's, stamped as you solve. Light theme is chart paper with greenbar bands; dark theme is the same chart in a night coach.",
-    "keyCharacteristics": ["Stamped berths", "Seat map of the whole sheet", "Greenbar row banding", "Tabular figures"],
-    "rules": [{ "name": "Two inks", "body": "Green and pink are the two people, never status or decoration.", "section": "colors" }],
-    "dos": ["Update rows in place so focus survives a tick", "Keep touch targets at 44px or more"],
-    "donts": ["No gradients, glass, glows, pills or nested cards", "No costume of the chart (dot-matrix fonts, ticket stubs)"]
+    "northStar": "Morning Muggulu",
+    "overview": "The sheet is a rice-flour dot grid swept onto the ground at dawn. Every problem is one dot (pulli). Two people fill it in over months: parrot green is you, rani pink is your partner, and where you have both solved a problem a thin rice-white loop is drawn around the dot. Turmeric appears for one thing only, the problem that is Up next. The light theme is cool lime-washed stone (never cream); the dark theme is wet swept earth before dawn with rice-flour white as the only line colour.\n\nThe interface is quiet so the dots can carry meaning. Every neutral comes from one ramp tinted from the ground, there is no decorative colour, and hierarchy comes from size, weight and space rather than boxes. The page is a daily tool for two people at a desk or on a phone: it opens on how far each of you has come, what each did today, and the next problem one tap away.\n\nIt refuses the category default of hero progress rings above a checkbox list, and it refuses any colour that is not one of the three powders.",
+    "keyCharacteristics": [
+      "Dot grid as the primary data display: one dot per problem, grouped in one cluster per section.",
+      "Three powders only: green (you), pink (partner), turmeric (Up next).",
+      "One tinted neutral ramp; light and dark are the same system, not two.",
+      "Flat surfaces with hairline rules; shadows only on things that float (active tab, toast, phone bar).",
+      "Springy, small motion on transform and opacity; two rare moments (a finished-section loop, a live partner tick)."
+    ],
+    "rules": [
+      { "name": "The Three Powders Rule", "body": "Green means you, pink means your partner, turmeric means Up next. No other meaning may use these hues, and nothing else is coloured. Difficulty, tiers, TUF badges and errors are neutral ink, not colour.", "section": "colors" },
+      { "name": "The Loop Is Ink Rule", "body": "The \"both solved\" loop and the finished-section loop are drawn in the ink colour (rice-flour white in dark), never in green or pink, so the loop reads as shared and not as either person's.", "section": "colors" },
+      { "name": "The One Ramp Rule", "body": "Every neutral is a step on the single ramp tinted toward the ground. No pure grey, no cream.", "section": "colors" },
+      { "name": "The Flat Until Floating Rule", "body": "A surface that sits in the page has no shadow. Only the toast, the phone bar and the active tab plate cast one.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do use green only for you, pink only for your partner, and turmeric only for Up next.",
+      "Do update a tick in place: change the row, the dots, the counts and Up next without re-rendering the list, so keyboard focus survives.",
+      "Do animate only transform and opacity (and stroke-dashoffset on loops). Use the spring (linear() curve) for arrivals and presses, --out (cubic-bezier(.16, 1, .3, 1)) for fades, --exit (cubic-bezier(.4, 0, 1, 1)) for departures.",
+      "Do honour prefers-reduced-motion: keep a 160 ms opacity fade, drop movement, FLIP, rolling counts and loop drawing.",
+      "Do draw the loop in ink, 1.25 to 1.6px, at 55 to 70% opacity.",
+      "Do gate hover styles behind (hover: hover) and keep every touch target at 44px.",
+      "Do take every neutral from the one tinted ramp, in both themes."
+    ],
+    "donts": [
+      "Don't colour difficulty, tiers, errors or badges. Neutral ink and weight carry them.",
+      "Don't use hero progress rings, gradient fills, or a second accent hue.",
+      "Don't cast shadows on resting surfaces; only the toast, phone bar and active tab plate float.",
+      "Don't make check boxes round; circles are for dots.",
+      "Don't truncate map cluster labels with an ellipsis or let two clusters share the same label; add a short name to SHORT instead.",
+      "Don't re-render the whole list on a tick, and don't animate layout properties.",
+      "Don't stage the two rare moments for ordinary events. The loop around a finished section and the live partner tick (pink wash, marker drop, toast) happen only on those events."
+    ]
   }
 }

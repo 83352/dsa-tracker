@@ -6,6 +6,7 @@
 //   solo    no partner profile (partner has not signed up)
 //   slow    data loads take 1.5 s (loading state)
 //   fail    loading progress fails (error state); window.__failNext = true fails the next tick
+//   rich    lots of progress for both (realistic screenshots)
 const flags = new URLSearchParams(location.search);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const delay = () => (flags.has('slow') ? wait(1500) : Promise.resolve());
@@ -18,9 +19,18 @@ const db = {
     { user_id: ME, problem_id: 'two-sum' }, { user_id: ME, problem_id: 'valid-anagram' },
     { user_id: PARTNER, problem_id: 'two-sum' }, { user_id: PARTNER, problem_id: 'contains-duplicate' },
     { user_id: PARTNER, problem_id: 'reverse-integer' },
-  ],
+  ].map((r, i) => ({ ...r, done_at: new Date(Date.now() - (i + 1) * 3600e3 * (i < 2 ? 1 : 30)).toISOString() })),
   leetcode_links: flags.has('solo') ? [] : [{ user_id: PARTNER, username: 'partner_lc', checked_at: new Date(Date.now() - 6 * 60000).toISOString() }],
 };
+if (flags.has('rich')) {
+  // both finished the patterns; Teja is further into the sheet; a few solves today
+  const day = 86400e3;
+  for (let i = 1; i <= 22; i++) for (const u of [ME, PARTNER]) db.progress.push({ user_id: u, problem_id: `tuf-pattern-${i}`, done_at: new Date(Date.now() - (30 - i) * day).toISOString() });
+  ['tuf-count-all-digits-of-a-number', 'tuf-count-number-of-odd-digits-in-a-number', 'reverse-integer', 'palindrome-number', 'tuf-return-the-largest-digit-in-a-number', 'tuf-factorial-of-a-given-number-i', 'armstrong-number']
+    .forEach((id, i) => db.progress.push({ user_id: ME, problem_id: id, done_at: new Date(Date.now() - (i < 3 ? i * 1800e3 + 600e3 : (8 - i) * day)).toISOString() }));
+  ['tuf-count-all-digits-of-a-number', 'tuf-count-number-of-odd-digits-in-a-number']
+    .forEach((id, i) => db.progress.push({ user_id: PARTNER, problem_id: id, done_at: new Date(Date.now() - (i ? 2 : 5) * 3600e3).toISOString() }));
+}
 const listeners = [];
 const emit = (table, eventType, row) =>
   listeners.filter((l) => l.table === table).forEach((l) => l.cb({ eventType, new: eventType === 'DELETE' ? {} : row, old: eventType === 'DELETE' ? row : {} }));
@@ -37,6 +47,7 @@ function query(table) {
       await wait(120);
       if (window.__failNext) { window.__failNext = false; return { error: { message: 'simulated failure' } }; }
       const key = table === 'progress' ? (r) => r.user_id === row.user_id && r.problem_id === row.problem_id : (r) => r.id === row.id;
+      if (table === 'progress') row = { ...row, done_at: new Date().toISOString() };
       if (!db[table].some(key)) db[table].push(row); else Object.assign(db[table].find(key), row);
       return { error: null };
     },
@@ -70,7 +81,7 @@ window.fetch = async (url, opts) => {
     const json = (status, body) => new Response(JSON.stringify(body), { status });
     const tick = (problem_id) => {
       if (db.progress.some((r) => r.user_id === ME && r.problem_id === problem_id)) return [];
-      const row = { user_id: ME, problem_id }; db.progress.push(row); emit('progress', 'INSERT', row); return [problem_id];
+      const row = { user_id: ME, problem_id, done_at: new Date().toISOString() }; db.progress.push(row); emit('progress', 'INSERT', row); return [problem_id];
     };
     if (action === 'link') {
       if (username === 'nobody') return json(404, { error: 'No LeetCode user called “nobody”.' });
@@ -115,7 +126,7 @@ export function createClient() {
 
 window.__db = db;
 window.__partner = (problem_id, done = true) => {
-  const row = { user_id: PARTNER, problem_id };
+  const row = { user_id: PARTNER, problem_id, done_at: new Date().toISOString() };
   if (done) { db.progress.push(row); emit('progress', 'INSERT', row); }
   else { db.progress = db.progress.filter((r) => !(r.user_id === PARTNER && r.problem_id === problem_id)); emit('progress', 'DELETE', row); }
 };

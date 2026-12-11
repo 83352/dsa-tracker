@@ -3,13 +3,13 @@
 Shared checklist for Striver's A2Z (all 453 problems) and NeetCode 250, used by Teja and his partner. Each problem opens on LeetCode, or on takeuforward.org when it has no LeetCode version (ids `tuf-<slug>`; also used when a second TUF problem maps to a LeetCode problem already in the sheet, e.g. Morris Inorder vs Inorder); ticks sync live between the two accounts.
 
 ## Layout
-- `index.html`, `style.css`, `app.js`, `config.js`: the whole site (static, no build step).
+- `index.html`, `style.css`, `app.js`, `config.js`: the whole site (static, no build step). `fonts/anek-latin-latin.woff2`: the one webfont (Anek Latin, self-hosted, 45 KB).
 - `data/problems.json`: compact problem data, built by `scripts/build-data.mjs` from `raw/*.txt`.
 - Installable app (PWA): `manifest.json`, `sw.js` (network-first for site files, cache-first for the pinned supabase-js CDN file, never caches Supabase API calls; bump `CACHE` in sw.js only if you change caching rules), `icons/` drawn by `scripts/make-icons.py`. The Claude Browser pane cannot register service workers on localhost; test the SW on the live site.
 - `raw/`: scraped source lists (neetcode.io NC250 tab; `a2z-all.txt` = every takeuforward A2Z practice problem: tufSlug|lcSlug|title|tier|step|sub) + NeetCode's problemSiteData.json for difficulty lookup.
 - `supabase/schema.sql`: tables `profiles`, `progress` + RLS (read all, write own rows) + realtime.
-- `test/`: `mock-supabase.js` + `make-dev.mjs` (builds `dev.html`, which swaps supabase-js for the mock via an import map). Mock flags: `?auth`, `?noname`, `?solo`, `?slow`, `?fail`; it stubs the signup fetch so dev never hits the real Edge Function.
-- `DESIGN.md` (+ `.impeccable/design.json`): the design system ("reservation chart": green = you, pink = partner, berth cells, seat map). `PRODUCT.md`: product facts. `.impeccable/surfaces/index-html.md`: the direction contract. Design work uses the Impeccable skill (installed in `Desktop/design-project/.claude/skills/impeccable`; its launcher works when run from this folder).
+- `test/`: `mock-supabase.js` + `make-dev.mjs` (builds `dev.html`, which swaps supabase-js for the mock via an import map). Mock flags: `?auth`, `?noname`, `?solo`, `?slow`, `?fail`, `?rich` (lots of progress for both); it stubs the signup fetch so dev never hits the real Edge Function.
+- `DESIGN.md` (+ `.impeccable/design.json`): the design system ("morning muggulu": the sheet as a rice-flour dot grid, green = you, pink = partner, a loop where both solved, turmeric = Up next only). `PRODUCT.md`: product facts. `.impeccable/surfaces/index-html.md`: the direction contract. Design work uses the Impeccable skill (installed in `Desktop/design-project/.claude/skills/impeccable`; its launcher works when run from this folder).
 
 ## Services
 - Supabase project `dsa-tracker` (ref `sxcpqberkijtjymsdgvt`, ap-south-1, free tier). Publishable key in `config.js` is public by design.
@@ -23,6 +23,6 @@ Shared checklist for Striver's A2Z (all 453 problems) and NeetCode 250, used by 
 - Local: `python -m http.server 5500` in this folder; open `/index.html` (real backend) or `/dev.html` after `node test/make-dev.mjs` (mock backend, `window.__partner('two-sum')` simulates a partner tick).
 
 ## Conventions
-- UI: ticks update rows in place (never re-render the list; keyboard focus must survive); animate only transform/opacity; honour prefers-reduced-motion; green/pink only ever mean the two people.
+- UI: Up next = first unsolved in the section you last ticked in (uses `progress.done_at`); Today = ticks since local midnight. Ticks update rows in place (never re-render the list; keyboard focus must survive); animate only transform/opacity; honour prefers-reduced-motion; green/pink only ever mean the two people.
 - Problem id = LeetCode slug; a problem in both sheets shares one tick.
 - Never type real credentials into the site from automation; test UI via `dev.html`, test RLS via SQL impersonation in a rolled-back transaction.
