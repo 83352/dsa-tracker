@@ -1,21 +1,21 @@
 # HANDOFF: DSA Tracker (2026-12-11)
 
 ## State
-- Live at **https://dsa.tejam.tech** still runs the OLD "reservation chart" design. The new design is local only: **not committed, not deployed** (waiting for Teja's OK).
+- **Deployed 2026-12-11** to https://dsa.tejam.tech (commit e5956fd, not pushed). All file hashes match; font served as font/woff2; SW cache now `dsa-tracker-v2`. Deploy script now also copies `fonts/`.
 - **New redesign done locally: "Morning muggulu"** (Impeccable, chosen by Teja). The sheet is drawn as a rice-flour kolam dot grid: green dot = you, pink = partner, a drawn loop round a dot where both solved and round a section both finished. Turmeric is used only for Up next.
 - Hero: both people's counts + Today, an **Up next** card (first unsolved in the section you last ticked; Open / Mark solved), the dot map (tap a section to jump), and a "today" strip for each person. On phones Up next becomes a bottom bar once the card scrolls away.
 - Section headers: both tallies + a small dot strip. Rows: comfortable 60px, check draws in. Partner live tick still tints the row + toast. Filters unchanged.
-- Font: Anek Latin, self-hosted (`fonts/`, 45 KB, added to the SW shell). Icons redrawn (`scripts/make-icons.py`). Cool light theme, warm dark; follows the system.
+- Font: Anek Latin, self-hosted (`fonts/`, 45 KB, added to the SW shell). Icons + browser-tab favicon redrawn (`scripts/make-icons.py`). Cool light theme, warm dark; follows the system.
 - Motion: springs via `linear()`, transform/opacity only, number roll-ins, loop draws; reduced motion honoured. ~6.4 ms per tick with all 453 rows open.
 - DESIGN.md + `.impeccable/design.json` rewritten for the new world.
 
 ## Not yet verified
-- Real sign-in on the live backend (tested only in `dev.html`).
+- Real sign-in on the live backend (live sign-in screen loads; flows tested only in `dev.html`).
 - Real 60 fps on a phone; reduced-motion visuals; SW offline caching of the font on the live site.
 
 ## Next steps (Teja)
-1. Look at it: `python -m http.server 5500`, open `http://localhost:5500/dev.html?rich`.
-2. If happy: say "commit and deploy" (then `bash deploy/deploy.sh`).
+1. Sign in on the live site and tick something; check it on your phone.
+2. Installed app icon: remove and re-add the home-screen app to see the new icon (phones cache it).
 
 ## Test locally
 `node test/make-dev.mjs`, serve on 5500, open `/dev.html`. Flags: `?auth`, `?noname`, `?solo`, `?slow`, `?fail`, `?rich` (lots of progress for both, some today). `__partner(id)` = partner tick; `__failNext = true` = next save fails.
