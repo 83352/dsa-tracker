@@ -1,7 +1,7 @@
 # HANDOFF: DSA Tracker (2026-12-11)
 
 ## State
-- **Deployed 2026-12-11** to https://dsa.tejam.tech (commit e5956fd, not pushed). All file hashes match; font served as font/woff2; SW cache now `dsa-tracker-v2`. Deploy script now also copies `fonts/`.
+- **Deployed 2026-12-11** to https://dsa.tejam.tech (commit e5956fd; code on private GitHub repo 83352/dsa-tracker). All file hashes match; font served as font/woff2; SW cache now `dsa-tracker-v2`. Deploy script now also copies `fonts/`.
 - **Redesign: "Morning muggulu"** (Impeccable, chosen by Teja). The sheet is drawn as a rice-flour kolam dot grid: green dot = you, pink = partner, a drawn loop round a dot where both solved and round a section both finished. Turmeric is used only for Up next.
 - Hero: both people's counts + Today, an **Up next** card (first unsolved in the section you last ticked; Open / Mark solved), the dot map (tap a section to jump), and a "today" strip for each person. On phones Up next becomes a bottom bar once the card scrolls away.
 - Section headers: both tallies + a small dot strip. Rows: comfortable 60px, check draws in. Partner live tick still tints the row + toast. Filters unchanged.
