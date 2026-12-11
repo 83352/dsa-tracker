@@ -145,5 +145,14 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <script type="module" src="app.js"></script>
+  <script>
+    // If app.js (or the supabase-js it imports from the CDN) never runs, say so instead of spinning forever.
+    window.addEventListener('error', function (e) { if (!window.__appRan && e.target && e.target.src) window.__loadErr = e.target.src; }, true);
+    setTimeout(function () {
+      if (window.__appRan) return;
+      var l = document.querySelector('.boot-label');
+      if (l) l.textContent = 'The app didn’t load. Check your connection and reload. If it keeps happening, your network may be blocking cdn.jsdelivr.net.';
+    }, 15000);
+  </script>
 </body>
 </html>

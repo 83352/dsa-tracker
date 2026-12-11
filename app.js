@@ -1,5 +1,6 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+window.__appRan = true; // the inline watchdog in index.html checks this
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = (id) => document.getElementById(id);
@@ -189,7 +190,7 @@ $('auth-form').onsubmit = async (e) => {
 
 $('signout').onclick = () => sb.auth.signOut();
 $('fail-signout').onclick = () => sb.auth.signOut();
-$('fail-retry').onclick = () => boot();
+$('fail-retry').onclick = () => (state.me ? boot() : location.reload());
 
 $('name-form').onsubmit = async (e) => {
   e.preventDefault();
@@ -942,11 +943,23 @@ function loadData() {
   return dataReady;
 }
 
+// A step that never answers shows the error screen (naming the step) instead of spinning forever.
+let bootStep = '';
+function step(name, promise, ms = 12000) {
+  bootStep = name;
+  return Promise.race([promise, new Promise((_, rej) => setTimeout(() => rej(new Error(`${name} took too long`)), ms))]);
+}
+function failBoot(err) {
+  const why = err?.message ? `${err.message[0].toUpperCase()}${err.message.slice(1).replace(/\.$/, '')}. ` : '';
+  $('fail-msg').textContent = `${why}Check your connection, then try again.`;
+  show('fail');
+}
+
 async function boot() {
   show('boot');
   try {
-    await loadData();
-    await loadProfiles();
+    await step('Loading the problem list', loadData());
+    await step('Loading names', loadProfiles());
     if (!state.profiles.has(state.me.id)) {
       const u = fromEmail(state.me.email);
       const metaName = state.me.user_metadata?.display_name?.trim() || (u && u[0].toUpperCase() + u.slice(1));
@@ -955,17 +968,20 @@ async function boot() {
       if (error) toast(error.message);
       await loadProfiles();
     }
-    await Promise.all([loadProgress(), loadLinks()]);
+    await step('Loading progress', Promise.all([loadProgress(), loadLinks()]));
   } catch (err) {
-    const why = err?.message ? `${err.message[0].toUpperCase()}${err.message.slice(1).replace(/\.$/, '')}. ` : '';
-    $('fail-msg').textContent = `${why}Check your connection, then try again.`;
-    show('fail');
+    failBoot(err);
     return;
   }
   firstPaint = true;
-  show('app');
-  render({ entrance: true });
-  arrive();
+  try {
+    show('app');
+    render({ entrance: true });
+  } catch (err) {
+    failBoot(new Error(`Drawing the page failed (${err?.message || err})`));
+    return;
+  }
+  try { arrive(); } catch { /* motion only */ }
   subscribe();
   lcSync();
 }
@@ -979,10 +995,14 @@ function arrive() {
   staggerIn([$('today'), document.querySelector('.filters')], { y: 8, step: 60, duration: 480 });
 }
 
+// No auth answer at all (supabase-js didn't load or hung): say so after 12 s.
+const authWatch = setTimeout(() => { if (booted === undefined) failBoot(new Error('Sign-in check took too long')); }, 12000);
+
 let booted; // undefined until the first auth event, so a signed-out start still shows the login form
 sb.auth.onAuthStateChange((_event, session) => {
   const uid = session?.user?.id || null;
   if (uid === booted) return;
+  clearTimeout(authWatch);
   booted = uid;
   if (!session) {
     state.me = null;
