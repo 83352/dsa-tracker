@@ -1,4 +1,8 @@
-# HANDOFF: DSA Tracker (2026-12-11)
+# HANDOFF: DSA Tracker (2026-12-13)
+
+## Latest (2026-12-13): docs
+- New `README.md` (product first: screenshots, features, local run with dev.html flags), `docs/ARCHITECTURE.md`, `docs/DEPLOY.md` (incl. what to change to run your own copy). 5 screenshots in `docs/screenshots/` from `dev.html?rich` (mock data, names "Teja"/"Partner"). PRODUCT.md jsdelivr line fixed. Committed on main, not pushed.
+- Open: no LICENSE (README says nothing about one); unchecked boxes show a faint check in dark mode (visible in `mobile-dark-list.png`), check if intended.
 
 ## State
 - **Deployed 2026-12-11** to https://dsa.tejam.tech (commit e5956fd; code on private GitHub repo 83352/dsa-tracker). All file hashes match; font served as font/woff2; SW cache now `dsa-tracker-v2`. Deploy script now also copies `fonts/`.

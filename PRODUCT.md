@@ -32,7 +32,7 @@ It is a two-person ledger, not a solo tracker or a social leaderboard: every row
 
 - Username + password sign-in; sign-up through the `signup` Edge Function, capped at 2 accounts; display-name setup on first login.
 - Filters: search, difficulty, status (todo / mine / partner-not-me / both), expand/collapse all.
-- Plain static HTML/CSS/ES modules, no build step, no heavy dependencies; supabase-js from jsdelivr. `config.js` and `data/problems.json` are not edited by hand.
+- Plain static HTML/CSS/ES modules, no build step, no heavy dependencies; supabase-js self-hosted in `vendor/` (some networks block jsdelivr). `config.js` and `data/problems.json` are not edited by hand.
 - ~450 rows can be on screen at once; must stay smooth.
 - A2Z TUF-only problems have no difficulty, only a tier (Basic / Core / Pro).
 
