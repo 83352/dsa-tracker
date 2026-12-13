@@ -1,7 +1,8 @@
 # HANDOFF: DSA Tracker (2026-12-13)
 
 ## Latest (2026-12-13): docs
-- New `README.md` (product first: screenshots, features, local run with dev.html flags), `docs/ARCHITECTURE.md`, `docs/DEPLOY.md` (incl. what to change to run your own copy). 5 screenshots in `docs/screenshots/` from `dev.html?rich` (mock data, names "Teja"/"Partner"). PRODUCT.md jsdelivr line fixed. Committed on main, not pushed.
+- New `README.md` (product first: screenshots, features, local run with dev.html flags), `docs/ARCHITECTURE.md`, `docs/DEPLOY.md` (incl. what to change to run your own copy). 5 screenshots in `docs/screenshots/` from `dev.html?rich` (mock data, names "Teja"/"Partner"). PRODUCT.md jsdelivr line fixed. Committed and pushed.
+- 2026-12-13: removed `.impeccable/` (Impeccable skill state: design.json, direction contract, mocks, review shots); old copies in git before this commit, untracked files in the Recycle Bin.
 - Open: no LICENSE (README says nothing about one); unchecked boxes show a faint check in dark mode (visible in `mobile-dark-list.png`), check if intended.
 
 ## State
@@ -11,7 +12,7 @@
 - Section headers: both tallies + a small dot strip. Rows: comfortable 60px, check draws in. Partner live tick still tints the row + toast. Filters unchanged.
 - Font: Anek Latin, self-hosted (`fonts/`, 45 KB, added to the SW shell). Icons + browser-tab favicon redrawn (`scripts/make-icons.py`). Cool light theme, warm dark; follows the system.
 - Motion: springs via `linear()`, transform/opacity only, number roll-ins, loop draws; reduced motion honoured. ~6.4 ms per tick with all 453 rows open.
-- DESIGN.md + `.impeccable/design.json` rewritten for the new world.
+- DESIGN.md rewritten for the new world.
 
 ## Fixed issue
 - 2026-12-11: Teja's phone hung on "Drawing the dots…": his network blocks cdn.jsdelivr.net and the SW cache bump (v2) dropped the cached supabase-js. Fixed by self-hosting it in `vendor/` (SW v3), plus nginx Cache-Control (deploy/nginx.conf) and ?v=<hash> on app.js/style.css at deploy, because phones were running a heuristically cached old app.js. Boot steps also time out and name themselves on the fail screen.
@@ -28,7 +29,7 @@
 `node test/make-dev.mjs`, serve on 5500, open `/dev.html`. Flags: `?auth`, `?noname`, `?solo`, `?slow`, `?fail`, `?rich` (lots of progress for both, some today). `__partner(id)` = partner tick; `__failNext = true` = next save fails.
 
 ## Key files
-`app.js`, `index.html`, `style.css`, `DESIGN.md`, `.impeccable/surfaces/index-html.md` (direction contract), `test/mock-supabase.js`, `CLAUDE.md`. Old design is in git before e5956fd.
+`app.js`, `index.html`, `style.css`, `DESIGN.md`, `test/mock-supabase.js`, `CLAUDE.md`. Old design is in git before e5956fd.
 
 ## Earlier (2026-12-10)
 - A2Z has all 453 problems (15 `tuf-<slug>` rows restored). PWA deployed. LeetCode auto-tick (Edge Function `leetcode`, cron 15 min). PRODUCT.md confirmed (principle 5: encourage, don't rank).

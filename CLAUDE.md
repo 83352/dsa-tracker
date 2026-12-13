@@ -10,7 +10,7 @@ Shared checklist for Striver's A2Z (all 453 problems) and NeetCode 250, used by 
 - `supabase/schema.sql`: tables `profiles`, `progress` + RLS (read all, write own rows) + realtime.
 - `test/`: `mock-supabase.js` + `make-dev.mjs` (builds `dev.html`, which swaps supabase-js for the mock via an import map). Mock flags: `?auth`, `?noname`, `?solo`, `?slow`, `?fail`, `?rich` (lots of progress for both); it stubs the signup fetch so dev never hits the real Edge Function.
 - `README.md` (product-first, screenshots in `docs/screenshots/` captured from `dev.html?rich` with headless Chrome), `docs/ARCHITECTURE.md`, `docs/DEPLOY.md`. Keep them in step when features, setup or deploy change.
-- `DESIGN.md` (+ `.impeccable/design.json`): the design system ("morning muggulu": the sheet as a rice-flour dot grid, green = you, pink = partner, a loop where both solved, turmeric = Up next only). `PRODUCT.md`: product facts. `.impeccable/surfaces/index-html.md`: the direction contract. Design work uses the Impeccable skill (installed in `Desktop/design-project/.claude/skills/impeccable`; its launcher works when run from this folder).
+- `DESIGN.md`: the design system ("morning muggulu": the sheet as a rice-flour dot grid, green = you, pink = partner, a loop where both solved, turmeric = Up next only). `PRODUCT.md`: product facts. Design work uses the Impeccable skill (installed in `Desktop/design-project/.claude/skills/impeccable`; its launcher works when run from this folder).
 
 ## Services
 - Supabase project `dsa-tracker` (ref `sxcpqberkijtjymsdgvt`, ap-south-1, free tier). Publishable key in `config.js` is public by design.
