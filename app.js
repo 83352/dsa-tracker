@@ -6,7 +6,7 @@ const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // LeetCode problems use their slug as id; problems only on takeuforward carry their TUF slug.
-const problemUrl = (p) => (p.tuf
+const problemUrl = (p) => p.url || (p.tuf
   ? `https://takeuforward.org/practice/dsa/${encodeURIComponent(p.tuf)}`
   : `https://leetcode.com/problems/${p.id}/`);
 
@@ -104,12 +104,13 @@ const others = () => [...state.profiles.keys()].filter((id) => id !== state.me.i
 const partnerId = () => others()[0] || null;
 const nameOf = (id) => state.profiles.get(id) || 'Partner';
 const currentSheet = () => state.data.sheets.find((s) => s.key === state.sheet) || state.data.sheets[0];
-const filters = () => ({ q: $('search').value.trim().toLowerCase(), diff: $('f-diff').value, status: $('f-status').value });
-const isFiltering = () => { const f = filters(); return !!(f.q || f.diff || f.status); };
+const filters = () => ({ q: $('search').value.trim().toLowerCase(), diff: $('f-diff').value, status: $('f-status').value, free: $('f-access').value === 'free' });
+const isFiltering = () => { const f = filters(); return !!(f.q || f.diff || f.status || f.free); };
 const saveOpen = () => localStorage.setItem('open', JSON.stringify([...state.open]));
 const atKey = (uid, pid) => `${uid}|${pid}`;
 const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
-const siteOf = (p) => (p.tuf ? 'takeuforward' : 'LeetCode');
+const SITE = { GfG: 'GeeksforGeeks', TUF: 'takeuforward' };
+const siteOf = (p) => (p.site ? SITE[p.site] || p.site : p.tuf ? 'takeuforward' : 'LeetCode');
 
 // ---------- auth ----------
 // Accounts are <username>@dsa.tejam.tech, created by the "signup" Edge Function.
@@ -503,6 +504,7 @@ function refreshToday() {
 function matches(p, f, mine, theirs) {
   if (f.q && !p.title.toLowerCase().includes(f.q) && !p.id.includes(f.q)) return false;
   if (f.diff && p.diff !== f.diff) return false;
+  if (f.free && p.plus) return false;
   const me = mine.has(p.id);
   const pt = theirs.has(p.id);
   if (f.status === 'todo' && me) return false;
@@ -518,7 +520,9 @@ function lineHTML(p, mine, theirs, pid) {
   const fresh = t && state.fresh.has(p.id);
   const pName = pid ? esc(nameOf(pid)) : '';
   const meta = [
-    p.tuf ? '<span class="tuf" title="Opens on takeuforward.org">TUF</span>' : '',
+    p.plus ? '<span class="tuf" title="Needs a TUF+ subscription: no free copy of this exact problem">TUF+</span>'
+      : p.site === 'GfG' ? '<span class="tuf" title="LeetCode\'s version is paid-only: opens a free copy on GeeksforGeeks">GfG</span>'
+      : p.tuf ? '<span class="tuf" title="Opens on takeuforward.org">TUF</span>' : '',
     p.diff ? `<span class="diff ${p.diff}">${p.diff}</span>` : p.tier ? `<span class="tier">${p.tier}</span>` : '',
   ].join('');
   return `<div class="line${d ? ' mine' : ''}${t ? ' theirs' : ''}${fresh ? ' fresh' : ''}" data-id="${esc(p.id)}">
@@ -547,7 +551,7 @@ let firstPaint = true;
 function renderList({ entrance = false } = {}) {
   const sheet = currentSheet();
   const f = filters();
-  const filtering = !!(f.q || f.diff || f.status);
+  const filtering = isFiltering();
   const mine = doneSet(state.me.id);
   const pid = partnerId();
   const theirs = pid ? doneSet(pid) : new Set();
@@ -877,6 +881,7 @@ function clearFilters() {
   $('search').value = '';
   $('f-diff').value = '';
   $('f-status').value = '';
+  $('f-access').value = '';
   renderList();
 }
 
@@ -885,7 +890,7 @@ $('search').addEventListener('input', () => { clearTimeout(typing); typing = set
 $('search').addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && $('search').value) { e.preventDefault(); $('search').value = ''; renderList(); }
 });
-for (const id of ['f-diff', 'f-status']) $(id).addEventListener('change', () => renderList());
+for (const id of ['f-diff', 'f-status', 'f-access']) $(id).addEventListener('change', () => renderList());
 document.addEventListener('keydown', (e) => {
   if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || $('app').classList.contains('hidden')) return;
   if (e.target.closest('input, select, textarea, [contenteditable]')) return;
@@ -929,10 +934,11 @@ function loadData() {
   dataReady ||= fetch('data/problems.json')
     .then((r) => { if (!r.ok) throw new Error(`problem list returned ${r.status}`); return r.json(); })
     .then((d) => {
-      // expand compact rows: [id, title, diff, tier, sectionIndex, sub, tufSlug?]
+      // expand compact rows: [id, title, diff, tier, sectionIndex, sub, tufSlug?, [site, url, access]?]
       for (const s of d.sheets) {
-        s.items = s.rows.map(([id, title, diff, tier, sec, sub, tuf]) => ({
+        s.items = s.rows.map(([id, title, diff, tier, sec, sub, tuf, link]) => ({
           id, title, diff: DIFF[diff] || null, tier: TIER[tier] || null, section: s.sections[sec], sec, sub: sub || null, tuf: tuf || null,
+          site: link ? link[0] : null, url: link ? link[1] : null, plus: !!link && link[2] === 'plus',
         }));
         s.groups = s.sections.map((name, idx) => ({ name, idx, items: s.items.filter((p) => p.sec === idx) })).filter((g) => g.items.length);
         for (const p of s.items) if (!state.byId.has(p.id)) state.byId.set(p.id, p);

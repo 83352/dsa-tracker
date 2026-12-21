@@ -131,12 +131,19 @@
           </select>
           <svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>
         </div>
+        <div class="select">
+          <select id="f-access" aria-label="Access">
+            <option value="">Any link</option>
+            <option value="free">Free links only</option>
+          </select>
+          <svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>
+        </div>
         <button id="toggle-all" class="btn" type="button">Expand all</button>
       </section>
       <p id="result-count" class="result-count" aria-live="polite"></p>
 
       <main id="list" class="list"></main>
-      <footer class="foot">Problems open on LeetCode, or on takeuforward where marked <span class="tuf">TUF</span>. Ticks sync live between you two.</footer>
+      <footer class="foot">Problems open on LeetCode, or where marked on takeuforward <span class="tuf">TUF</span> or GeeksforGeeks <span class="tuf">GfG</span> (free copies of paid-only LeetCode problems). <span class="tuf">TUF+</span> needs a subscription. Ticks sync live between you two.</footer>
     </div>
 
     <!-- phone: Up next stays one tap away once the header scrolls off -->

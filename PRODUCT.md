@@ -22,7 +22,7 @@ It is a two-person ledger, not a solo tracker or a social leaderboard: every row
 
 ## Operating Context
 
-- Used daily alongside LeetCode and takeuforward.org; each row links out (TUF-only problems are marked TUF).
+- Used daily alongside LeetCode and takeuforward.org; each row links out (TUF-only problems are marked TUF; paid-only LeetCode problems open a free GeeksforGeeks copy, marked GfG; the 2 with no free copy are marked TUF+).
 - Ticks are optimistic and sync through Supabase realtime; the tab catches up when it regains focus.
 - Sections (A2Z steps, NeetCode topics) are long collapsible groups; open state persists per device.
 - LeetCode auto-tick: each person can link their LeetCode username; accepted submissions tick matching problems (every 15 min, and when the app opens or regains focus). Manual unticks stick; TUF-only problems are never auto-ticked.
@@ -31,7 +31,7 @@ It is a two-person ledger, not a solo tracker or a social leaderboard: every row
 ## Capabilities and Constraints
 
 - Username + password sign-in; sign-up through the `signup` Edge Function, capped at 2 accounts; display-name setup on first login.
-- Filters: search, difficulty, status (todo / mine / partner-not-me / both), expand/collapse all.
+- Filters: search, difficulty, status (todo / mine / partner-not-me / both), access (any link / free links only), expand/collapse all.
 - Plain static HTML/CSS/ES modules, no build step, no heavy dependencies; supabase-js self-hosted in `vendor/` (some networks block jsdelivr). `config.js` and `data/problems.json` are not edited by hand.
 - ~450 rows can be on screen at once; must stay smooth.
 - A2Z TUF-only problems have no difficulty, only a tier (Basic / Core / Pro).

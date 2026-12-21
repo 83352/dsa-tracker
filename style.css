@@ -500,9 +500,9 @@ body.has-nextbar .toast { bottom: calc(96px + env(safe-area-inset-bottom)); }
   .filters { position: relative; }
   .search { flex-basis: 100%; }
   .search .kbd { display: none; }
-  .select { flex: 1 1 0; min-width: 0; }
+  .select { flex: 1 1 calc(50% - var(--s2)); min-width: 0; }
   .select select { text-overflow: ellipsis; }
-  #toggle-all { flex: 1 1 100%; }
+  #toggle-all { flex: 1 1 calc(50% - var(--s2)); } /* shares the last row with the access filter */
   .coach-toggle { grid-template-columns: 16px minmax(0, 1fr) auto; gap: var(--s2); min-height: 64px; }
   .coach-toggle { grid-template-rows: auto auto; row-gap: 8px; }
   .tally { display: contents; }

@@ -25,6 +25,8 @@ DSA Tracker is a static site talking directly to Supabase. There is no applicati
 
 **Ids.** A problem's id is its LeetCode slug (`two-sum`). A problem in both sheets therefore has one id and one tick. A2Z problems with no LeetCode version get `tuf-<slug>` and link to takeuforward.org. When two different A2Z problems map to the same LeetCode problem (Inorder Traversal and Morris Inorder Traversal), the first keeps the LeetCode id and the second becomes a `tuf-` problem, so each sheet entry can be ticked on its own.
 
+**Link overrides.** `raw/links.txt` (`id|site|url|free or plus`) replaces a problem's link without touching its id, so ticks stay. It came from an access audit (Dec 2026): 21 LeetCode problems on the A2Z sheet are paid-only, and 19 of them link to the same problem on GeeksforGeeks; `implement-strstr` points at LeetCode's renamed slug; 2 have no free copy and are flagged `plus` (shown as TUF+, hidden by *Free links only*). An override applies by id, so NC250 rows with the same id (Alien Dictionary, connected components) get it too. All 179 takeuforward pages show the statement and editor logged out; 77 of them carry takeuforward's `isPremium` flag, whose effect on a free account is not yet checked.
+
 A2Z problems without a LeetCode version have no difficulty, only takeuforward's tier (Basic / Core / Pro).
 
 ## Database

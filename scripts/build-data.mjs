@@ -7,7 +7,7 @@ import path from 'node:path';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/(\w:)/, '$1')), '..');
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
-const lines = (f) => read(f).split(/\r?\n/).filter(Boolean).map((l) => l.split('|').map((s) => s.trim()));
+const lines = (f) => read(f).split(/\r?\n/).filter((l) => l && !l.startsWith('#')).map((l) => l.split('|').map((s) => s.trim()));
 
 const DIFF = { E: 'Easy', M: 'Medium', H: 'Hard' };
 const TIER = { B: 'Basic', C: 'Core', P: 'Pro' };
@@ -43,14 +43,22 @@ for (const [tuf, lc, title, tier, step, sub] of lines('raw/a2z-all.txt')) {
   a2z.push({ id, title, diff: lc ? lcDiff[lc] || null : null, tier: TIER[tier], section: step, sub, tuf: useLc ? null : tuf });
 }
 
-// Compact output: rows are [id, title, diff letter, tier letter, sectionIndex, sub, tufSlug?]; app.js expands them.
+// raw/links.txt: id|site|url|free/plus. Link overrides from the access audit (paid-only LeetCode
+// problems swapped for a free copy elsewhere). The id, and so every tick, stays the same.
+const links = new Map(lines('raw/links.txt').map(([id, site, url, access]) => [id, [site, url, access]]));
+for (const id of links.keys()) if (!a2z.some((p) => p.id === id)) throw new Error(`raw/links.txt: unknown id ${id}`);
+
+// Compact output: rows are [id, title, diff letter, tier letter, sectionIndex, sub, tufSlug?, [site, url, access]?];
+// app.js expands them.
 const pack = (items) => {
   const sections = [...new Set(items.map((p) => p.section))];
   return {
     sections,
     rows: items.map((p) => {
       const r = [p.id, p.title, p.diff ? p.diff[0] : '', p.tier ? p.tier[0] : '', sections.indexOf(p.section), p.sub || ''];
-      if (p.tuf) r.push(p.tuf);
+      const link = links.get(p.id);
+      if (p.tuf || link) r.push(p.tuf || '');
+      if (link) r.push(link);
       return r;
     }),
   };
@@ -67,4 +75,5 @@ fs.writeFileSync(path.join(root, 'data/problems.json'), JSON.stringify(out));
 const both = a2z.filter((p) => nc250.some((q) => q.id === p.id)).length;
 console.log(`A2Z: ${a2z.length} (with LC difficulty: ${a2z.filter((p) => p.diff).length})`);
 console.log(`NC250: ${nc250.length}`);
+console.log(`Link overrides: ${links.size} (${[...links.values()].filter((l) => l[2] === 'plus').length} need TUF+)`);
 console.log(`In both sheets: ${both}; unique overall: ${a2z.length + nc250.length - both}`);

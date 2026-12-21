@@ -1,0 +1,28 @@
+# A2Z link overrides: id|site|url|access   (audit 2026-12-21)
+# The id stays the progress key (ticks are untouched); only the link changes.
+# access: free = opens and submits without a subscription; plus = no exact free equivalent found, needs TUF+.
+# LeetCode paid-only problems, swapped for the same problem on GeeksforGeeks:
+armstrong-number|GfG|https://www.geeksforgeeks.org/problems/armstrong-numbers2727/1|free
+buildings-with-an-ocean-view|GfG|https://www.geeksforgeeks.org/problems/leaders-in-an-array-1587115620/1|free
+maximum-size-subarray-sum-equals-k|GfG|https://www.geeksforgeeks.org/problems/longest-sub-array-with-sum-k0809/1|free
+minimize-max-distance-to-gas-station|GfG|https://www.geeksforgeeks.org/problems/minimize-max-distance-to-gas-station/1|free
+median-of-a-row-wise-sorted-matrix|GfG|https://www.geeksforgeeks.org/problems/median-in-a-row-wise-sorted-matrix1527/1|free
+plus-one-linked-list|GfG|https://www.geeksforgeeks.org/problems/add-1-to-a-number-represented-as-linked-list/1|free
+minimum-window-subsequence|GfG|https://www.geeksforgeeks.org/problems/minimum-window-subsequence/1|free
+find-the-celebrity|GfG|https://www.geeksforgeeks.org/problems/the-celebrity-problem/1|free
+boundary-of-binary-tree|GfG|https://www.geeksforgeeks.org/problems/boundary-traversal-of-binary-tree/1|free
+inorder-successor-in-bst|GfG|https://www.geeksforgeeks.org/problems/predecessor-and-successor/1|free
+largest-bst-subtree|GfG|https://www.geeksforgeeks.org/problems/largest-bst/1|free
+minimum-cost-to-connect-sticks|GfG|https://www.geeksforgeeks.org/problems/minimum-cost-of-ropes-1587115620/1|free
+number-of-connected-components-in-an-undirected-graph|GfG|https://www.geeksforgeeks.org/problems/number-of-provinces/1|free
+number-of-distinct-islands|GfG|https://www.geeksforgeeks.org/problems/number-of-distinct-islands/1|free
+alien-dictionary|GfG|https://www.geeksforgeeks.org/problems/alien-dictionary/1|free
+connecting-cities-with-minimum-cost|GfG|https://www.geeksforgeeks.org/problems/minimum-spanning-tree/1|free
+number-of-islands-ii|GfG|https://www.geeksforgeeks.org/problems/number-of-islands/1|free
+longest-word-with-all-prefixes|GfG|https://www.geeksforgeeks.org/problems/longest-valid-word-with-all-prefixes/1|free
+number-of-distinct-substrings-in-a-string|GfG|https://www.geeksforgeeks.org/problems/count-of-distinct-substrings/1|free
+# LeetCode renamed the slug; the old id stays so ticks keep working:
+implement-strstr|LeetCode|https://leetcode.com/problems/find-the-index-of-the-first-occurrence-in-a-string/|free
+# LeetCode paid-only, no exact free equivalent (GfG has only "exactly K" / insert+search versions):
+longest-substring-with-at-most-k-distinct-characters|TUF|https://takeuforward.org/practice/dsa/longest-substring-with-at-most-k-distinct-characters|plus
+implement-trie-ii-prefix-tree|TUF|https://takeuforward.org/practice/dsa/trie-implementation-and-advanced-operations|plus
