@@ -8,7 +8,7 @@
 
 ## Latest (2026-12-21): free-link audit
 - Audited all 453 A2Z links. LeetCode: 21 paid-only, 1 renamed slug (implement-strstr). New `raw/links.txt` overrides links by id (ticks kept): 19 -> GeeksforGeeks copy (chip GfG), strstr -> new slug, 2 with no free copy -> TUF+ chip (k-distinct-chars at most K, Trie II). New filter "Free links only" (`#f-access`); on phones filters sit two per row.
-- **Open:** 77 of 179 takeuforward pages carry `isPremium`. Logged out they all show the statement and editor; unknown whether a free TUF account can Submit them. Teja to check: log in, open takeuforward.org/practice/dsa/pattern-1, press Submit. If it is locked, those 77 need free copies or the TUF+ flag.
+- TUF+ follow-up: on a free TUF account Submit on the 77 `isPremium` takeuforward problems asks for TUF+. Matched each on statement: 64 -> GfG, 9 -> Code360 (new chip C360), 4 -> TUF+ (odd digits, largest digit, unique-BT requirements, heapify). Totals 99 overrides, 6 TUF+; Free links only = 447. Slight variants listed in a links.txt comment.
 - Verified in `dev.html?rich` (desktop + 375px). Not deployed (neither is the dark-mode check fix).
 
 ## State
@@ -37,4 +37,3 @@
 ## Key files
 `app.js`, `index.html`, `style.css`, `DESIGN.md`, `test/mock-supabase.js`, `CLAUDE.md`. Old design is in git before e5956fd.
 
-- 2026-12-10: A2Z has all 453 problems (15 `tuf-<slug>` rows restored). PWA deployed. LeetCode auto-tick (Edge Function `leetcode`, cron 15 min). PRODUCT.md confirmed (principle 5: encourage, don't rank).

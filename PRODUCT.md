@@ -22,7 +22,7 @@ It is a two-person ledger, not a solo tracker or a social leaderboard: every row
 
 ## Operating Context
 
-- Used daily alongside LeetCode and takeuforward.org; each row links out (TUF-only problems are marked TUF; paid-only LeetCode problems open a free GeeksforGeeks copy, marked GfG; the 2 with no free copy are marked TUF+).
+- Used daily alongside LeetCode and takeuforward.org; each row links out (TUF-only problems are marked TUF; problems that are paid-only on LeetCode or TUF+ only open a free copy on GeeksforGeeks or Code360, marked GfG / C360; the 6 with no free copy are marked TUF+).
 - Ticks are optimistic and sync through Supabase realtime; the tab catches up when it regains focus.
 - Sections (A2Z steps, NeetCode topics) are long collapsible groups; open state persists per device.
 - LeetCode auto-tick: each person can link their LeetCode username; accepted submissions tick matching problems (every 15 min, and when the app opens or regains focus). Manual unticks stick; TUF-only problems are never auto-ticked.

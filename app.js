@@ -109,7 +109,7 @@ const isFiltering = () => { const f = filters(); return !!(f.q || f.diff || f.st
 const saveOpen = () => localStorage.setItem('open', JSON.stringify([...state.open]));
 const atKey = (uid, pid) => `${uid}|${pid}`;
 const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
-const SITE = { GfG: 'GeeksforGeeks', TUF: 'takeuforward' };
+const SITE = { GfG: 'GeeksforGeeks', C360: 'Code360', TUF: 'takeuforward' };
 const siteOf = (p) => (p.site ? SITE[p.site] || p.site : p.tuf ? 'takeuforward' : 'LeetCode');
 
 // ---------- auth ----------
@@ -521,7 +521,8 @@ function lineHTML(p, mine, theirs, pid) {
   const pName = pid ? esc(nameOf(pid)) : '';
   const meta = [
     p.plus ? '<span class="tuf" title="Needs a TUF+ subscription: no free copy of this exact problem">TUF+</span>'
-      : p.site === 'GfG' ? '<span class="tuf" title="LeetCode\'s version is paid-only: opens a free copy on GeeksforGeeks">GfG</span>'
+      : p.site === 'GfG' ? '<span class="tuf" title="Opens a free copy on GeeksforGeeks">GfG</span>'
+      : p.site === 'C360' ? '<span class="tuf" title="Opens a free copy on Code360 (Coding Ninjas)">C360</span>'
       : p.tuf ? '<span class="tuf" title="Opens on takeuforward.org">TUF</span>' : '',
     p.diff ? `<span class="diff ${p.diff}">${p.diff}</span>` : p.tier ? `<span class="tier">${p.tier}</span>` : '',
   ].join('');

@@ -33,7 +33,7 @@ Both sheets in one place: all **453** problems of Striver's A2Z and the **250** 
 - **Find anything.** Search (press <kbd>/</kbd>), filter by difficulty, or by status: not done by me, done by me, partner done but not me, done by both. *Free links only* hides problems that need a paid subscription.
 - **Installable.** Add it to your home screen; it caches itself to open without a connection and follows the system light/dark theme.
 
-Problems open on LeetCode. The 179 A2Z problems that link to takeuforward.org instead are marked **TUF**. LeetCode problems that are paid-only open a free copy on GeeksforGeeks instead, marked **GfG**. Two problems have no free copy anywhere and are marked **TUF+** (they need a TUF+ subscription).
+Problems open on LeetCode. The 179 A2Z problems that link to takeuforward.org instead are marked **TUF**. Problems that are paid-only on LeetCode, or that need TUF+ to submit on takeuforward, open a free copy instead: on GeeksforGeeks (**GfG**) or Code360 (**C360**). Six have no free copy anywhere and are marked **TUF+** (they need a TUF+ subscription); *Free links only* hides them.
 
 <table>
   <tr>
