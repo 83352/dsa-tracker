@@ -3,7 +3,8 @@
 ## Latest (2026-12-13): docs
 - New `README.md` (product first: screenshots, features, local run with dev.html flags), `docs/ARCHITECTURE.md`, `docs/DEPLOY.md` (incl. what to change to run your own copy). 5 screenshots in `docs/screenshots/` from `dev.html?rich` (mock data, names "Teja"/"Partner"). PRODUCT.md jsdelivr line fixed. Committed and pushed.
 - 2026-12-13: removed `.impeccable/` (Impeccable skill state: design.json, direction contract, mocks, review shots); old copies in git before this commit, untracked files in the Recycle Bin.
-- Open: no LICENSE (README says nothing about one); unchecked boxes show a faint check in dark mode (visible in `mobile-dark-list.png`), check if intended.
+- Open: no LICENSE (README says nothing about one).
+- 2026-12-21: fixed faint check on unchecked boxes in dark mode. `.box path` never reached the path inside `<use>`, so the check was always drawn and hidden only by colour; dash props now sit on `.box svg` (they inherit), so the draw-in animation works too. Not deployed yet. `docs/screenshots/mobile-dark-list.png` still shows the old look.
 
 ## State
 - **Deployed 2026-12-11** to https://dsa.tejam.tech (commit e5956fd; code on private GitHub repo 83352/dsa-tracker). All file hashes match; font served as font/woff2; SW cache now `dsa-tracker-v2`. Deploy script now also copies `fonts/`.

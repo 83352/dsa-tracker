@@ -419,9 +419,10 @@ form { display: grid; gap: var(--s4); }
   transition: background-color .2s var(--out), border-color .2s var(--out), transform .3s var(--spring);
 }
 .box svg { width: 15px; height: 15px; }
-.box path { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .28s var(--out) .04s; }
+/* dash props go on the svg: they inherit into the <use> shadow tree, which .box path cannot reach */
+.box svg { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .28s var(--out) .04s; }
 .tick:checked + .box { background: var(--me); border-color: var(--me); }
-.tick:checked + .box path { stroke-dashoffset: 0; }
+.tick:checked + .box svg { stroke-dashoffset: 0; }
 .berth.me:active .box { transform: scale(.86); }
 .tick:focus-visible + .box { outline: 2px solid var(--ink); outline-offset: 3px; }
 @media (hover: hover) { .berth.me:hover .tick:not(:checked) + .box { border-color: var(--me); } }
