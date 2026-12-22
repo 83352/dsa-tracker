@@ -1,9 +1,9 @@
 # HANDOFF: DSA Tracker (2026-12-22)
 
-## Latest (2026-12-22): GeeksforGeeks auto-tick (built, NOT live)
+## Latest (2026-12-22): GeeksforGeeks auto-tick (LIVE)
 - Same Edge Function `leetcode` with `site: gfg`, new table `gfg_links`, second Connect row in the app. Tested: function against live GfG with a fake DB, UI in `dev.html?rich`. Unknown LeetCode username now gives 404, not 502.
 - Code360: solved list is private (401), so its 9 rows stay manual.
-- To go live, in order: 1) create `gfg_links` (schema.sql) 2) deploy function `leetcode` (verify_jwt false) 3) `bash deploy/deploy.sh` 4) push. Then check GfG answers from Supabase servers.
+- Live 2026-12-22: table `gfg_links` created, function `leetcode` v3, site deployed, pushed. Supabase reaches GfG (checked with a temporary fake link, since removed). Next: Teja and partner connect their GfG usernames in the app.
 
 ## Latest (2026-12-13): docs
 - New `README.md` (product first: screenshots, features, local run with dev.html flags), `docs/ARCHITECTURE.md`, `docs/DEPLOY.md` (incl. what to change to run your own copy). 5 screenshots in `docs/screenshots/` from `dev.html?rich` (mock data, names "Teja"/"Partner"). PRODUCT.md jsdelivr line fixed. Committed and pushed.
