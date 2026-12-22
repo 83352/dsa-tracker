@@ -1,6 +1,6 @@
 # DSA Mates (was DSA Tracker)
 
-**Branches:** `main` = the private two-person site live at dsa.tejam.tech. `public` = the public version (dsamates.vercel.app), built and tested locally but NOT applied, deployed or pushed as of 2026-12-22; launch order in `docs/DEPLOY.md`. The Services notes below describe what is live (`main`).
+**Branches:** `public` = the public version, live at dsamates.vercel.app since 2026-12-22 (sign-up still closed). `main` = the old two-person site, still up at dsa.tejam.tech until both people have moved. Both use the same database. Don't push `main` until `public` is merged into it: Vercel treats `main` as production. Remaining launch steps in `docs/DEPLOY.md`. The Services notes below were written for the old site.
 
 Shared checklist for Striver's A2Z (all 453 problems) and NeetCode 250, for groups of friends; Teja and his partner are the first two accounts. Each problem opens on LeetCode, or on takeuforward.org when it has no LeetCode version (ids `tuf-<slug>`; also used when a second TUF problem maps to a LeetCode problem already in the sheet, e.g. Morris Inorder vs Inorder); ticks sync live between the two accounts.
 
@@ -21,7 +21,7 @@ Shared checklist for Striver's A2Z (all 453 problems) and NeetCode 250, for grou
 ## Services
 - Supabase project `dsa-tracker` (ref `sxcpqberkijtjymsdgvt`, ap-south-1, free tier). Publishable key in `config.js` is public by design.
 - Hosting: https://dsa.tejam.tech on the Oracle VPS (`ubuntu@140.245.207.101`, ~/dsa-tracker, nginx container on network `pangolin_frontend`, route in Traefik's `dynamic_config.yml`). Deploy with `bash deploy/deploy.sh` (uploads index.html with `?v=<hash>` on app.js/style.css; nginx config in `deploy/nginx.conf` sends `Cache-Control: no-cache` for site files).
-- Code: private GitHub repo https://github.com/83352/dsa-tracker (`origin`, branch `main`).
+- Code: PUBLIC GitHub repo https://github.com/83352/dsa-tracker (`origin`, branch `main`).
 - Accounts: `<username>@dsa.tejam.tech`, created by the site's sign-up via Edge Function `signup` (capped at 2 accounts; deploy with the Supabase MCP `deploy_edge_function`, `verify_jwt: false`). RLS (`public.is_member()`) only lets that domain in.
 - Auto-tick (LeetCode + GeeksforGeeks): one Edge Function, `site` = `leetcode` (default) or `gfg`; GfG table `gfg_links`, ticks rows whose links.txt override is that GfG slug, times are IST. Code360 solved lists are private (401), so no sync. Edge Function `leetcode` (`supabase/functions/leetcode`, deploy with `verify_jwt: false`; it checks the member JWT itself for link/unlink). Table `leetcode_links` (client read-only). pg_cron job `leetcode-sync` POSTs `{"action":"sync"}` every 15 min; the app also syncs on open/return. Only submissions newer than the stored `watermark` tick, so manual unticks stick. LeetCode never ticks `tuf-` ids. Mock: `dev.html` stubs the function (username `nobody` = not found).
 - Old Vercel copy (project `dsa-tracker`, dsa-tracker-tan.vercel.app) is stale; Teja is deleting it in the Vercel dashboard (the connector can't delete projects).

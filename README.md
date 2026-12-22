@@ -9,7 +9,7 @@
 A problem checklist for people preparing for coding interviews.<br>
 Tick your own solves, add friends, and see theirs appear live.
 
-**dsamates.vercel.app** (not live yet) &nbsp;·&nbsp; [Architecture](docs/ARCHITECTURE.md) &nbsp;·&nbsp; [Deploying](docs/DEPLOY.md) &nbsp;·&nbsp; [Design](DESIGN.md)
+**[dsamates.vercel.app](https://dsamates.vercel.app)** (sign-up opens soon) &nbsp;·&nbsp; [Architecture](docs/ARCHITECTURE.md) &nbsp;·&nbsp; [Deploying](docs/DEPLOY.md) &nbsp;·&nbsp; [Design](DESIGN.md)
 
 ![Vanilla JS](https://img.shields.io/badge/vanilla_JS-no_build_step-161a1a?style=flat-square)
 ![Supabase](https://img.shields.io/badge/backend-Supabase-178a4e?style=flat-square)

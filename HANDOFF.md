@@ -1,26 +1,27 @@
 # HANDOFF: DSA Mates / DSA Tracker (2026-12-22)
 
 ## State
-- **Live and unchanged:** the private site at dsa.tejam.tech (`main`, 8cc848a): GfG + LeetCode auto-tick, "Did you solve it?" prompt.
-- **Built, not live:** the public version on branch `public` (local only, not pushed). Database not migrated, functions not deployed, no Vercel project.
+- **Live:** https://dsamates.vercel.app (Vercel project `dsamates`, deployed from branch `public`). Sign-up is closed (`signup_cap` = 2, no Turnstile key).
+- **Live database migrated** (as two migrations, `public_1_problems` and `public_2_friends`) and all four Edge Functions deployed with the new key style, so the end-of-2026 key deadline is handled.
+- **Old site still up:** dsa.tejam.tech, same database. Changing your display name there no longer works; ticks do.
+- Backup of the data before the change: `backup/2026-12-22-live.json` (git ignores it).
 
-## What the public version does
-- Sign-up (username, password, confirm), optional recovery email, up to 50 friends, invite links, opt-in Discover, Settings, block/report, delete account, privacy + terms pages.
-- The sheet compares you with one friend at a time (picker next to the pink name). Progress is visible to accepted friends only.
+## Checked live
+- Privacy rules by rolled-back impersonation: friend sees ticks and hears live ones; stranger, pending request and signed-out see nothing. Functions refuse signed-out callers.
+- Not tested: signed-in use of the new address, live ticks between two devices, Turnstile, Resend, service worker.
 
-## Tested (locally, fake or local backends)
-- Database rules in a local Postgres; the four functions against fakes; every UI flow in `dev.html`, phone and desktop; the built site with its real security headers.
-- **Not tested:** anything on real Supabase (live channels, cron, functions), Turnstile, Resend, the service worker, screen readers.
+## Next steps
+1. Both people sign in at the new address, check ticks, reinstall the app. Reconnect GfG once (Change, then Save); this also re-ticks solved problems unticked by hand.
+2. Then, with Teja's yes: drop the old site (container, Traefik route, DNS, `ORIGINS`, `SITE_DATA`) and take `progress` out of `supabase_realtime`. Merge `public` into `main`.
+3. `/security-review`, cap 25 for a week, then 1,000.
 
-## Next steps (each needs Teja's yes)
-1. Push `public`, then follow "First launch" in `docs/DEPLOY.md`, in order.
-2. Before 31 Dec 2026: Supabase's old service key stops at year end and the LIVE functions still use it. Deploying the new functions fixes it.
-3. Before strangers join: drop the old site and its live feed, run `/security-review` and the Supabase security advisor.
+## Watch out
+- **Don't push `main` before that merge:** Vercel treats `main` as production and would put the old code on dsamates.vercel.app. Pushing `public` only makes a preview; deploy production with the Vercel connector (`create_deployment`, ref `public`).
+- The GitHub repo is PUBLIC (older notes said private). It shows the server IP and Teja's commit email; no keys.
 
-## Teja does (about 20 min)
-- Cloudflare Turnstile widget; Resend account + DNS on tejam.tech; connect GitHub to Vercel; pick a contact address for `privacy.html`.
-- Check which age and privacy rules apply (users may be minors).
-- Both current users: reconnect GfG once (Change, then Save) so older solves of the 85 moved problems tick. This also re-ticks solved problems you unticked by hand.
+## Teja does (about 20 min, before strangers join)
+- Cloudflare Turnstile widget; Resend account + DNS on tejam.tech; contact address for `privacy.html`; check age and privacy rules.
+- Supabase Auth: turn off "Allow new users to sign up". Leave the Email provider ON, or password sign-in stops.
 
 ## Key files
 `app.js`, `social.js`, `supabase/migrations/20261222_public.sql`, `supabase/functions/`, `docs/DEPLOY.md`, `docs/ARCHITECTURE.md`, `test/`.

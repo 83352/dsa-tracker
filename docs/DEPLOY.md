@@ -1,6 +1,6 @@
 # Deploying
 
-Site on Vercel, everything else on Supabase (project `dsa-tracker`, region `ap-south-1`, free tier). **Status 2026-12-22: nothing on this page has been done yet.** The private version still runs at dsa.tejam.tech from the `main` branch.
+Site on Vercel, everything else on Supabase (project `dsa-tracker`, region `ap-south-1`, free tier). **Status 2026-12-22: steps 1 to 4 are done, sign-up is closed.** The old site still runs at dsa.tejam.tech from the `main` branch, on the same database.
 
 ## First launch, in this order
 
@@ -20,11 +20,11 @@ Site on Vercel, everything else on Supabase (project `dsa-tracker`, region `ap-s
 | Supabase, Edge Function secrets | `RESEND_API_KEY` | Resend, after verifying the sending domain. Without it recovery emails are off |
 | `config.js` | `TURNSTILE_KEY` | The widget's public site key |
 
-Also turn off email sign-ups in Supabase Auth settings; the site doesn't use them. Put a contact address in `privacy.html`.
+Also turn off "Allow new users to sign up" in Supabase Auth settings (accounts are made by the `signup` function). Leave the Email provider on: password sign-in needs it. Put a contact address in `privacy.html`.
 
 ## Every later change
 
-- Site: `node scripts/build-site.mjs` builds `dist/`; Vercel runs it on every push to its production branch.
+- Site: `node scripts/build-site.mjs` builds `dist/`; Vercel runs it on every push. Its production branch is `main`, so until `public` is merged into `main`, pushing `public` makes only a preview and production is deployed by hand from `public`.
 - Problem lists: rerun `node scripts/problems-sql.mjs` and apply `supabase/problems.sql` **before** deploying the site.
 - Supabase's old `service_role` key stops working at the end of 2026. These functions read the new `SUPABASE_SECRET_KEYS` first; the ones live today do not.
 
