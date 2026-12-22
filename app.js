@@ -23,8 +23,8 @@ const state = {
   fresh: new Set(),      // partner ticks that arrived live and haven't been seen yet
   seq: new Map(),        // problem id -> latest local toggle number (so a stale failure can't undo a newer tick)
   channel: null,
-  lc: new Map(),         // user_id -> { username, checked_at } (LeetCode auto-tick)
-  lcEdit: false,         // the LeetCode form is open in my column
+  links: { leetcode: new Map(), gfg: new Map() }, // site -> user_id -> { username, checked_at } (auto-tick)
+  linkEdit: null,        // site whose username form is open in my column
   nextId: null,          // problem currently shown as Up next
 };
 
@@ -110,6 +110,11 @@ const saveOpen = () => localStorage.setItem('open', JSON.stringify([...state.ope
 const atKey = (uid, pid) => `${uid}|${pid}`;
 const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
 const SITE = { GfG: 'GeeksforGeeks', C360: 'Code360', TUF: 'takeuforward' };
+// Sites that can tick for you (see "auto-tick" below).
+const LINK_SITES = {
+  leetcode: { name: 'LeetCode', table: 'leetcode_links', max: 40, help: 'Ticks your latest accepted LeetCode solutions.' },
+  gfg: { name: 'GeeksforGeeks', table: 'gfg_links', max: 60, help: 'Ticks the GfG problems on this sheet, including ones you already solved. Your username is the last part of your GfG profile link.' },
+};
 const siteOf = (p) => (p.site ? SITE[p.site] || p.site : p.tuf ? 'takeuforward' : 'LeetCode');
 
 // ---------- auth ----------
@@ -213,9 +218,11 @@ async function loadProfiles() {
 }
 
 async function loadLinks() {
-  const { data, error } = await sb.from('leetcode_links').select('user_id, username, checked_at');
-  if (error) return; // optional feature: the tracker works without it
-  state.lc = new Map(data.map((r) => [r.user_id, { username: r.username, checked_at: r.checked_at }]));
+  await Promise.all(Object.entries(LINK_SITES).map(async ([site, { table }]) => {
+    const { data, error } = await sb.from(table).select('user_id, username, checked_at');
+    if (error) return; // optional feature: the tracker works without it
+    state.links[site] = new Map(data.map((r) => [r.user_id, { username: r.username, checked_at: r.checked_at }]));
+  }));
 }
 
 async function loadProgress() {
@@ -325,7 +332,7 @@ function personHTML(uid, cls) {
     <p class="p-name"><i aria-hidden="true"></i><span class="nm">${esc(nameOf(uid))}</span>${uid === state.me.id ? '<span class="you">you</span>' : ''}</p>
     <p class="p-count"><b data-n>0</b><span class="of">/ ${sheet.items.length}</span></p>
     <p class="p-sub"><span class="today-n" data-today>0</span> today · <span data-pct>0</span>% of the sheet</p>
-    ${lcHTML(uid)}
+    ${linksHTML(uid)}
   </div>`;
 }
 
@@ -865,7 +872,7 @@ $('list').addEventListener('focusin', (e) => {
 
 $('hero').addEventListener('click', (e) => {
   const lc = e.target.closest('[data-lc]');
-  if (lc) return lcAction(lc.dataset.lc);
+  if (lc) return lcAction(lc.dataset.lc, lc.dataset.site);
   const a = e.target.closest('.cl');
   if (!a) return;
   e.preventDefault();
@@ -1031,9 +1038,10 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 }
 
-// ---------- LeetCode auto-tick ----------
-// The "leetcode" Edge Function reads each linked account's last 20 accepted submissions and ticks
-// sheet problems solved after the link was made. It runs every 15 min (pg_cron) and when the app opens.
+// ---------- auto-tick from LeetCode and GeeksforGeeks ----------
+// The "leetcode" Edge Function reads each linked account's public solves (LeetCode: last 20 accepted;
+// GfG: all) and ticks sheet problems. It runs every 15 min (pg_cron) and when the app opens.
+// Code360 keeps its solved list private, so those rows are ticked by hand.
 const LC_FN = `${SUPABASE_URL}/functions/v1/leetcode`;
 
 function ago(iso) {
@@ -1045,24 +1053,30 @@ function ago(iso) {
   return h < 24 ? `checked ${h} h ago` : `checked ${Math.round(h / 24)} d ago`;
 }
 
-function lcHTML(uid) {
-  const link = state.lc.get(uid);
+const linksHTML = (uid) => Object.keys(LINK_SITES).map((site) => linkHTML(uid, site)).join('');
+
+function linkHTML(uid, site) {
+  const { name, help, max } = LINK_SITES[site];
+  const link = state.links[site].get(uid);
   if (uid !== state.me.id) {
-    return link ? `<p class="p-lc">LeetCode <b>${esc(link.username)}</b></p>` : '';
+    return link ? `<p class="p-lc">${name} <b>${esc(link.username)}</b></p>` : '';
   }
-  if (state.lcEdit) {
-    return `<form class="lc-form" id="lc-form" novalidate>
-      <label class="sr" for="lc-input">LeetCode username</label>
-      <input id="lc-input" name="username" placeholder="LeetCode username" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" value="${esc(link?.username || '')}">
+  const attr = (what) => `data-lc="${what}" data-site="${site}"`;
+  if (state.linkEdit === site) {
+    return `<form class="lc-form" id="lc-form" data-site="${site}" novalidate>
+      <label class="sr" for="lc-input">${name} username</label>
+      <input id="lc-input" name="username" placeholder="${name} username" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="${max}" value="${esc(link?.username || '')}">
       <button class="btn primary" type="submit">${link ? 'Save' : 'Connect'}</button>
       <p class="lc-msg" id="lc-msg" role="alert"></p>
-      <p class="lc-help">New accepted solutions on LeetCode tick here automatically (within 15 minutes, or when you open the app). Unticking stays manual.</p>
-      <div class="lc-row"><button class="btn quiet" type="button" data-lc="cancel">Cancel</button>${link ? '<button class="btn quiet" type="button" data-lc="unlink">Disconnect</button>' : ''}</div>
+      <p class="lc-help">${help} New solves tick within 15 minutes, or when you open the app. Unticking stays manual.</p>
+      <div class="lc-row"><button class="btn quiet" type="button" ${attr('cancel')}>Cancel</button>${link ? `<button class="btn quiet" type="button" ${attr('unlink')}>Disconnect</button>` : ''}</div>
     </form>`;
   }
-  if (!link) return '<p class="p-lc"><button class="lc-btn" type="button" data-lc="edit">Connect LeetCode</button><span>to tick solves automatically</span></p>';
-  return `<p class="p-lc"><span>LeetCode <b>${esc(link.username)}</b></span><span title="Last checked">${ago(link.checked_at)}</span><button class="lc-btn" type="button" data-lc="sync" aria-label="Sync with LeetCode now"><svg class="icon" aria-hidden="true"><use href="#i-sync"/></svg>Sync</button><button class="lc-btn" type="button" data-lc="edit">Change</button></p>`;
+  if (!link) return `<p class="p-lc"><button class="lc-btn" type="button" ${attr('edit')}>Connect ${name}</button><span>to tick solves automatically</span></p>`;
+  return `<p class="p-lc"><span>${name} <b>${esc(link.username)}</b></span><span title="Last checked">${ago(link.checked_at)}</span><button class="lc-btn" type="button" ${attr('sync')} aria-label="Sync with ${name} now"><svg class="icon" aria-hidden="true"><use href="#i-sync"/></svg>Sync</button><button class="lc-btn" type="button" ${attr('edit')} aria-label="Change ${name} username">Change</button></p>`;
 }
+
+const lcBtn = (what, site) => `[data-lc="${what}"][data-site="${site}"]`;
 
 function redrawPeople(focus) {
   const pid = partnerId();
@@ -1087,51 +1101,64 @@ async function lcCall(action, extra = {}) {
 const titles = (ids) => ids.length === 1 ? (state.byId.get(ids[0])?.title || ids[0]) : `${ids.length} problems`;
 
 let lcBusy = false;
-async function lcSync(manual = false) {
-  if (lcBusy || !state.me || !state.lc.size) return;
+// site = the one whose Sync button was pressed; without it (app opened) only new ticks are announced.
+async function lcSync(site = null) {
+  if (lcBusy || !state.me || !Object.values(state.links).some((m) => m.size)) return;
   lcBusy = true;
   try {
     const { results = [] } = await lcCall('sync');
-    const mine = results.find((r) => r.user_id === state.me.id);
-    for (const r of results) if (!r.skipped && !r.error && state.lc.has(r.user_id)) state.lc.get(r.user_id).checked_at = new Date().toISOString();
-    if (mine?.added?.length) toast(`From LeetCode: ticked ${titles(mine.added)}`, 3600, 'me');
-    else if (manual) toast(mine?.error ? `LeetCode sync failed: ${mine.error}` : mine?.skipped ? 'Checked less than a minute ago. Try again shortly.' : 'Up to date: no new sheet problems solved on LeetCode.');
+    for (const r of results) {
+      const link = state.links[r.site || 'leetcode']?.get(r.user_id);
+      if (link && !r.skipped && !r.error) link.checked_at = new Date().toISOString();
+    }
+    const mine = results.filter((r) => r.user_id === state.me.id);
+    const ticked = mine.filter((r) => r.added?.length);
+    if (ticked.length) {
+      toast(`From ${ticked.map((r) => LINK_SITES[r.site || 'leetcode'].name).join(' and ')}: ticked ${titles(ticked.flatMap((r) => r.added))}`, 3600, 'me');
+    } else if (site) {
+      const { name } = LINK_SITES[site];
+      const r = mine.find((x) => (x.site || 'leetcode') === site);
+      toast(r?.error ? `${name} sync failed: ${r.error}` : r?.skipped ? 'Checked less than a minute ago. Try again shortly.' : `Up to date: no new sheet problems solved on ${name}.`);
+    }
   } catch (err) {
-    if (manual) toast(`LeetCode sync failed: ${err.message}`);
+    if (site) toast(`${LINK_SITES[site].name} sync failed: ${err.message}`);
   } finally {
     lcBusy = false;
-    if (!state.lcEdit && $('hero').querySelector('.people')) redrawPeople(manual ? '[data-lc="sync"]' : null);
+    if (!state.linkEdit && $('hero').querySelector('.people')) redrawPeople(site ? lcBtn('sync', site) : null);
   }
 }
 
-function lcAction(what) {
-  if (what === 'edit') { state.lcEdit = true; redrawPeople('#lc-input'); return; }
-  if (what === 'cancel') { state.lcEdit = false; redrawPeople('[data-lc="edit"]'); return; }
-  if (what === 'sync') { toast('Checking LeetCode…', 1500); lcSync(true); return; }
+function lcAction(what, site) {
+  const { name } = LINK_SITES[site];
+  if (what === 'edit') { state.linkEdit = site; redrawPeople('#lc-input'); return; }
+  if (what === 'cancel') { state.linkEdit = null; redrawPeople(lcBtn('edit', site)); return; }
+  if (what === 'sync') { toast(`Checking ${name}…`, 1500); lcSync(site); return; }
   if (what === 'unlink') {
-    lcCall('unlink')
-      .then(() => { state.lc.delete(state.me.id); state.lcEdit = false; redrawPeople('[data-lc="edit"]'); toast('LeetCode disconnected.'); })
-      .catch((err) => { $('lc-msg').textContent = err.message; });
+    lcCall('unlink', { site })
+      .then(() => { state.links[site].delete(state.me.id); state.linkEdit = null; redrawPeople(lcBtn('edit', site)); toast(`${name} disconnected.`); })
+      .catch((err) => { const msg = $('lc-msg'); if (msg) msg.textContent = err.message; });
   }
 }
 
 $('hero').addEventListener('submit', async (e) => {
   if (e.target.id !== 'lc-form') return;
   e.preventDefault();
+  const { site } = e.target.dataset;
+  const { name } = LINK_SITES[site];
   const input = $('lc-input');
   const username = input.value.trim();
   const msg = $('lc-msg');
-  if (!username) { msg.textContent = 'Enter your LeetCode username.'; input.setAttribute('aria-invalid', 'true'); input.focus(); return; }
+  if (!username) { msg.textContent = `Enter your ${name} username.`; input.setAttribute('aria-invalid', 'true'); input.focus(); return; }
   const btn = e.target.querySelector('button[type="submit"]');
   setBusy(btn, true, 'Checking…');
   try {
-    const r = await lcCall('link', { username });
-    state.lc.set(state.me.id, { username: r.username, checked_at: new Date().toISOString() });
-    state.lcEdit = false;
-    redrawPeople('[data-lc="sync"]');
-    toast(r.added?.length ? `Connected ${r.username}. Ticked ${titles(r.added)} from your recent solves.` : `Connected ${r.username}. New solves will tick here automatically.`, 4200, 'me');
+    const r = await lcCall('link', { site, username });
+    state.links[site].set(state.me.id, { username: r.username, checked_at: new Date().toISOString() });
+    state.linkEdit = null;
+    redrawPeople(lcBtn('sync', site));
+    toast(r.added?.length ? `Connected ${r.username}. Ticked ${titles(r.added)} you already solved.` : `Connected ${r.username}. New solves will tick here automatically.`, 4200, 'me');
   } catch (err) {
-    setBusy(btn, false, state.lc.has(state.me.id) ? 'Save' : 'Connect');
+    setBusy(btn, false, state.links[site].has(state.me.id) ? 'Save' : 'Connect');
     msg.textContent = err.message;
     input.setAttribute('aria-invalid', 'true');
     input.focus();

@@ -57,7 +57,20 @@ create policy "members read leetcode links" on public.leetcode_links for select 
   using ((select public.is_member()));
 revoke insert, update, delete on public.leetcode_links from anon, authenticated;
 
--- Background sync every 15 minutes.
+-- GeeksforGeeks auto-tick: same shape, same Edge Function (site "gfg").
+create table public.gfg_links (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  username text not null check (username ~ '^[A-Za-z0-9_.-]{1,60}$'),
+  watermark bigint,
+  checked_at timestamptz,
+  linked_at timestamptz not null default now()
+);
+alter table public.gfg_links enable row level security;
+create policy "members read gfg links" on public.gfg_links for select to authenticated
+  using ((select public.is_member()));
+revoke insert, update, delete on public.gfg_links from anon, authenticated;
+
+-- Background sync every 15 minutes (both sites).
 create extension if not exists pg_net with schema extensions;
 create extension if not exists pg_cron;
 select cron.schedule('leetcode-sync', '*/15 * * * *', $$select net.http_post(

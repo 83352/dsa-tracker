@@ -47,17 +47,19 @@ The publishable key in `config.js` is public by design; it grants only what thes
 
 **Realtime.** `progress` is in the `supabase_realtime` publication with `replica identity full`, so a delete event carries the `problem_id` and the partner's untick shows up live too. The app also refetches when the tab regains focus.
 
-## LeetCode auto-tick
+## Auto-tick (LeetCode and GeeksforGeeks)
 
 [`supabase/functions/leetcode`](../supabase/functions/leetcode/index.ts) takes three actions:
 
 | Action | Caller | Does |
 | --- | --- | --- |
-| `link` | signed-in member | checks the LeetCode user exists, saves it, syncs now |
-| `unlink` | signed-in member | stops syncing |
+| `link` | signed-in member | checks the user exists on `site` (`leetcode`, the default, or `gfg`), saves it, syncs now |
+| `unlink` | signed-in member | stops syncing that `site` |
 | `sync` | anyone (pg_cron every 15 min; the app on open and on return) | syncs every linked member |
 
-A sync reads the user's last 20 accepted submissions from LeetCode's public GraphQL (no LeetCode login) and ticks the ones that are on a sheet **and newer than the stored `watermark`**. That watermark is why a problem you untick by hand never comes back on the next sync. `tuf-` problems are never auto-ticked. Each account is checked at most once a minute for a signed-in caller and every 5 minutes for anyone else.
+A sync reads the user's last 20 accepted submissions from LeetCode's public GraphQL (no LeetCode login) and ticks the ones that are on a sheet **and newer than the stored `watermark`**. That watermark is why a problem you untick by hand never comes back on the next sync. LeetCode never ticks `tuf-` problems.
+
+GeeksforGeeks works the same way through its public submissions endpoint (table `gfg_links`), which returns every solved problem with an IST time, so linking also ticks sheet problems solved earlier, dated when they were solved. A GfG slug ticks every row whose link override points at it. Code360 has a solved-problems endpoint too, but it answers 401 to anyone except the signed-in owner, so its 9 rows are manual. Each account is checked at most once a minute for a signed-in caller and every 5 minutes for anyone else.
 
 ## Client
 

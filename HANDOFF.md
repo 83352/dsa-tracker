@@ -1,9 +1,12 @@
-# HANDOFF: DSA Tracker (2026-12-21)
+# HANDOFF: DSA Tracker (2026-12-22)
+
+## Latest (2026-12-22): GeeksforGeeks auto-tick (built, NOT live)
+- Same Edge Function `leetcode` with `site: gfg`, new table `gfg_links`, second Connect row in the app. Tested: function against live GfG with a fake DB, UI in `dev.html?rich`. Unknown LeetCode username now gives 404, not 502.
+- Code360: solved list is private (401), so its 9 rows stay manual.
+- To go live, in order: 1) create `gfg_links` (schema.sql) 2) deploy function `leetcode` (verify_jwt false) 3) `bash deploy/deploy.sh` 4) push. Then check GfG answers from Supabase servers.
 
 ## Latest (2026-12-13): docs
 - New `README.md` (product first: screenshots, features, local run with dev.html flags), `docs/ARCHITECTURE.md`, `docs/DEPLOY.md` (incl. what to change to run your own copy). 5 screenshots in `docs/screenshots/` from `dev.html?rich` (mock data, names "Teja"/"Partner"). PRODUCT.md jsdelivr line fixed. Committed and pushed.
-- 2026-12-13: removed `.impeccable/` (Impeccable skill state: design.json, direction contract, mocks, review shots); old copies in git before this commit, untracked files in the Recycle Bin.
-- Open: no LICENSE (README says nothing about one).
 - 2026-12-21: fixed faint check on unchecked boxes in dark mode. `.box path` never reached the path inside `<use>`, so the check was always drawn and hidden only by colour; dash props now sit on `.box svg` (they inherit), so the draw-in animation works too. `docs/screenshots/mobile-dark-list.png` still shows the old look.
 
 ## Latest (2026-12-21): free-link audit
@@ -16,9 +19,7 @@
 - **Redesign: "Morning muggulu"** (Impeccable, chosen by Teja). The sheet is drawn as a rice-flour kolam dot grid: green dot = you, pink = partner, a drawn loop round a dot where both solved and round a section both finished. Turmeric is used only for Up next.
 - Hero: both people's counts + Today, an **Up next** card (first unsolved in the section you last ticked; Open / Mark solved), the dot map (tap a section to jump), and a "today" strip for each person. On phones Up next becomes a bottom bar once the card scrolls away.
 - Section headers: both tallies + a small dot strip. Rows: comfortable 60px, check draws in. Partner live tick still tints the row + toast. Filters unchanged.
-- Font: Anek Latin, self-hosted (`fonts/`, 45 KB, added to the SW shell). Icons + browser-tab favicon redrawn (`scripts/make-icons.py`). Cool light theme, warm dark; follows the system.
 - Motion: springs via `linear()`, transform/opacity only, number roll-ins, loop draws; reduced motion honoured. ~6.4 ms per tick with all 453 rows open.
-- DESIGN.md rewritten for the new world.
 
 ## Fixed issue (2026-12-11)
 - Teja's phone hung on "Drawing the dots…": his network blocks cdn.jsdelivr.net and the SW cache bump (v2) dropped the cached supabase-js. Fixed by self-hosting it in `vendor/` (SW v3), plus nginx Cache-Control (deploy/nginx.conf) and ?v=<hash> on app.js/style.css at deploy, because phones were running a heuristically cached old app.js. Boot steps also time out and name themselves on the fail screen.

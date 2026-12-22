@@ -21,6 +21,7 @@ const db = {
     { user_id: PARTNER, problem_id: 'reverse-integer' },
   ].map((r, i) => ({ ...r, done_at: new Date(Date.now() - (i + 1) * 3600e3 * (i < 2 ? 1 : 30)).toISOString() })),
   leetcode_links: flags.has('solo') ? [] : [{ user_id: PARTNER, username: 'partner_lc', checked_at: new Date(Date.now() - 6 * 60000).toISOString() }],
+  gfg_links: [],
 };
 if (flags.has('rich')) {
   // both finished the patterns; Teja is further into the sheet; a few solves today
@@ -74,23 +75,25 @@ window.fetch = async (url, opts) => {
     if (username === 'taken') return new Response(JSON.stringify({ error: 'That username is taken.' }), { status: 409 });
     return new Response(JSON.stringify({ ok: true }), { status: 200 });
   }
-  // LeetCode auto-tick function: "nobody" doesn't exist; linking or syncing ticks one demo problem for me.
+  // Auto-tick function (LeetCode and GfG): "nobody" doesn't exist; linking or syncing ticks demo problems for me.
   if (String(url).includes('/functions/v1/leetcode')) {
     await wait(500);
-    const { action, username } = JSON.parse(opts.body);
+    const { action, username, site = 'leetcode' } = JSON.parse(opts.body);
+    const table = { leetcode: 'leetcode_links', gfg: 'gfg_links' }[site];
+    const demo = { leetcode: ['contains-duplicate', 'group-anagrams'], gfg: ['tuf-linear-search', 'tuf-frog-jump'] };
     const json = (status, body) => new Response(JSON.stringify(body), { status });
     const tick = (problem_id) => {
       if (db.progress.some((r) => r.user_id === ME && r.problem_id === problem_id)) return [];
       const row = { user_id: ME, problem_id, done_at: new Date().toISOString() }; db.progress.push(row); emit('progress', 'INSERT', row); return [problem_id];
     };
     if (action === 'link') {
-      if (username === 'nobody') return json(404, { error: 'No LeetCode user called “nobody”.' });
-      db.leetcode_links = db.leetcode_links.filter((l) => l.user_id !== ME).concat({ user_id: ME, username, checked_at: new Date().toISOString() });
-      return json(200, { ok: true, username, added: tick('contains-duplicate') });
+      if (username === 'nobody') return json(404, { error: `No ${site === 'gfg' ? 'GeeksforGeeks' : 'LeetCode'} user called “nobody”.` });
+      db[table] = db[table].filter((l) => l.user_id !== ME).concat({ user_id: ME, username, checked_at: new Date().toISOString() });
+      return json(200, { ok: true, username, added: tick(demo[site][0]) });
     }
-    if (action === 'unlink') { db.leetcode_links = db.leetcode_links.filter((l) => l.user_id !== ME); return json(200, { ok: true }); }
-    const linked = db.leetcode_links.some((l) => l.user_id === ME);
-    return json(200, { ok: true, results: db.leetcode_links.map((l) => ({ user_id: l.user_id, skipped: false, added: l.user_id === ME && linked ? tick('group-anagrams') : [] })) });
+    if (action === 'unlink') { db[table] = db[table].filter((l) => l.user_id !== ME); return json(200, { ok: true }); }
+    const synced = (from, rows) => rows.map((l) => ({ user_id: l.user_id, site: from, skipped: false, added: l.user_id === ME ? tick(demo[from][1]) : [] }));
+    return json(200, { ok: true, results: [...synced('leetcode', db.leetcode_links), ...synced('gfg', db.gfg_links)] });
   }
   return realFetch(url, opts);
 };
