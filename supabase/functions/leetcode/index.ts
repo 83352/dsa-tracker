@@ -1,17 +1,18 @@
-// Auto-tick for the DSA tracker from LeetCode and GeeksforGeeks (deployed as Supabase Edge Function "leetcode", verify_jwt off).
-// POST {action:"link", site?, username}  (member JWT) verify the user exists on that site, save it, sync now.
-// POST {action:"unlink", site?}           (member JWT) stop syncing that site.
-// POST {action:"sync"}                    (any caller; pg_cron calls this every 15 min) sync every linked account.
-//   site is "leetcode" (default) or "gfg". Each account is asked at most once a minute (signed-in caller)
-//   or every 5 minutes (anyone else).
+// Auto-tick from LeetCode and GeeksforGeeks (Edge Function "leetcode", verify_jwt off).
+// POST {action:"link", site?, username}  (member) check the user exists on that site, save it, sync now.
+// POST {action:"unlink", site?}          (member) stop syncing that site.
+// POST {action:"sync"}                   (member) sync the caller's own accounts, at most once a minute;
+//                                        with the x-sync-secret header (pg_cron, every 15 min): a batch of the
+//                                        longest-waiting accounts of people who used the app in the last 14 days.
+//   site is "leetcode" (default) or "gfg".
 // Sync reads public solves (LeetCode: last 20 accepted; GfG: every solved problem, no login on either) and ticks
 // the ones on a sheet and newer than the stored watermark, so a problem you untick never comes back by itself.
 // Code360 is not here: its solved list is private to the signed-in owner.
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { caller, limit, Refused, serve, SITE } from '../_shared/kit.ts';
 
-const DOMAIN = 'dsa.tejam.tech';
-const SITE_DATA = 'https://dsa.tejam.tech/data/problems.json';
-const ORIGINS = ['https://dsa.tejam.tech', 'http://127.0.0.1:5500', 'http://localhost:5500'];
+// The new address first; the old one covers the changeover.
+const SITE_DATA = [`${SITE}/data/problems.json`, 'https://dsa.tejam.tech/data/problems.json'];
+const BATCH = 25; // accounts per site per background run
 
 type Site = 'leetcode' | 'gfg';
 type Link = { user_id: string; username: string; watermark: number | null; checked_at: string | null };
@@ -22,9 +23,12 @@ type Lookup = Record<Site, Map<string, string[]>>;
 let lookup: Lookup | null = null;
 async function sheetLookup(): Promise<Lookup> {
   if (lookup) return lookup;
-  const res = await fetch(SITE_DATA);
-  if (!res.ok) throw new Error(`the problem list answered ${res.status}`);
-  const data = await res.json();
+  let data = null;
+  for (const url of SITE_DATA) {
+    data = await fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    if (data?.sheets) break;
+  }
+  if (!data?.sheets) throw new Error('the problem list did not load');
   const out: Lookup = { leetcode: new Map(), gfg: new Map() };
   const put = (m: Map<string, string[]>, slug: string, id: string) => {
     const ids = m.get(slug) ?? [];
@@ -91,36 +95,12 @@ const SITES: Record<Site, {
   },
 };
 
-Deno.serve(async (req) => {
-  const origin = req.headers.get('origin') ?? '';
-  const headers = {
-    'Access-Control-Allow-Origin': ORIGINS.includes(origin) ? origin : ORIGINS[0],
-    'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Vary': 'Origin',
-    'Content-Type': 'application/json',
-  };
-  const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers });
-  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers });
-  if (req.method !== 'POST') return reply(405, { error: 'POST only' });
-
-  let body: { action?: unknown; site?: unknown; username?: unknown };
-  try { body = await req.json(); } catch { body = {}; }
+serve(async (c) => {
+  const { req, body, reply, admin } = c;
   const action = String(body.action ?? 'sync');
   const site = String(body.site ?? 'leetcode') as Site;
   if (!Object.hasOwn(SITES, site)) return reply(400, { error: 'Unknown site.' });
-
-  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-  if (!key) return reply(500, { error: 'Server is not configured.' });
-  const admin = createClient(Deno.env.get('SUPABASE_URL')!, key, { auth: { persistSession: false } });
-
-  // Who is calling (optional for sync, required for link/unlink).
-  let me: string | null = null;
-  const jwt = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
-  if (jwt) {
-    const { data } = await admin.auth.getUser(jwt);
-    if (data.user?.email?.endsWith(`@${DOMAIN}`)) me = data.user.id;
-  }
+  const me = (await caller(c))?.id ?? null;
 
   async function syncOne(from: Site, link: Link, minGapMs: number) {
     const base = { user_id: link.user_id, site: from };
@@ -150,6 +130,7 @@ Deno.serve(async (req) => {
   try {
     if (action === 'link') {
       if (!me) return reply(401, { error: 'Sign in first.' });
+      await limit(c, 'link', me, 20, 3600, 'Too many tries. Wait an hour.');
       const { name, table, username: pattern, find } = SITES[site];
       const wanted = String(body.username ?? '').trim();
       if (!pattern.test(wanted)) return reply(400, { error: `That doesn’t look like a ${name} username.` });
@@ -170,20 +151,43 @@ Deno.serve(async (req) => {
     }
 
     if (action === 'sync') {
-      const results = [];
-      for (const from of Object.keys(SITES) as Site[]) {
-        const { data, error } = await admin.from(SITES[from].table).select('user_id, username, watermark, checked_at').limit(5);
-        if (error) { results.push({ site: from, error: error.message }); continue; }
-        for (const link of (data ?? []) as Link[]) {
-          try { results.push(await syncOne(from, link, me ? 60_000 : 5 * 60_000)); }
-          catch (e) { results.push({ user_id: link.user_id, site: from, error: (e as Error).message }); }
-        }
+      const results: unknown[] = [];
+      if (me) {
+        await admin.from('profiles').update({ last_seen: new Date().toISOString() }).eq('id', me);
+        await Promise.all((Object.keys(SITES) as Site[]).map(async (from) => {
+          const { data, error } = await admin.from(SITES[from].table).select('user_id, username, watermark, checked_at').eq('user_id', me).maybeSingle();
+          if (error) { results.push({ site: from, user_id: me, error: error.message }); return; }
+          if (!data) return;
+          try { results.push(await syncOne(from, data as Link, 60_000)); }
+          catch (e) { results.push({ user_id: me, site: from, error: (e as Error).message }); }
+        }));
+        return reply(200, { ok: true, results });
       }
+
+      const { data: secret } = await admin.from('app_config').select('value').eq('key', 'sync_secret').single();
+      if (!secret?.value || req.headers.get('x-sync-secret') !== secret.value) return reply(401, { error: 'Sign in first.' });
+      await Promise.all((Object.keys(SITES) as Site[]).map(async (from) => {
+        const { data, error } = await admin.rpc('sync_due', { p_site: from, p_limit: BATCH });
+        if (error) { results.push({ site: from, error: error.message }); return; }
+        let failed = 0;
+        for (const link of (data ?? []) as Link[]) {
+          try { await syncOne(from, link, 0); failed = 0; }
+          catch (e) {
+            console.error(from, (e as Error).message);
+            // back of the queue, so one broken account can't hold up the rest
+            await admin.from(SITES[from].table).update({ checked_at: new Date().toISOString() }).eq('user_id', link.user_id);
+            if (++failed >= 3) { results.push({ site: from, stopped: 'three failures in a row' }); break; } // the site is down or limiting us: wait for the next run
+          }
+          await new Promise((r) => setTimeout(r, 400));
+        }
+        results.push({ site: from, accounts: data?.length ?? 0 });
+      }));
       return reply(200, { ok: true, results });
     }
 
     return reply(400, { error: 'Unknown action.' });
   } catch (e) {
+    if (e instanceof Refused) throw e;
     return reply(502, { error: `Couldn't sync with ${SITES[site].name}: ${(e as Error).message}` });
   }
 });
