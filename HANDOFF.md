@@ -2,7 +2,7 @@
 
 ## Latest (2026-12-22): GeeksforGeeks auto-tick (LIVE)
 - Same Edge Function `leetcode` with `site: gfg`, new table `gfg_links`, second Connect row in the app. Tested: function against live GfG with a fake DB, UI in `dev.html?rich`. Unknown LeetCode username now gives 404, not 502.
-- Code360: solved list is private (401), so its 9 rows stay manual.
+- Code360: solved list is private (401), so its 9 rows stay manual. TUF (108 rows): public profile gives only tier/topic totals; its API (backend-go.takeuforward.org) refuses calls from outside its site; no unofficial API found. Teja ruled out a browser extension and count matching. Open option: move free TUF rows to GfG copies, which sync.
 - Live 2026-12-22: table `gfg_links` created, function `leetcode` v3, site deployed, pushed. Supabase reaches GfG (checked with a temporary fake link, since removed). Next: Teja and partner connect their GfG usernames in the app.
 
 ## Latest (2026-12-13): docs
