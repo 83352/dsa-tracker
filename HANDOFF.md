@@ -27,7 +27,6 @@
 
 ## Not yet verified
 - Real sign-in on the live backend (live sign-in screen loads; flows tested only in `dev.html`).
-- Real 60 fps on a phone; reduced-motion visuals; SW offline caching of the font on the live site.
 
 ## Next steps (Teja)
 1. Sign in on the live site and tick something; check it on your phone.
