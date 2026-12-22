@@ -1,13 +1,14 @@
 # HANDOFF: DSA Tracker (2026-12-22)
 
+## Latest (2026-12-22, second): GfG switch + "Did you solve it?" (NOT deployed)
+- 85 of the 102 free TUF problems now open on GfG (auto-tick); 17 had no real match and stay on TUF. Auto-tick covers 537 of 569. One GfG solve ticks both rows of a pair (e.g. bubble sort + recursive).
+- New prompt on return from a problem: Solved / Didn't solve / Visit and check (phone + desktop tested in `dev.html?rich`).
+- Next: `bash deploy/deploy.sh`, push. If someone already linked GfG, older solves of the newly moved problems won't tick (watermark): they reconnect their username to import them.
+
 ## Latest (2026-12-22): GeeksforGeeks auto-tick (LIVE)
 - Same Edge Function `leetcode` with `site: gfg`, new table `gfg_links`, second Connect row in the app. Tested: function against live GfG with a fake DB, UI in `dev.html?rich`. Unknown LeetCode username now gives 404, not 502.
-- Code360: solved list is private (401), so its 9 rows stay manual. TUF (108 rows): public profile gives only tier/topic totals; its API (backend-go.takeuforward.org) refuses calls from outside its site; no unofficial API found. Teja ruled out a browser extension and count matching. Open option: move free TUF rows to GfG copies, which sync.
+- Code360: solved list is private (401), so its 9 rows stay manual. TUF (108 rows): public profile gives only tier/topic totals; its API (backend-go.takeuforward.org) refuses calls from outside its site; no unofficial API found. Teja ruled out a browser extension and count matching.
 - Live 2026-12-22: table `gfg_links` created, function `leetcode` v3, site deployed, pushed. Supabase reaches GfG (checked with a temporary fake link, since removed). Next: Teja and partner connect their GfG usernames in the app.
-
-## Latest (2026-12-13): docs
-- New `README.md` (product first: screenshots, features, local run with dev.html flags), `docs/ARCHITECTURE.md`, `docs/DEPLOY.md` (incl. what to change to run your own copy). 5 screenshots in `docs/screenshots/` from `dev.html?rich` (mock data, names "Teja"/"Partner"). PRODUCT.md jsdelivr line fixed. Committed and pushed.
-- 2026-12-21: fixed faint check on unchecked boxes in dark mode. `.box path` never reached the path inside `<use>`, so the check was always drawn and hidden only by colour; dash props now sit on `.box svg` (they inherit), so the draw-in animation works too. `docs/screenshots/mobile-dark-list.png` still shows the old look.
 
 ## Latest (2026-12-21): free-link audit
 - Audited all 453 A2Z links. LeetCode: 21 paid-only, 1 renamed slug (implement-strstr). New `raw/links.txt` overrides links by id (ticks kept): 19 -> GeeksforGeeks copy (chip GfG), strstr -> new slug, 2 with no free copy -> TUF+ chip (k-distinct-chars at most K, Trie II). New filter "Free links only" (`#f-access`); on phones filters sit two per row.

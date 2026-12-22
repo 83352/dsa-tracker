@@ -12,6 +12,9 @@ Shared checklist for Striver's A2Z (all 453 problems) and NeetCode 250, used by 
 - `README.md` (product-first, screenshots in `docs/screenshots/` captured from `dev.html?rich` with headless Chrome), `docs/ARCHITECTURE.md`, `docs/DEPLOY.md`. Keep them in step when features, setup or deploy change.
 - `DESIGN.md`: the design system ("morning muggulu": the sheet as a rice-flour dot grid, green = you, pink = partner, a loop where both solved, turmeric = Up next only). `PRODUCT.md`: product facts. Design work uses the Impeccable skill (installed in `Desktop/design-project/.claude/skills/impeccable`; its launcher works when run from this folder).
 
+- "Did you solve it?" prompt (`#ask`, app.js `rememberOpen`/`showAsk`): problem links need `data-open="<id>"`; opened ids live in localStorage per user; asked on return after progress + sync, skipped if ticked.
+- Free TUF problems link to GfG where the statement matches (links.txt) so they auto-tick; 17 free + 6 TUF+ stay on TUF.
+
 ## Services
 - Supabase project `dsa-tracker` (ref `sxcpqberkijtjymsdgvt`, ap-south-1, free tier). Publishable key in `config.js` is public by design.
 - Hosting: https://dsa.tejam.tech on the Oracle VPS (`ubuntu@140.245.207.101`, ~/dsa-tracker, nginx container on network `pangolin_frontend`, route in Traefik's `dynamic_config.yml`). Deploy with `bash deploy/deploy.sh` (uploads index.html with `?v=<hash>` on app.js/style.css; nginx config in `deploy/nginx.conf` sends `Cache-Control: no-cache` for site files).

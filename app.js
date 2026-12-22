@@ -194,7 +194,7 @@ $('auth-form').onsubmit = async (e) => {
   }
 };
 
-$('signout').onclick = () => sb.auth.signOut();
+$('signout').onclick = () => { hideAsk(); sb.auth.signOut(); };
 $('fail-signout').onclick = () => sb.auth.signOut();
 $('fail-retry').onclick = () => (state.me ? boot() : location.reload());
 
@@ -265,6 +265,7 @@ function subscribe() {
 }
 
 async function toggle(problemId, checked) {
+  forgetOpened([problemId]); // answered by ticking or unticking
   const mine = doneSet(state.me.id);
   const n = (state.seq.get(problemId) || 0) + 1;
   state.seq.set(problemId, n);
@@ -414,11 +415,11 @@ function refreshNext(animate = true) {
   const html = p
     ? `<span class="next-dot" aria-hidden="true"></span>
       <div class="next-body">
-        <a class="next-title" href="${esc(problemUrl(p))}" target="_blank" rel="noopener">${esc(p.title)}<span class="sr"> (opens in a new tab)</span></a>
+        <a class="next-title" href="${esc(problemUrl(p))}" data-open="${esc(p.id)}" target="_blank" rel="noopener">${esc(p.title)}<span class="sr"> (opens in a new tab)</span></a>
         <p class="next-meta">${nextMeta(p)}</p>
       </div>
       <div class="next-actions">
-        <a class="btn next" href="${esc(problemUrl(p))}" target="_blank" rel="noopener">Open problem<svg class="icon" aria-hidden="true"><use href="#i-out"/></svg><span class="sr"> (opens in a new tab)</span></a>
+        <a class="btn next" href="${esc(problemUrl(p))}" data-open="${esc(p.id)}" target="_blank" rel="noopener">Open problem<svg class="icon" aria-hidden="true"><use href="#i-out"/></svg><span class="sr"> (opens in a new tab)</span></a>
         <button class="btn" type="button" data-next-done="${esc(p.id)}" aria-label="Mark ${esc(p.title)} solved">Mark solved</button>
       </div>`
     : `<span class="next-dot" aria-hidden="true"></span><p class="next-done">You've solved every problem in ${esc(currentSheet().name)}.</p>`;
@@ -446,7 +447,7 @@ function renderNextbar(p) {
   const bar = $('nextbar');
   bar.innerHTML = p
     ? `<span class="next-dot" aria-hidden="true"></span>
-      <a href="${esc(problemUrl(p))}" target="_blank" rel="noopener"><span class="sr">Up next: </span>${esc(p.title)}<span class="sr"> (opens in a new tab)</span></a>
+      <a href="${esc(problemUrl(p))}" data-open="${esc(p.id)}" target="_blank" rel="noopener"><span class="sr">Up next: </span>${esc(p.title)}<span class="sr"> (opens in a new tab)</span></a>
       <button class="btn next" type="button" data-next-done="${esc(p.id)}" aria-label="Mark ${esc(p.title)} solved">Solved</button>`
     : '';
   if (!p) setNextbar(false);
@@ -487,12 +488,13 @@ function todayFor(uid) {
     .map((x) => x.p);
 }
 function refreshToday() {
+  refreshAsk();
   const el = $('today');
   if (!el) return;
   const pid = partnerId();
   const col = (uid, cls) => {
     const list = todayFor(uid);
-    const shown = list.slice(0, 4).map((p) => `<a href="${esc(problemUrl(p))}" target="_blank" rel="noopener">${esc(p.title)}</a>`).join(', ');
+    const shown = list.slice(0, 4).map((p) => `<a href="${esc(problemUrl(p))}" data-open="${esc(p.id)}" target="_blank" rel="noopener">${esc(p.title)}</a>`).join(', ');
     const items = list.length
       ? shown + (list.length > 4 ? `, and ${list.length - 4} more` : '')
       : (uid === state.me.id ? 'Nothing yet today. Your next one is waiting above.' : 'Nothing yet today.');
@@ -536,7 +538,7 @@ function lineHTML(p, mine, theirs, pid) {
   return `<div class="line${d ? ' mine' : ''}${t ? ' theirs' : ''}${fresh ? ' fresh' : ''}" data-id="${esc(p.id)}">
     <label class="berth me"><input type="checkbox" class="tick" data-id="${esc(p.id)}"${d ? ' checked' : ''} aria-label="${esc(p.title)}: solved by me"><span class="box"><svg aria-hidden="true"><use href="#i-check"/></svg></span></label>
     ${pid ? `<span class="berth pt" role="img" aria-label="${pName} ${t ? 'solved this' : "hasn't solved this yet"}" title="${pName} ${t ? 'solved this' : "hasn't solved this yet"}"><i></i></span>` : ''}
-    <a class="pname" href="${esc(problemUrl(p))}" target="_blank" rel="noopener"><span class="t">${esc(p.title)}</span><svg class="out" aria-hidden="true"><use href="#i-out"/></svg><span class="sr"> (opens in a new tab)</span></a>
+    <a class="pname" href="${esc(problemUrl(p))}" data-open="${esc(p.id)}" target="_blank" rel="noopener"><span class="t">${esc(p.title)}</span><svg class="out" aria-hidden="true"><use href="#i-out"/></svg><span class="sr"> (opens in a new tab)</span></a>
     <span class="meta">${meta}</span>
   </div>`;
 }
@@ -924,14 +926,83 @@ addEventListener('scroll', () => {
 }, { passive: true });
 
 // catch up on anything missed while the tab was in the background
+let returning = false;
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || !state.me || $('app').classList.contains('hidden')) return;
-  const before = [...state.profiles.keys()].join();
+  returning = true;
   try {
+    const before = [...state.profiles.keys()].join();
     await Promise.all([loadProfiles(), loadProgress()]);
-  } catch { return; }
-  [...state.profiles.keys()].join() === before ? refreshAll() : render();
-  lcSync();
+    [...state.profiles.keys()].join() === before ? refreshAll() : render();
+    await Promise.race([lcSync(), new Promise((r) => setTimeout(r, 2500))]);
+  } catch { /* offline: still ask below, a failed save says so */ } finally { returning = false; }
+  showAsk();
+});
+// Two windows side by side: coming back changes focus, not visibility.
+addEventListener('focus', () => setTimeout(() => { if (!returning) showAsk(); }, 400));
+
+// ---------- "Did you solve it?" ----------
+// Opening a problem remembers it (per person, on this device). On return the app asks about it,
+// newest first, unless it got ticked meanwhile (by hand, by auto-tick or on another device).
+const ASK_MAX_AGE = 24 * 3600e3;
+const askKey = () => `opened:${state.me.id}`;
+function openedList() {
+  let list = [];
+  try { list = JSON.parse(localStorage.getItem(askKey())) || []; } catch { /* unreadable: start over */ }
+  return list.filter((o) => state.byId.has(o.id) && Date.now() - o.at < ASK_MAX_AGE && !doneSet(state.me.id).has(o.id));
+}
+const saveOpened = (list) => localStorage.setItem(askKey(), JSON.stringify(list.slice(0, 5)));
+const forgetOpened = (ids) => saveOpened(openedList().filter((o) => !ids.includes(o.id)));
+
+function rememberOpen(e) {
+  const a = e.target.closest?.('a[data-open]');
+  if (!a || !state.me || (e.type === 'auxclick' && e.button !== 1)) return;
+  const id = a.dataset.open;
+  hideAsk();
+  if (!doneSet(state.me.id).has(id)) saveOpened([{ id, at: Date.now() }, ...openedList().filter((o) => o.id !== id)]);
+}
+document.addEventListener('click', rememberOpen);
+document.addEventListener('auxclick', rememberOpen);
+
+function showAsk() {
+  if (!state.me || document.visibilityState !== 'visible' || $('app').classList.contains('hidden')) return;
+  const list = openedList();
+  if (!list.length) return hideAsk();
+  const box = $('ask');
+  const p = state.byId.get(list[0].id);
+  if (!box.hidden && box.dataset.id === p.id) return;
+  const wasHidden = box.hidden;
+  box.dataset.id = p.id;
+  box.innerHTML = `<p class="ask-q" id="ask-q">Did you solve <b>${esc(p.title)}</b>?${list.length > 1 ? `<span class="ask-more">${list.length - 1} more to answer</span>` : ''}</p>
+    <div class="ask-row">
+      <button class="btn primary" type="button" data-ask="yes">Solved</button>
+      <button class="btn" type="button" data-ask="no">Didn’t solve</button>
+      <a class="btn quiet" href="${esc(problemUrl(p))}" data-open="${esc(p.id)}" target="_blank" rel="noopener">Visit and check<svg class="icon" aria-hidden="true"><use href="#i-out"/></svg><span class="sr"> (opens in a new tab)</span></a>
+    </div>`;
+  box.hidden = false;
+  document.body.classList.add('has-ask');
+  if (wasHidden) box.animate(reduced() ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translate(-50%, 16px)' }, { opacity: 1, transform: 'translate(-50%, 0)' }], { duration: reduced() ? 200 : 420, easing: SPRING });
+}
+function hideAsk() {
+  $('ask').hidden = true;
+  document.body.classList.remove('has-ask');
+}
+// The question answers itself when its problem gets ticked some other way.
+function refreshAsk() {
+  if (!$('ask').hidden && doneSet(state.me.id).has($('ask').dataset.id)) { hideAsk(); showAsk(); }
+}
+$('ask').addEventListener('click', (e) => {
+  const what = e.target.closest('[data-ask]')?.dataset.ask;
+  if (!what) return;
+  const { id } = $('ask').dataset;
+  forgetOpened([id]);
+  if (what === 'yes') {
+    toast(`Ticked ${state.byId.get(id).title}`, 2400, 'me');
+    if (!doneSet(state.me.id).has(id)) toggle(id, true);
+  }
+  hideAsk();
+  showAsk();
+  $('ask').querySelector('button')?.focus();
 });
 
 // ---------- boot ----------
@@ -997,7 +1068,7 @@ async function boot() {
   }
   try { arrive(); } catch { /* motion only */ }
   subscribe();
-  lcSync();
+  Promise.race([lcSync(), new Promise((r) => setTimeout(r, 2500))]).then(showAsk);
 }
 
 // The one orchestrated entrance: people, then Up next, then the dots fill in section by section.
@@ -1114,6 +1185,7 @@ async function lcSync(site = null) {
     const mine = results.filter((r) => r.user_id === state.me.id);
     const ticked = mine.filter((r) => r.added?.length);
     if (ticked.length) {
+      forgetOpened(ticked.flatMap((r) => r.added));
       toast(`From ${ticked.map((r) => LINK_SITES[r.site || 'leetcode'].name).join(' and ')}: ticked ${titles(ticked.flatMap((r) => r.added))}`, 3600, 'me');
     } else if (site) {
       const { name } = LINK_SITES[site];

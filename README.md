@@ -29,11 +29,12 @@ Both sheets in one place: all **453** problems of Striver's A2Z and the **250** 
 - **Up next.** The first unsolved problem in the section you last worked in, with *Open problem* and *Mark solved* one click away. On phones it docks to the bottom of the screen.
 - **Live sync.** Ticks save instantly and show up on the other person's screen as they happen (Supabase Realtime).
 - **Auto-tick from LeetCode and GeeksforGeeks.** Link your username on either site and solved problems tick themselves, every 15 minutes and whenever the app opens. Unticking something by hand sticks. Code360 keeps solved lists private, so its few problems are ticked by hand.
+- **"Did you solve it?"** Open a problem and come back, and the app asks: Solved, Didn’t solve, or Visit and check. That covers the sites that can't auto-tick.
 - **Today.** Each person's solves since midnight, so a day's work is visible at a glance.
 - **Find anything.** Search (press <kbd>/</kbd>), filter by difficulty, or by status: not done by me, done by me, partner done but not me, done by both. *Free links only* hides problems that need a paid subscription.
 - **Installable.** Add it to your home screen; it caches itself to open without a connection and follows the system light/dark theme.
 
-Problems open on LeetCode. The 179 A2Z problems that link to takeuforward.org instead are marked **TUF**. Problems that are paid-only on LeetCode, or that need TUF+ to submit on takeuforward, open a free copy instead: on GeeksforGeeks (**GfG**) or Code360 (**C360**). Six have no free copy anywhere and are marked **TUF+** (they need a TUF+ subscription); *Free links only* hides them.
+Problems open on LeetCode. A2Z problems with no LeetCode version open on GeeksforGeeks (**GfG**) where it has the same problem, because GfG solves can tick themselves; the 17 it lacks open on takeuforward (**TUF**). Problems that are paid-only on LeetCode, or that need TUF+ to submit on takeuforward, open a free copy instead: on GeeksforGeeks (**GfG**) or Code360 (**C360**). Six have no free copy anywhere and are marked **TUF+** (they need a TUF+ subscription); *Free links only* hides them.
 
 <table>
   <tr>

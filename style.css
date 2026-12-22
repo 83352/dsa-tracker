@@ -469,6 +469,20 @@ form { display: grid; gap: var(--s4); }
 .toast .td.pt { background: var(--pt); } .toast .td.me { background: var(--me); }
 body.has-nextbar .toast { bottom: calc(96px + env(safe-area-inset-bottom)); }
 
+/* ---------- "Did you solve it?" (asked when you come back from a problem) ---------- */
+.ask {
+  position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translate(-50%, 0); z-index: 40;
+  width: min(460px, calc(100vw - 24px)); padding: 16px; border-radius: 16px;
+  background: var(--raised); border: 1px solid var(--rule); box-shadow: var(--shadow-lg);
+}
+.ask[hidden] { display: none; }
+.ask-q { font-size: var(--t-md); overflow-wrap: anywhere; }
+.ask-q b { font-weight: 600; }
+.ask-more { display: block; font-size: var(--t-xs); color: var(--ink-2); }
+.ask-row { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s3); }
+.ask-row .btn { flex: 1 1 auto; min-height: 44px; }
+body.has-ask .toast { bottom: calc(184px + env(safe-area-inset-bottom)); }
+
 /* ---------- phone Up next bar ---------- */
 .nextbar { display: none; }
 
