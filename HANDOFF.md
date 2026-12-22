@@ -11,7 +11,6 @@
 ## Tested (locally, fake or local backends)
 - Database rules in a local Postgres; the four functions against fakes; every UI flow in `dev.html`, phone and desktop; the built site with its real security headers.
 - **Not tested:** anything on real Supabase (live channels, cron, functions), Turnstile, Resend, the service worker, screen readers.
-- The two phone screenshots in the README still show the old header.
 
 ## Next steps (each needs Teja's yes)
 1. Push `public`, then follow "First launch" in `docs/DEPLOY.md`, in order.
