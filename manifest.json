@@ -1,7 +1,7 @@
 {
-  "name": "DSA Tracker",
-  "short_name": "DSA Tracker",
-  "description": "Shared checklist for Striver's A2Z and NeetCode 250, ticked by two people and synced live.",
+  "name": "DSA Mates",
+  "short_name": "DSA Mates",
+  "description": "Striver's A2Z and NeetCode 250 as one checklist you tick off with friends.",
   "id": "/",
   "start_url": "/",
   "scope": "/",

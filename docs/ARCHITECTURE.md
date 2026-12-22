@@ -1,14 +1,14 @@
 # Architecture
 
-DSA Tracker is a static site talking directly to Supabase. There is no application server of its own.
+DSA Mates is a static site talking directly to Supabase. There is no application server of its own.
 
 ```
- browser (index.html + app.js)
+ browser (index.html + app.js + social.js)
    │  supabase-js (self-hosted, vendor/)
    ├──► Supabase Auth          username + password
-   ├──► Postgres + RLS         profiles, progress, leetcode_links
-   ├──◄ Realtime               partner's ticks, pushed live
-   └──► Edge Functions         signup, leetcode
+   ├──► Postgres + RLS         profiles, progress, friendships, links
+   ├──◄ Realtime               private channel per person: ticks, pushed live
+   └──► Edge Functions         signup, leetcode, recover, account
                                    ▲
               pg_cron, every 15 min ┘ ──► leetcode.com GraphQL (public data)
 ```
@@ -31,21 +31,31 @@ A2Z problems without a LeetCode version have no difficulty, only takeuforward's 
 
 ## Database
 
-Defined in [`supabase/schema.sql`](../supabase/schema.sql).
+[`supabase/schema.sql`](../supabase/schema.sql) is the original two-person database; [`supabase/migrations/20261222_public.sql`](../supabase/migrations/20261222_public.sql) turns it into the public one.
 
-| Table | Rows | Written by |
+| Table | Holds | Written by |
 | --- | --- | --- |
-| `profiles` | `id`, `display_name` | the member, on first sign-in |
-| `progress` | `user_id`, `problem_id`, `done_at` | the member: a row means "solved" |
-| `leetcode_links` | `user_id`, `username`, `watermark`, `checked_at` | only the `leetcode` function (service role) |
+| `profiles` | username, name, `discoverable`, `last_seen` | `signup`; the member may change only name and `discoverable` |
+| `progress` | `user_id`, `problem_id`, `done_at`: a row means "solved" | the member |
+| `problems` | every valid problem id, so junk ids can't be stored | `supabase/problems.sql` |
+| `friendships`, `blocks`, `reports` | one row per pair; who blocked whom; reports | database functions only |
+| `leetcode_links`, `gfg_links` | connected username, `watermark` | the `leetcode` function |
+| `recovery_emails` | optional email; readable only by its owner | the `recover` function |
+| `app_config` | `signup_cap`, `sync_secret` | by hand, in SQL |
 
 Unticking deletes the `progress` row. `done_at` drives "Today" (ticks since local midnight) and "Up next" (the section of your most recent tick).
 
-**Security.** Accounts are `<username>@dsa.tejam.tech`. Row-level security admits only JWTs whose email ends in that domain (`public.is_member()`): members can read everyone's rows and write only their own. Nobody can receive mail on that domain, so a normal Supabase sign-up can never produce a member. The only way in is the `signup` Edge Function, which creates confirmed accounts and refuses once two exist.
+**Who sees what.** Row-level security shows a member their own rows and those of accepted friends (`private.are_friends()`). Everything else goes through database functions, which check the caller: `my_people`, `add_friend`, `accept_friend`, `remove_friend`, `block_user`, `unblock_user`, `report_user`, `discover`. They enforce 50 friends and 30 requests a day, and `add_friend` gives the same answer for an unknown name and for someone who blocked you.
 
-The publishable key in `config.js` is public by design; it grants only what these policies allow.
+**Accounts** are `<username>@dsa.tejam.tech` inside Supabase Auth. Nobody can receive mail there, so a normal Supabase sign-up can't produce a member; only the `signup` function can. The publishable key in `config.js` is public by design; it grants only what these rules allow.
 
-**Realtime.** `progress` is in the `supabase_realtime` publication with `replica identity full`, so a delete event carries the `problem_id` and the partner's untick shows up live too. The app also refetches when the tab regains focus.
+**Realtime.** A trigger on `progress` sends each change to a private channel, `progress:<user id>`, that only that person and their friends may join. The usual table feed is not used because Supabase does not apply row-level security to deletes there. Access is checked when joining: someone you remove while they are watching can keep receiving ticks until their session refreshes, up to about an hour. The app leaves its channels 30 seconds after the tab is hidden (the free plan allows 200 connections) and reloads on return.
+
+## Sign-up, recovery, deletion
+
+- `signup`: Turnstile check, limit per network address (stored hashed, two days), reserved names, account cap.
+- `recover`: confirms a recovery email with a 6-digit code, and sends reset links through Resend. The reply is the same whether or not the account exists. The link opens `#reset=<token>`; the token works once.
+- `account`: deletes the caller's account after checking their password; every table cascades.
 
 ## Auto-tick (LeetCode and GeeksforGeeks)
 
@@ -55,11 +65,12 @@ The publishable key in `config.js` is public by design; it grants only what thes
 | --- | --- | --- |
 | `link` | signed-in member | checks the user exists on `site` (`leetcode`, the default, or `gfg`), saves it, syncs now |
 | `unlink` | signed-in member | stops syncing that `site` |
-| `sync` | anyone (pg_cron every 15 min; the app on open and on return) | syncs every linked member |
+| `sync` | signed-in member (the app on open and on return) | syncs that member only |
+| `sync` with the timer secret | pg_cron every 15 min | syncs up to 25 accounts per site: the longest-waiting ones active in the last 14 days (`sync_due`), and stops after 3 failures in a row |
 
 A sync reads the user's last 20 accepted submissions from LeetCode's public GraphQL (no LeetCode login) and ticks the ones that are on a sheet **and newer than the stored `watermark`**. That watermark is why a problem you untick by hand never comes back on the next sync. LeetCode never ticks `tuf-` problems.
 
-GeeksforGeeks works the same way through its public submissions endpoint (table `gfg_links`), which returns every solved problem with an IST time, so linking also ticks sheet problems solved earlier, dated when they were solved. A GfG slug ticks every row whose link override points at it. Code360 has a solved-problems endpoint too, but it answers 401 to anyone except the signed-in owner, so its 9 rows are manual. Each account is checked at most once a minute for a signed-in caller and every 5 minutes for anyone else.
+GeeksforGeeks works the same way through its public submissions endpoint (table `gfg_links`), which returns every solved problem with an IST time, so linking also ticks sheet problems solved earlier, dated when they were solved. A GfG slug ticks every row whose link override points at it. Code360 has a solved-problems endpoint too, but it answers 401 to anyone except the signed-in owner, so its 9 rows are manual. An account name is only typed in, not proven, so friends see it marked "not verified".
 
 ## "Did you solve it?"
 
@@ -67,7 +78,9 @@ Every problem link carries `data-open="<id>"`. A click stores `{id, at}` in loca
 
 ## Client
 
-`app.js` is a single ES module, no framework.
+`app.js` (sheet, sign-in, sync) and `social.js` (Friends, Discover, Settings) are plain ES modules, no framework. Pages are `#friends`, `#discover` and `#settings`; an invite link is `#add=<username>`.
+
+- **One friend at a time.** `partnerId()` is the friend chosen in the picker (remembered per device). Only your ticks and theirs are loaded, one request per person, because Supabase returns at most 1,000 rows and two full sheets are 1,138.
 
 - **Optimistic ticks.** The row updates first; the write goes out after. A failed write rolls the row back and says so.
 - **Rows update in place.** The ~450-row list is rendered once per sheet/filter change; ticks (yours or live ones) patch the affected row, section header and dot map, so keyboard focus survives.
@@ -79,5 +92,5 @@ The visual system ("morning muggulu": the sheet drawn as a kolam dot grid) is do
 ## Installable app and caching
 
 - [`sw.js`](../sw.js) caches the app shell. Same-origin files are **network first**, falling back to the cache, so a deploy shows up on the next open and the app still opens offline. Supabase API calls are never cached.
-- nginx sends `Cache-Control: no-cache` for site files (fonts, icons and `vendor/` get a week), and the deploy script adds `?v=<hash>` to `app.js` and `style.css` in `index.html`. Without both, phones kept running an old `app.js` from the HTTP cache.
+- Vercel sends `Cache-Control: no-cache` for site files (fonts, icons and `vendor/` get a week; see `vercel.json`), and `scripts/build-site.mjs` adds `?v=<hash>` to every code file. Without both, phones kept running an old `app.js` from the HTTP cache.
 - Bump `CACHE` in `sw.js` only when the caching rules change, not on every deploy.

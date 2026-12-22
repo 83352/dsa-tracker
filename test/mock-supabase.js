@@ -1,26 +1,36 @@
 // In-memory stand-in for supabase-js, used only by dev.html (built by test/make-dev.mjs).
-// Lets the UI be exercised without real accounts. window.__partner(id, done) simulates the partner ticking live.
+// Lets the UI be exercised without real accounts. window.__partner(id, done) simulates a friend ticking live.
 // URL flags (dev.html?auth&slow ...):
 //   auth    start signed out (any username/password signs in; password "wrong" fails)
-//   noname  no profile for "me" yet, so the name screen shows
-//   solo    no partner profile (partner has not signed up)
+//   solo    no friends or requests yet
+//   many    50 friends (the limit) and 12 requests
 //   slow    data loads take 1.5 s (loading state)
-//   fail    loading progress fails (error state); window.__failNext = true fails the next tick
-//   rich    lots of progress for both (realistic screenshots)
+//   fail    loading progress fails (error state); window.__failNext = true fails the next write
+//   rich    lots of progress for me and one friend (realistic screenshots); full = both finished A2Z
+// Add friend: "nobody" is unknown, "full" has 50 friends. Email code: 123456. Password for deleting: "right".
 const flags = new URLSearchParams(location.search);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const delay = () => (flags.has('slow') ? wait(1500) : Promise.resolve());
 
 const ME = 'u-me', PARTNER = 'u-partner';
 const db = {
-  profiles: [{ id: ME, display_name: 'Teja' }, { id: PARTNER, display_name: 'Partner' }]
-    .filter((p) => !(flags.has('noname') && p.id === ME) && !(flags.has('solo') && p.id === PARTNER)),
+  profiles: [
+    { id: ME, username: 'teja', display_name: 'Teja', discoverable: false }, { id: PARTNER, username: 'partner', display_name: 'Partner' },
+    { id: 'u-asha', username: 'asha_k', display_name: 'Asha', discoverable: true }, { id: 'u-ravi', username: 'ravi', display_name: 'Ravi', discoverable: true },
+    { id: 'u-long', username: 'a_very_long_username', display_name: 'Venkata Satyanarayana Murthy K', discoverable: true }, { id: 'u-bad', username: 'spammer', display_name: 'Spammer' },
+    ...Array.from({ length: 60 }, (_, i) => ({ id: `u-${i}`, username: `solver_${i}`, display_name: `Solver ${i}`, discoverable: i < 45 })),
+  ],
+  // [person, kind]
+  people: flags.has('solo') ? [] : flags.has('many')
+    ? [[PARTNER, 'friend'], ...Array.from({ length: 49 }, (_, i) => [`u-${i}`, 'friend']), ...Array.from({ length: 12 }, (_, i) => [`u-${i + 48}`, 'received']).slice(1)]
+    : [[PARTNER, 'friend'], ['u-asha', 'friend'], ['u-ravi', 'received'], ['u-long', 'sent'], ['u-bad', 'blocked']],
+  recovery_emails: [],
   progress: [
     { user_id: ME, problem_id: 'two-sum' }, { user_id: ME, problem_id: 'valid-anagram' },
     { user_id: PARTNER, problem_id: 'two-sum' }, { user_id: PARTNER, problem_id: 'contains-duplicate' },
     { user_id: PARTNER, problem_id: 'reverse-integer' },
   ].map((r, i) => ({ ...r, done_at: new Date(Date.now() - (i + 1) * 3600e3 * (i < 2 ? 1 : 30)).toISOString() })),
-  leetcode_links: flags.has('solo') ? [] : [{ user_id: PARTNER, username: 'partner_lc', checked_at: new Date(Date.now() - 6 * 60000).toISOString() }],
+  leetcode_links: [{ user_id: PARTNER, username: 'partner_lc', checked_at: new Date(Date.now() - 6 * 60000).toISOString() }],
   gfg_links: [],
 };
 if (flags.has('rich')) {
@@ -32,38 +42,72 @@ if (flags.has('rich')) {
   ['tuf-count-all-digits-of-a-number', 'tuf-count-number-of-odd-digits-in-a-number']
     .forEach((id, i) => db.progress.push({ user_id: PARTNER, problem_id: id, done_at: new Date(Date.now() - (i ? 2 : 5) * 3600e3).toISOString() }));
 }
-const listeners = [];
-const emit = (table, eventType, row) =>
-  listeners.filter((l) => l.table === table).forEach((l) => l.cb({ eventType, new: eventType === 'DELETE' ? {} : row, old: eventType === 'DELETE' ? row : {} }));
+if (flags.has('full')) {
+  const sheet = (await (await fetch('data/problems.json')).json()).sheets.find((s) => s.key === 'a2z');
+  db.progress = [ME, PARTNER].flatMap((u) => sheet.rows.map((r, i) => ({ user_id: u, problem_id: r[0], done_at: new Date(Date.now() - (i + 30) * 3600e3).toISOString() })));
+}
+// Live channels: "progress:<user id>", like the database trigger sends.
+let channels = [];
+window.__channels = () => channels.map((c) => c.topic);
+const emit = (_t, type, row) => channels.filter((c) => c.topic === `progress:${row.user_id}`)
+  .forEach((c) => c.cb({ payload: { [type === 'DELETE' ? 'del' : 'add']: [{ id: row.problem_id, at: row.done_at }] } }));
 
+const failed = () => { if (!window.__failNext) return null; window.__failNext = false; return { data: null, error: { message: 'simulated failure' } }; };
 function query(table) {
-  const result = async () => {
+  let rows = (r) => true, one = false, op = null, arg = null;
+  const and = (f) => { const g = rows; rows = (r) => g(r) && f(r); return q; };
+  const run = async () => {
+    if (op) {
+      await wait(120);
+      const f = failed(); if (f) return f;
+      if (op === 'update') { if (/admin/i.test(arg.display_name || '')) return { error: { message: "That name isn't allowed." } }; db[table].filter(rows).forEach((r) => Object.assign(r, arg)); }
+      if (op === 'delete') db[table] = db[table].filter((r) => !rows(r));
+      if (op === 'upsert') {
+        const same = (r) => r.user_id === arg.user_id && r.problem_id === arg.problem_id;
+        if (!db[table].some(same)) db[table].push({ ...arg, done_at: new Date().toISOString() });
+      }
+      return { error: null };
+    }
     await delay();
     if (flags.has('fail') && table === 'progress') return { data: null, error: { message: 'simulated network error' } };
-    return { data: [...db[table]], error: null };
+    const out = db[table].filter(rows).slice(0, 1000).map((r) => ({ ...r }));
+    return { data: one ? out[0] || null : out, error: null };
   };
-  return {
-    select() { return { range: result, then: (ok, bad) => result().then(ok, bad) }; },
-    async upsert(row) {
-      await wait(120);
-      if (window.__failNext) { window.__failNext = false; return { error: { message: 'simulated failure' } }; }
-      const key = table === 'progress' ? (r) => r.user_id === row.user_id && r.problem_id === row.problem_id : (r) => r.id === row.id;
-      if (table === 'progress') row = { ...row, done_at: new Date().toISOString() };
-      if (!db[table].some(key)) db[table].push(row); else Object.assign(db[table].find(key), row);
-      return { error: null };
-    },
-    delete() {
-      return {
-        async match(m) {
-          await wait(120);
-          if (window.__failNext) { window.__failNext = false; return { error: { message: 'simulated failure' } }; }
-          db[table] = db[table].filter((r) => !Object.entries(m).every(([k, v]) => r[k] === v));
-          return { error: null };
-        },
-      };
-    },
+  const q = {
+    select: () => q, eq: (k, v) => and((r) => r[k] === v), in: (k, v) => and((r) => v.includes(r[k])),
+    match: (m) => and((r) => Object.entries(m).every(([k, v]) => r[k] === v)),
+    maybeSingle() { one = true; return q; },
+    update(v) { op = 'update'; arg = v; return q; }, delete() { op = 'delete'; return q; }, upsert(v) { op = 'upsert'; arg = v; return q; },
+    then: (ok, bad) => run().then(ok, bad),
   };
+  return q;
 }
+
+const solved = (id) => db.progress.filter((r) => r.user_id === id).length || (id.length * 7 + id.charCodeAt(id.length - 1)) % 300;
+const kindOf = (id) => db.people.find(([p]) => p === id)?.[1];
+const setKind = (id, kind) => { db.people = db.people.filter(([p]) => p !== id); if (kind) db.people.push([id, kind]); };
+const profile = (id) => db.profiles.find((p) => p.id === id);
+const RPC = {
+  my_people: ({ p_since }) => db.people.map(([id, kind]) => ({ id, username: profile(id).username, display_name: profile(id).display_name, kind,
+    solved: kind === 'friend' ? solved(id) : null, today: kind === 'friend' ? db.progress.filter((r) => r.user_id === id && r.done_at >= p_since).length : null })),
+  add_friend: ({ p_username: u }) => {
+    const p = db.profiles.find((x) => x.username === u);
+    if (u === 'full') return 'their_full';
+    if (!p || kindOf(p.id) === 'blocked') return 'unknown';
+    if (p.id === ME) return 'self';
+    if (kindOf(p.id) === 'received') { setKind(p.id, 'friend'); return 'accepted'; }
+    if (kindOf(p.id)) return 'already';
+    if (db.people.filter(([, k]) => k === 'friend').length >= 50) return 'full';
+    setKind(p.id, 'sent'); return 'sent';
+  },
+  accept_friend: ({ p_user }) => { if (db.people.filter(([, k]) => k === 'friend').length >= 50) return 'full'; setKind(p_user, 'friend'); return 'accepted'; },
+  remove_friend: ({ p_user }) => { setKind(p_user); return null; },
+  block_user: ({ p_user }) => { setKind(p_user, 'blocked'); return null; },
+  unblock_user: ({ p_user }) => { setKind(p_user); return null; },
+  report_user: () => 'ok',
+  discover: ({ p_search: q, p_page }) => db.profiles.filter((p) => p.discoverable && p.id !== ME && kindOf(p.id) !== 'blocked' && (p.username + p.display_name.toLowerCase()).includes(q.toLowerCase()))
+    .slice(p_page * 20, p_page * 20 + 21).map((p) => ({ id: p.id, username: p.username, display_name: p.display_name, solved: solved(p.id), kind: kindOf(p.id) || 'none' })),
+};
 
 // The real sign-up posts to the "signup" Edge Function; never let dev.html reach it.
 const realFetch = window.fetch.bind(window);
@@ -74,6 +118,22 @@ window.fetch = async (url, opts) => {
     if (!/^[a-z0-9_]{3,20}$/.test(username)) return new Response(JSON.stringify({ error: 'Username must be 3–20 characters: a–z, 0–9 or _.' }), { status: 400 });
     if (username === 'taken') return new Response(JSON.stringify({ error: 'That username is taken.' }), { status: 409 });
     return new Response(JSON.stringify({ ok: true }), { status: 200 });
+  }
+  if (String(url).includes('/functions/v1/recover')) {
+    await wait(400);
+    const { action, email, code } = JSON.parse(opts.body);
+    const json = (status, body) => new Response(JSON.stringify(body), { status });
+    if (action === 'set') { db.recovery_emails = [{ user_id: ME, email: null, pending_email: email }]; return json(200, { ok: true }); }
+    if (action === 'verify') {
+      if (code !== '123456') return json(400, { error: 'Wrong code.' });
+      const r = db.recovery_emails[0]; r.email = r.pending_email; r.pending_email = null; return json(200, { ok: true, email: r.email });
+    }
+    if (action === 'remove') db.recovery_emails = [];
+    return json(200, { ok: true });
+  }
+  if (String(url).includes('/functions/v1/account')) {
+    await wait(400);
+    return JSON.parse(opts.body).password === 'right' ? new Response('{"ok":true}') : new Response('{"error":"Wrong password."}', { status: 403 });
   }
   // Auto-tick function (LeetCode and GfG): "nobody" doesn't exist; linking or syncing ticks demo problems for me.
   if (String(url).includes('/functions/v1/leetcode')) {
@@ -92,7 +152,7 @@ window.fetch = async (url, opts) => {
       return json(200, { ok: true, username, added: tick(demo[site][0]) });
     }
     if (action === 'unlink') { db[table] = db[table].filter((l) => l.user_id !== ME); return json(200, { ok: true }); }
-    const synced = (from, rows) => rows.map((l) => ({ user_id: l.user_id, site: from, skipped: false, added: l.user_id === ME ? tick(demo[from][1]) : [] }));
+    const synced = (from, rows) => rows.filter((l) => l.user_id === ME).map((l) => ({ user_id: l.user_id, site: from, skipped: false, added: l.user_id === ME ? tick(demo[from][1]) : [] }));
     return json(200, { ok: true, results: [...synced('leetcode', db.leetcode_links), ...synced('gfg', db.gfg_links)] });
   }
   return realFetch(url, opts);
@@ -115,15 +175,20 @@ export function createClient() {
         setTimeout(() => authCb?.('SIGNED_IN', session()), 0);
         return { error: null };
       },
-      async signUp() { return {}; },
+      async updateUser() { await wait(300); return failed() || { error: null }; },
+      async verifyOtp({ token_hash }) {
+        await wait(300);
+        if (token_hash === 'old') return { error: { message: 'expired' } };
+        setTimeout(() => authCb?.('SIGNED_IN', session()), 0);
+        return { data: { user: session().user }, error: null };
+      },
       async getSession() { return { data: { session: { access_token: 'dev-token' } } }; },
     },
     from: query,
-    channel() {
-      const ch = { on(_t, f, cb) { listeners.push({ table: f.table, cb }); return ch; }, subscribe() { return ch; } };
-      return ch;
-    },
-    removeChannel() { listeners.length = 0; },
+    async rpc(name, args) { await wait(150); return failed() || { data: RPC[name](args), error: null }; },
+    realtime: { async setAuth() {} },
+    channel(topic) { const ch = { topic, on(_t, _f, cb) { ch.cb = cb; return ch; }, subscribe() { channels.push(ch); return ch; } }; return ch; },
+    removeChannel(ch) { channels = channels.filter((c) => c !== ch); },
   };
 }
 

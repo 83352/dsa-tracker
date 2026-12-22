@@ -1,16 +1,19 @@
-# DSA Tracker
+# DSA Mates (was DSA Tracker)
 
-Shared checklist for Striver's A2Z (all 453 problems) and NeetCode 250, used by Teja and his partner. Each problem opens on LeetCode, or on takeuforward.org when it has no LeetCode version (ids `tuf-<slug>`; also used when a second TUF problem maps to a LeetCode problem already in the sheet, e.g. Morris Inorder vs Inorder); ticks sync live between the two accounts.
+**Branches:** `main` = the private two-person site live at dsa.tejam.tech. `public` = the public version (dsamates.vercel.app), built and tested locally but NOT applied, deployed or pushed as of 2026-12-22; launch order in `docs/DEPLOY.md`. The Services notes below describe what is live (`main`).
+
+Shared checklist for Striver's A2Z (all 453 problems) and NeetCode 250, for groups of friends; Teja and his partner are the first two accounts. Each problem opens on LeetCode, or on takeuforward.org when it has no LeetCode version (ids `tuf-<slug>`; also used when a second TUF problem maps to a LeetCode problem already in the sheet, e.g. Morris Inorder vs Inorder); ticks sync live between the two accounts.
 
 ## Layout
-- `index.html`, `style.css`, `app.js`, `config.js`: the whole site (static, no build step). `fonts/anek-latin-latin.woff2`: the one webfont (Anek Latin, self-hosted, 45 KB).
+- `index.html`, `style.css`, `app.js` (sheet, sign-in, sync), `social.js` (Friends, Discover, Settings), `boot.js` (shows why the app didn't load), `config.js`: the whole site (static). `privacy.html`, `terms.html`. `scripts/build-site.mjs` copies it to `dist/` for Vercel; `vercel.json` has the security headers (no inline scripts allowed). `fonts/anek-latin-latin.woff2`: the one webfont (Anek Latin, self-hosted, 45 KB).
 - `data/problems.json`: compact problem data, built by `scripts/build-data.mjs` from `raw/*.txt`.
 - Installable app (PWA): `manifest.json`, `sw.js` (network-first for site files, supabase-js is self-hosted in `vendor/` (esbuild bundle of the pinned npm version; some networks block cdn.jsdelivr.net), never caches Supabase API calls; bump `CACHE` in sw.js only if you change caching rules), `icons/` drawn by `scripts/make-icons.py`. The Claude Browser pane cannot register service workers on localhost; test the SW on the live site.
 - `raw/`: scraped source lists (neetcode.io NC250 tab; `a2z-all.txt` = every takeuforward A2Z practice problem: tufSlug|lcSlug|title|tier|step|sub) + NeetCode's problemSiteData.json for difficulty lookup. `links.txt` = hand-made link overrides (id|site|url|free/plus): paid-only LeetCode problems and isPremium TUF problems (Submit needs TUF+) swapped for a free GfG or Code360 (`C360`) copy, `plus` = TUF+ only (chip + hidden by the Free links only filter). Ids never change, so ticks survive.
-- `supabase/schema.sql`: tables `profiles`, `progress` + RLS (read all, write own rows) + realtime.
-- `test/`: `mock-supabase.js` + `make-dev.mjs` (builds `dev.html`, which swaps supabase-js for the mock via an import map). Mock flags: `?auth`, `?noname`, `?solo`, `?slow`, `?fail`, `?rich` (lots of progress for both); it stubs the signup fetch so dev never hits the real Edge Function.
+- `supabase/schema.sql`: the original two-person database. `supabase/migrations/20261222_public.sql`: friends-only RLS, database functions, live channels. `supabase/problems.sql` (from `scripts/problems-sql.mjs`): valid ids; apply it before deploying any sheet change. `supabase/functions/_shared/kit.ts` is deployed with every function.
+- `test/db.test.mjs`, `test/functions.test.mjs`: see `docs/DEPLOY.md`.
+- `test/`: `mock-supabase.js` + `make-dev.mjs` (builds `dev.html`, which swaps supabase-js for the mock via an import map). Mock flags: `?auth`, `?solo`, `?many`, `?full`, `?slow`, `?fail`, `?rich`; it stubs the signup fetch so dev never hits the real Edge Function.
 - `README.md` (product-first, screenshots in `docs/screenshots/` captured from `dev.html?rich` with headless Chrome), `docs/ARCHITECTURE.md`, `docs/DEPLOY.md`. Keep them in step when features, setup or deploy change.
-- `DESIGN.md`: the design system ("morning muggulu": the sheet as a rice-flour dot grid, green = you, pink = partner, a loop where both solved, turmeric = Up next only). `PRODUCT.md`: product facts. Design work uses the Impeccable skill (installed in `Desktop/design-project/.claude/skills/impeccable`; its launcher works when run from this folder).
+- `DESIGN.md`: the design system ("morning muggulu": the sheet as a rice-flour dot grid, green = you, pink = the friend being compared, a loop where both solved, turmeric = Up next only). `PRODUCT.md`: product facts. Design work uses the Impeccable skill (installed in `Desktop/design-project/.claude/skills/impeccable`; its launcher works when run from this folder).
 
 - "Did you solve it?" prompt (`#ask`, app.js `rememberOpen`/`showAsk`): problem links need `data-open="<id>"`; opened ids live in localStorage per user; asked on return after progress + sync, skipped if ticked.
 - Free TUF problems link to GfG where the statement matches (links.txt) so they auto-tick; 17 free + 6 TUF+ stay on TUF.
@@ -25,9 +28,9 @@ Shared checklist for Striver's A2Z (all 453 problems) and NeetCode 250, used by 
 
 ## Run / test
 - Rebuild data: `node scripts/build-data.mjs`
-- Local: `python -m http.server 5500` in this folder; open `/index.html` (real backend) or `/dev.html` after `node test/make-dev.mjs` (mock backend, `window.__partner('two-sum')` simulates a partner tick).
+- Local: `python -m http.server 5500` in this folder; open `/index.html` (real backend) or `/dev.html` after `node test/make-dev.mjs` (mock backend, `window.__partner('two-sum')` simulates a friend's tick).
 
 ## Conventions
-- UI: Up next = first unsolved in the section you last ticked in (uses `progress.done_at`); Today = ticks since local midnight. Ticks update rows in place (never re-render the list; keyboard focus must survive); animate only transform/opacity; honour prefers-reduced-motion; green/pink only ever mean the two people.
+- UI: Up next = first unsolved in the section you last ticked in (uses `progress.done_at`); Today = ticks since local midnight. Ticks update rows in place (never re-render the list; keyboard focus must survive); animate only transform/opacity; honour prefers-reduced-motion; green = me, pink = the one friend on the sheet (`partnerId()`); other people are plain ink.
 - Problem id = LeetCode slug; a problem in both sheets shares one tick.
 - Never type real credentials into the site from automation; test UI via `dev.html`, test RLS via SQL impersonation in a rolled-back transaction.

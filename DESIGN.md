@@ -1,6 +1,6 @@
 ---
-name: DSA Tracker
-description: Morning muggulu. The sheet as a rice-flour dot grid, green for you, pink for your partner, a drawn loop where you both solved.
+name: DSA Mates
+description: Morning muggulu. The sheet as a rice-flour dot grid, green for you, pink for your friend, a drawn loop where you both solved.
 colors:
   ground: "#f1f4f3"
   raised: "#ffffff"
@@ -140,24 +140,24 @@ components:
     padding: "8px 8px 8px 16px"
 ---
 
-# Design System: DSA Tracker
+# Design System: DSA Mates
 
 ## Overview
 
 **Creative North Star: "Morning Muggulu"**
 
-The sheet is a rice-flour dot grid swept onto the ground at dawn. Every problem is one dot (pulli). Two people fill it in over months: parrot green is you, rani pink is your partner, and where you have both solved a problem a thin rice-white loop is drawn around the dot. Turmeric appears for one thing only, the problem that is Up next. The light theme is cool lime-washed stone (never cream); the dark theme is wet swept earth before dawn with rice-flour white as the only line colour.
+The sheet is a rice-flour dot grid swept onto the ground at dawn. Every problem is one dot (pulli). You and a friend fill it in over months: parrot green is you, rani pink is your friend, and where you have both solved a problem a thin rice-white loop is drawn around the dot. Turmeric appears for one thing only, the problem that is Up next. The light theme is cool lime-washed stone (never cream); the dark theme is wet swept earth before dawn with rice-flour white as the only line colour.
 
-The interface is quiet so the dots can carry meaning. Every neutral comes from one ramp tinted from the ground, there is no decorative colour, and hierarchy comes from size, weight and space rather than boxes. The page is a daily tool for two people at a desk or on a phone: it opens on how far each of you has come, what each did today, and the next problem one tap away.
+The interface is quiet so the dots can carry meaning. Every neutral comes from one ramp tinted from the ground, there is no decorative colour, and hierarchy comes from size, weight and space rather than boxes. The page is a daily tool for you and a friend at a desk or on a phone: it opens on how far each of you has come, what each did today, and the next problem one tap away.
 
 It refuses the category default of hero progress rings above a checkbox list, and it refuses any colour that is not one of the three powders.
 
 **Key Characteristics:**
 - Dot grid as the primary data display: one dot per problem, grouped in one cluster per section.
-- Three powders only: green (you), pink (partner), turmeric (Up next).
+- Three powders only: green (you), pink (friend), turmeric (Up next).
 - One tinted neutral ramp; light and dark are the same system, not two.
 - Flat surfaces with hairline rules; shadows only on things that float (active tab, toast, phone bar).
-- Springy, small motion on transform and opacity; two rare moments (a finished-section loop, a live partner tick).
+- Springy, small motion on transform and opacity; two rare moments (a finished-section loop, a live friend tick).
 
 ## Colors
 
@@ -167,7 +167,7 @@ A tinted-neutral ground with three powder colours, each with exactly one meaning
 - **Parrot Green** (#178a4e; dark #38bf78): you. Your count dot, your checked box, your solved dots, your today count. Ink variant (#13773f; dark #5bd493) for green text on the ground.
 
 ### Secondary
-- **Rani Pink** (#c92d6c; dark #ee6aa0): your partner. Their count dot, their solved dots, the partner marker in each row, live-tick toasts. Ink variant (#b0245c; dark #f48ab5) for pink text. Also used as the invalid-field border and the link-error message.
+- **Rani Pink** (#c92d6c; dark #ee6aa0): your friend. Their count dot, their solved dots, the friend marker in each row, live-tick toasts. Ink variant (#b0245c; dark #f48ab5) for pink text. Also used as the invalid-field border and the link-error message.
 
 ### Tertiary
 - **Turmeric** (#e2a015; dark #f0b230): Up next and nothing else. The Up next dot, the Up next action button. Ink variant (#8a5a00; dark #f5c15a) for the small "Up next" label text; text on a turmeric fill is #1b1915.
@@ -177,12 +177,14 @@ A tinted-neutral ground with three powder colours, each with exactly one meaning
 - **Raised White** (#ffffff; dark #1b1814): inputs, active tab, phone bar.
 - **Sunk** (#e6ebea; dark #0f0d0b): tab trough, hover wash, message wells.
 - **Rule** (#d6dcdb) and **Rule Soft** (#e3e8e7): section dividers and row dividers. Dark: #2c2721 and #221e19.
-- **Dot** (#cdd4d3; dark #36302a): empty scrollbar and unfilled partner marker.
+- **Dot** (#cdd4d3; dark #36302a): empty scrollbar and unfilled friend marker.
 - **Pulli** (#7f8a89; dark #a59c8d): the unsolved dot in the map.
 - **Ink** (#161a1a; dark #f1ece2): text, primary button, toast, and the loop stroke. **Ink 2** (#4f5857) for secondary text, **Ink 3** (#6c7676) for tertiary and chevrons.
 
 ### Named Rules
-**The Three Powders Rule.** Green means you, pink means your partner, turmeric means Up next. No other meaning may use these hues, and nothing else is coloured. Difficulty, tiers, TUF badges and errors are neutral ink, not colour.
+**The Three Powders Rule.** Green means you, pink means your friend, turmeric means Up next. No other meaning may use these hues, and nothing else is coloured. Difficulty, tiers, TUF badges and errors are neutral ink, not colour.
+
+**One Pink Rule.** Only one friend is ever pink: the one chosen in the picker next to their name. On Friends, Discover and Settings people are listed in plain ink; the pink dot appears once, on the friend who is on your sheet.
 
 **The Loop Is Ink Rule.** The "both solved" loop and the finished-section loop are drawn in the ink colour (rice-flour white in dark), never in green or pink, so the loop reads as shared and not as either person's.
 
@@ -209,7 +211,7 @@ A single centred column: page max width 1180px plus 48px gutters (20px on phones
 
 The first viewport is a two-column hero (left up to 440px, gap 64px): the two people side by side with counts, then Up next below a hairline; the right column is the muggulu map; a Today strip spans both below a hairline. Below the hero: a filter row, then the section list. At 1040px the hero stacks; at 760px it becomes phone layout: wordmark text and sign-out label hide, tabs fill the bar, the map becomes a horizontal snap-scrolling strip, rows become two lines with meta underneath, and a fixed Up next bar appears at the bottom. At 380px tab text drops to 13px.
 
-Problem rows use a four-column grid: 44px your check, 28px partner marker, flexible name, auto meta. Row dividers are inset to start at the name (72px). Section headers stick under the top bar while their section is open.
+Problem rows use a four-column grid: 44px your check, 28px friend marker, flexible name, auto meta. Row dividers are inset to start at the name (72px). Section headers stick under the top bar while their section is open.
 
 ## Elevation & Depth
 
@@ -237,7 +239,7 @@ Quiet, 44px tall, 10px radius, 600 weight at 14px. **Default** is raised white w
 Two or three sheet tabs in a sunk trough (3px padding, 12px radius). One raised-white plate (`.tab-ink`) slides to the selected tab with a transform spring (420 ms); selected text is ink, others ink-2. The plate is positioned by JS and moves with `transform` only.
 
 ### Hero people
-Two columns. Each has a 10px colour dot and name (you get a muted "you"), a 56px count with a muted "of N", and a small "today" line whose number takes the person's ink colour only when above zero. Counts roll vertically when they change. A partner who has not joined shows a waiting line instead of a count. The LeetCode link line is caption-sized with a small text button.
+Two columns. Each has a 10px colour dot and name (you get a muted "you"), a 56px count with a muted "of N", and a small "today" line whose number takes the person's ink colour only when above zero. Counts roll vertically when they change. A friend who has not joined shows a waiting line instead of a count. The LeetCode link line is caption-sized with a small text button.
 
 ### Up next
 A hairline above, a 12px turmeric dot, the problem title at 24px, a meta line whose "Up next" key is turmeric-ink, and two buttons: Open (default) and Mark solved (next). The title swaps with a small fade and rise. When everything is solved it becomes a plain sentence. On phones this block is replaced in the viewport by the fixed Up next bar once it scrolls away.
@@ -249,10 +251,10 @@ One cluster per section, flex-wrapped, name below in 11.5px. Cluster labels use 
 Two columns, each a colour dot with the person's name and a two-line clamped list of what they solved since local midnight. Problem links are ink with an underline on hover.
 
 ### Section header with dot strip
-A full-width toggle, 68px minimum: a chevron that rotates 90 degrees with the spring, the section name at 18px, and a tally. The tally shows your count in green-ink and partner's in pink-ink (both muted when zero), a match count, and a 2-row strip of 6px dots (9px pitch, 30 columns) that mirrors the section so a tick lands visibly. A section you have fully solved gets a small green dot ringed with the loop colour after its name. The header sticks under the top bar while open. On phones the strip drops to a second line.
+A full-width toggle, 68px minimum: a chevron that rotates 90 degrees with the spring, the section name at 18px, and a tally. The tally shows your count in green-ink and your friend's in pink-ink (both muted when zero), a match count, and a 2-row strip of 6px dots (9px pitch, 30 columns) that mirrors the section so a tick lands visibly. A section you have fully solved gets a small green dot ringed with the loop colour after its name. The header sticks under the top bar while open. On phones the strip drops to a second line.
 
 ### Problem rows and check box
-A row is 60px minimum, 12px radius, hover wash sunk. Your check is a 22px square with a 1.5px ink-3 border in a 44px touch target (a visually hidden native checkbox sits over it). Checked: green fill and a white tick that draws via stroke-dashoffset; the box springs on press. The partner marker is a 10px ring that fills pink when they solved. The name is 16px 500 with an external-link glyph that fades in on hover or focus; rows you solved dim the name to ink-2. Meta shows a TUF badge (11px, bordered), difficulty and tier in ink-2; Hard is ink at 600, not coloured. A row whose partner tick just arrived live carries a pink wash until seen.
+A row is 60px minimum, 12px radius, hover wash sunk. Your check is a 22px square with a 1.5px ink-3 border in a 44px touch target (a visually hidden native checkbox sits over it). Checked: green fill and a white tick that draws via stroke-dashoffset; the box springs on press. The friend marker is a 10px ring that fills pink when they solved. The name is 16px 500 with an external-link glyph that fades in on hover or focus; rows you solved dim the name to ink-2. Meta shows a TUF badge (11px, bordered), difficulty and tier in ink-2; Hard is ink at 600, not coloured. A row whose friend tick just arrived live carries a pink wash until seen.
 
 ### Toast
 A dark pill (ink fill, ground text, 14px radius, large float shadow) centred above the bottom edge with an 8px dot in green or pink to say whose event it is. Springs in from 16px below, fades out at 180 ms. It rises to clear the phone bar when that is visible.
@@ -266,7 +268,7 @@ Fixed 12px from the edges on screens up to 760px: raised white, rule border, 16p
 ## Do's and Don'ts
 
 ### Do:
-- **Do** use green only for you, pink only for your partner, and turmeric only for Up next.
+- **Do** use green only for you, pink only for your friend, and turmeric only for Up next.
 - **Do** update a tick in place: change the row, the dots, the counts and Up next without re-rendering the list, so keyboard focus survives.
 - **Do** animate only `transform` and `opacity` (and stroke-dashoffset on loops). Use the spring (`linear()` curve) for arrivals and presses, `--out` (cubic-bezier(.16, 1, .3, 1)) for fades, `--exit` (cubic-bezier(.4, 0, 1, 1)) for departures.
 - **Do** honour `prefers-reduced-motion`: keep a 160 ms opacity fade, drop movement, FLIP, rolling counts and loop drawing.
@@ -281,4 +283,4 @@ Fixed 12px from the edges on screens up to 760px: raised white, rule border, 16p
 - **Don't** make check boxes round; circles are for dots.
 - **Don't** truncate map cluster labels with an ellipsis or let two clusters share the same label; add a short name to `SHORT` instead.
 - **Don't** re-render the whole list on a tick, and don't animate layout properties.
-- **Don't** stage the two rare moments for ordinary events. The loop around a finished section and the live partner tick (pink wash, marker drop, toast) happen only on those events.
+- **Don't** stage the two rare moments for ordinary events. The loop around a finished section and the live friend tick (pink wash, marker drop, toast) happen only on those events.

@@ -1,52 +1,41 @@
 # Deploying
 
-The live copy runs at **https://dsa.tejam.tech**: static files in an `nginx:1.27-alpine` container on a VPS, behind Traefik, with Supabase (project `dsa-tracker`, region `ap-south-1`, free tier) as the backend.
+Site on Vercel, everything else on Supabase (project `dsa-tracker`, region `ap-south-1`, free tier). **Status 2026-12-22: nothing on this page has been done yet.** The private version still runs at dsa.tejam.tech from the `main` branch.
 
-## Site
+## First launch, in this order
 
-From the repo root, with key-based SSH access to the VPS. The script is written for Git Bash on Windows (it calls Windows' OpenSSH by full path); change `SSH` and `SCP` at the top to run it elsewhere.
+1. Save a local copy of the live data in `backup/` (git ignores it).
+2. Apply `supabase/migrations/20261222_public.sql`, with the line `--@@problems@@` replaced by the contents of `supabase/problems.sql`. The old site keeps working: its two accounts become friends.
+3. Create the Vercel project `dsamates` from the GitHub repo (`vercel.json` holds the build and headers). Do this **before** step 4: the functions trust that address.
+4. Deploy the four Edge Functions, each together with `_shared/kit.ts` and with JWT verification off (they check the caller themselves).
+5. Both existing accounts sign in on the new address and check their ticks.
+6. Remove the old site: container, Traefik route, DNS record, its entry in `ORIGINS`, and `alter publication supabase_realtime drop table public.progress`. **Must happen before strangers can join**, because that feed leaks unticks.
+7. Set the cap: `update public.app_config set value = '25' where key = 'signup_cap'`; later `'1000'`.
 
-```bash
-bash deploy/deploy.sh
-```
+## Keys (set by hand, never in git)
 
-The script:
+| Where | Name | From |
+| --- | --- | --- |
+| Supabase, Edge Function secrets | `TURNSTILE_SECRET` | Cloudflare Turnstile widget. Without it sign-up answers "not open yet" |
+| Supabase, Edge Function secrets | `RESEND_API_KEY` | Resend, after verifying the sending domain. Without it recovery emails are off |
+| `config.js` | `TURNSTILE_KEY` | The widget's public site key |
 
-1. copies `deploy/docker-compose.yml` and `deploy/nginx.conf` to `~/dsa-tracker/` on the server;
-2. uploads the site files, with `?v=<hash>` added to `app.js` and `style.css` in `index.html`;
-3. tests the nginx config, then runs `docker compose up -d` and reloads nginx;
-4. downloads each file back from the live site and prints `OK` or `DIFF` per file.
+Also turn off email sign-ups in Supabase Auth settings; the site doesn't use them. Put a contact address in `privacy.html`.
 
-The container joins the external Docker network `pangolin_frontend`; Traefik's file-provider config routes `dsa.tejam.tech` to `http://dsa-tracker:80`. That route lives on the server, not in this repo.
+## Every later change
 
-## Supabase
+- Site: `node scripts/build-site.mjs` builds `dist/`; Vercel runs it on every push to its production branch.
+- Problem lists: rerun `node scripts/problems-sql.mjs` and apply `supabase/problems.sql` **before** deploying the site.
+- Supabase's old `service_role` key stops working at the end of 2026. These functions read the new `SUPABASE_SECRET_KEYS` first; the ones live today do not.
 
-| Piece | How to apply |
-| --- | --- |
-| Schema, RLS, realtime, cron job | Run [`supabase/schema.sql`](../supabase/schema.sql) in the SQL editor of a new project |
-| `signup` function | `supabase functions deploy signup --no-verify-jwt` |
-| `leetcode` function | `supabase functions deploy leetcode --no-verify-jwt` (it checks the member JWT itself) |
+## Testing safely
 
-Both functions need JWT verification off: `signup` is called before anyone has a session, and `leetcode`'s `sync` action is called by pg_cron.
+- UI: `dev.html` (mock backend), see the README.
+- Database rules: `PGLITE_DIR=<folder with @electric-sql/pglite> node test/db.test.mjs` runs the schema and migration in a local database.
+- Functions: `ESBUILD_DIR=<folder with esbuild> node test/functions.test.mjs`.
+- On the live database: impersonate a member in SQL inside a transaction that is rolled back.
+- The service worker can't be tested from the local preview; check it on the live site.
 
 ## Run your own copy
 
-The domain `dsa.tejam.tech` is written into the code in several places. To run the app for two other people on your own domain and Supabase project, change:
-
-| File | What |
-| --- | --- |
-| `config.js` | `SUPABASE_URL` and `SUPABASE_KEY` (your project's publishable key) |
-| `supabase/schema.sql` | the domain in `is_member()`, and the function URL in the `cron.schedule` call |
-| `supabase/functions/signup/index.ts` | `DOMAIN`, `ORIGINS` |
-| `supabase/functions/leetcode/index.ts` | `DOMAIN`, `SITE_DATA`, `ORIGINS` |
-| `deploy/deploy.sh` | `HOST` and the live URL in the check loop, or host the static files anywhere else |
-
-`MAX_USERS` in the `signup` function sets how many accounts can ever be created (2).
-
-Any static host works: the site is plain files with no build step. Keep `Cache-Control: no-cache` on the site files (see [`deploy/nginx.conf`](../deploy/nginx.conf)), or phones will keep running an old `app.js`.
-
-## Testing against production safely
-
-- UI changes: test in `dev.html` (mock backend), see the README.
-- RLS changes: impersonate a member in SQL inside a transaction that is rolled back.
-- The service worker can't be tested from the local preview; check it on the live site.
+Change `config.js` (project URL and publishable key), the project URL in `vercel.json`, `SITE`/`DOMAIN`/`ORIGINS` in `supabase/functions/_shared/kit.ts`, the domain in `is_member()` and the function URL in the cron command.

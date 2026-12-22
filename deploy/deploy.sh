@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Copies the site to the VPS (dsa.tejam.tech). Run from the repo root: bash deploy/deploy.sh
 set -euo pipefail
+echo 'This branch is the public version, deployed by Vercel. dsa.tejam.tech runs the main branch.'; exit 1
 SSH=/c/Windows/System32/OpenSSH/ssh.exe
 SCP=/c/Windows/System32/OpenSSH/scp.exe
 HOST=ubuntu@140.245.207.101

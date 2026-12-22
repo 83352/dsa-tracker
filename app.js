@@ -1,5 +1,6 @@
 import { createClient } from './vendor/supabase-js-2.120.0.js'; // self-hosted: some networks block cdn.jsdelivr.net
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+import { SUPABASE_URL, SUPABASE_KEY, TURNSTILE_KEY } from './config.js';
+import { initSocial } from './social.js';
 window.__appRan = true; // the inline watchdog in index.html checks this
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -14,15 +15,18 @@ const state = {
   data: null,            // { sheets: [{ key, name, items, groups }] }
   byId: new Map(),       // problem id -> problem (first sheet that has it)
   me: null,              // auth user
-  profiles: new Map(),   // id -> display_name
+  profile: null,         // my row: { id, username, display_name, discoverable }
+  people: [],            // everyone I'm connected to: { id, username, display_name, kind, solved, today } (kind: friend | received | sent | blocked)
+  compare: null,         // the friend shown in pink on the sheet
+  profiles: new Map(),   // id -> display_name (me and my friends)
   done: new Map(),       // user_id -> Set(problem_id)
   at: new Map(),         // `${user_id}|${problem_id}` -> time solved (ms)
   sheet: localStorage.getItem('sheet') || 'a2z',
   // first visit on this device: open the first section of each sheet so there is something to tick
   open: new Set(JSON.parse(localStorage.getItem('open') || '["a2z::Beginner Problems","nc250::Arrays & Hashing"]')),
-  fresh: new Set(),      // partner ticks that arrived live and haven't been seen yet
+  fresh: new Set(),      // friend's ticks that arrived live and haven't been seen yet
   seq: new Map(),        // problem id -> latest local toggle number (so a stale failure can't undo a newer tick)
-  channel: null,
+  channels: [],
   links: { leetcode: new Map(), gfg: new Map() }, // site -> user_id -> { username, checked_at } (auto-tick)
   linkEdit: null,        // site whose username form is open in my column
   nextId: null,          // problem currently shown as Up next
@@ -78,7 +82,7 @@ function setNum(el, n, roll = false) {
 }
 
 // ---------- small helpers ----------
-const VIEWS = ['boot', 'auth', 'name', 'fail', 'app'];
+const VIEWS = ['boot', 'auth', 'fail', 'app'];
 function show(id) {
   VIEWS.forEach((x) => $(x).classList.toggle('hidden', x !== id));
   const view = $(id);
@@ -100,9 +104,9 @@ function toast(msg, ms = 3200, who = null) {
 }
 
 const doneSet = (uid) => state.done.get(uid) || state.done.set(uid, new Set()).get(uid);
-const others = () => [...state.profiles.keys()].filter((id) => id !== state.me.id);
-const partnerId = () => others()[0] || null;
-const nameOf = (id) => state.profiles.get(id) || 'Partner';
+const friends = () => state.people.filter((p) => p.kind === 'friend');
+const partnerId = () => state.compare; // the one friend the sheet compares you with
+const nameOf = (id) => state.profiles.get(id) || 'Friend';
 const currentSheet = () => state.data.sheets.find((s) => s.key === state.sheet) || state.data.sheets[0];
 const filters = () => ({ q: $('search').value.trim().toLowerCase(), diff: $('f-diff').value, status: $('f-status').value, free: $('f-access').value === 'free' });
 const isFiltering = () => { const f = filters(); return !!(f.q || f.diff || f.status || f.free); };
@@ -123,21 +127,66 @@ const DOMAIN = 'dsa.tejam.tech';
 const toEmail = (u) => (u.includes('@') ? u : `${u}@${DOMAIN}`);
 const fromEmail = (e) => (e || '').split('@')[0];
 
-let signUpMode = false;
-function setAuthMode(up) {
-  signUpMode = up;
-  $('confirm-row').classList.toggle('hidden', !up);
-  $('user-hint').classList.toggle('hidden', !up);
-  $('auth-pass2').required = up;
-  $('auth-pass').autocomplete = up ? 'new-password' : 'current-password';
-  $('auth-title').textContent = up ? 'Create your account' : 'Sign in';
-  $('auth-submit').textContent = up ? 'Create account' : 'Sign in';
-  $('auth-switch-text').textContent = up ? 'Have an account?' : 'New here?';
-  $('auth-toggle').textContent = up ? 'Sign in instead' : 'Create an account';
+const MODES = {
+  in: { title: 'Sign in', button: 'Sign in', busy: 'Signing in…', text: 'New here?', other: 'Create an account', to: 'up' },
+  up: { title: 'Create your account', button: 'Create account', busy: 'Creating account…', text: 'Have an account?', other: 'Sign in instead', to: 'in' },
+  forgot: { title: 'Reset your password', button: 'Send reset link', busy: 'Sending…', text: 'Remembered it?', other: 'Sign in instead', to: 'in' },
+  reset: { title: 'Choose a new password', button: 'Save password', busy: 'Saving…', text: 'Remembered the old one?', other: 'Sign in instead', to: 'in' },
+};
+let mode = 'in';
+let resetToken = new URLSearchParams(location.hash.slice(1)).get('reset');
+if (resetToken) history.replaceState(null, '', location.pathname + location.search); // don't leave the one-time link in the address bar
+function setAuthMode(to) {
+  mode = to;
+  const m = MODES[to];
+  const fresh = to === 'up' || to === 'reset';
+  $('user-row').classList.toggle('hidden', to === 'reset');
+  $('pass-row').classList.toggle('hidden', to === 'forgot');
+  $('confirm-row').classList.toggle('hidden', !fresh);
+  $('user-hint').classList.toggle('hidden', to !== 'up');
+  $('pass-hint').classList.toggle('hidden', !fresh);
+  $('forgot-note').classList.toggle('hidden', to !== 'forgot');
+  $('auth-forgot').classList.toggle('hidden', to !== 'in');
+  $('auth-legal').classList.toggle('hidden', to !== 'up');
+  $('auth-pass2').required = fresh;
+  $('auth-pass').autocomplete = fresh ? 'new-password' : 'current-password';
+  $('auth-title').textContent = m.title;
+  $('auth-submit').textContent = m.button;
+  $('auth-switch-text').textContent = m.text;
+  $('auth-toggle').textContent = m.other;
+  $('captcha').classList.toggle('hidden', to !== 'up' || !TURNSTILE_KEY);
   authMsg('');
-  if (up && !reduced()) $('confirm-row').animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: OUT });
+  if (to === 'up') captcha.load();
+  if (fresh && !reduced()) $('confirm-row').animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: OUT });
 }
-$('auth-toggle').onclick = () => { setAuthMode(!signUpMode); $('auth-user').focus(); };
+$('auth-forgot').onclick = () => { setAuthMode('forgot'); $('auth-user').focus(); };
+
+// Cloudflare Turnstile: only loaded on the sign-up form, and only when a site key is set in config.js.
+const captcha = {
+  id: null, token: '', loading: null,
+  load() {
+    if (!TURNSTILE_KEY || this.loading) return;
+    this.loading = new Promise((ok, bad) => {
+      const el = document.createElement('script');
+      el.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      el.onload = ok; el.onerror = bad;
+      document.head.append(el);
+    }).then(() => {
+      this.id = window.turnstile.render('#captcha', {
+        sitekey: TURNSTILE_KEY, size: 'flexible',
+        callback: (t) => { this.token = t; }, 'expired-callback': () => { this.token = ''; }, 'error-callback': () => { this.token = ''; },
+      });
+    }).catch(() => { this.loading = null; authMsg("The “are you human” check didn't load. Check your connection or ad blocker, then try again."); });
+  },
+  reset() { this.token = ''; if (this.id !== null) window.turnstile?.reset(this.id); },
+};
+$('auth-toggle').onclick = () => {
+  const leaving = mode === 'reset';
+  resetToken = null;
+  setAuthMode(MODES[mode].to);
+  $('auth-user').focus();
+  if (leaving && state.me) boot(); // opened a reset link while still signed in
+};
 
 function authMsg(text, field) {
   $('auth-msg').textContent = text;
@@ -151,36 +200,55 @@ function setBusy(btn, busy, label) {
   if (label) btn.textContent = label;
 }
 
-// Sign-up goes through the "signup" Edge Function (supabase/functions/signup), which creates a
-// confirmed <username>@dsa.tejam.tech account and closes after two accounts exist.
-async function signUp(username, password) {
-  const res = await fetch(`${SUPABASE_URL}/functions/v1/signup`, {
+// Calls an Edge Function as the signed-in person (or nobody). Throws with the message to show.
+async function fnCall(name, body) {
+  const { data } = await sb.auth.getSession();
+  const res = await fetch(`${SUPABASE_URL}/functions/v1/${name}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY },
-    body: JSON.stringify({ username, password }),
-  });
-  const body = await res.json().catch(() => ({}));
-  return res.ok ? null : body.error || `Sign-up failed (${res.status}).`;
+    headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, ...(data.session ? { Authorization: `Bearer ${data.session.access_token}` } : {}) },
+    body: JSON.stringify(body),
+  }).catch(() => { throw new Error("Couldn't reach the server. Check your connection and try again."); });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(out.error || `Request failed (${res.status}).`), { field: out.field });
+  return out;
 }
 
 $('auth-form').onsubmit = async (e) => {
   e.preventDefault();
   const user = $('auth-user').value.trim().toLowerCase();
   const password = $('auth-pass').value;
-  if (!user) return authMsg('Enter your username.', 'auth-user');
-  if (!password) return authMsg('Enter your password.', 'auth-pass');
-  if (signUpMode) {
-    if (!/^[a-z0-9_]{3,20}$/.test(user)) return authMsg('Usernames are 3–20 characters: lowercase letters, numbers or _.', 'auth-user');
-    if (password !== $('auth-pass2').value) return authMsg("Passwords don't match.", 'auth-pass2');
-  }
+  const fresh = mode === 'up' || mode === 'reset';
+  if (mode !== 'reset' && !user) return authMsg('Enter your username.', 'auth-user');
+  if (mode === 'up' && !/^[a-z0-9_]{3,20}$/.test(user)) return authMsg('Usernames are 3–20 characters: lowercase letters, numbers or _.', 'auth-user');
+  if (mode !== 'forgot' && !password) return authMsg('Enter your password.', 'auth-pass');
+  if (fresh && password.length < 8) return authMsg('Use at least 8 characters.', 'auth-pass');
+  if (fresh && password !== $('auth-pass2').value) return authMsg("Passwords don't match.", 'auth-pass2');
+  if (mode === 'up' && TURNSTILE_KEY && !captcha.token) return authMsg('Finish the “are you human” check first.');
   const btn = $('auth-submit');
+  const m = MODES[mode];
   authMsg('');
-  setBusy(btn, true, signUpMode ? 'Creating account…' : 'Signing in…');
-  const done = () => setBusy(btn, false, signUpMode ? 'Create account' : 'Sign in');
+  setBusy(btn, true, m.busy);
+  const done = () => setBusy(btn, false, m.button);
   try {
-    if (signUpMode) {
-      const err = await signUp(user, password);
-      if (err) { done(); return authMsg(err, 'auth-user'); }
+    if (mode === 'forgot') {
+      await fnCall('recover', { action: 'reset', username: user });
+      done();
+      return authMsg('If that account has a recovery email, a reset link is on its way. It works for an hour.');
+    }
+    if (mode === 'reset') {
+      const { data, error } = await sb.auth.verifyOtp({ token_hash: resetToken, type: 'recovery' });
+      if (error) { done(); return authMsg('That link has expired or was already used. Ask for a new one.'); }
+      const saved = await sb.auth.updateUser({ password });
+      resetToken = null;
+      state.me = data.user;
+      booted = data.user.id;
+      done();
+      toast(saved.error ? `You're signed in, but the password wasn't saved: ${saved.error.message} Try again in Settings.` : 'Password saved.', 5000);
+      return boot();
+    }
+    if (mode === 'up') {
+      try { await fnCall('signup', { username: user, password, captcha: captcha.token }); }
+      catch (err) { captcha.reset(); done(); return authMsg(err.message, err.field === 'password' ? 'auth-pass' : 'auth-user'); }
     }
     const { error } = await sb.auth.signInWithPassword({ email: toEmail(user), password });
     if (error) {
@@ -188,80 +256,112 @@ $('auth-form').onsubmit = async (e) => {
       return authMsg(error.message === 'Invalid login credentials' ? 'Wrong username or password.' : error.message, 'auth-pass');
     }
     // success: the auth listener switches views; keep the button busy until then
-  } catch {
+  } catch (err) {
     done();
-    authMsg("Couldn't reach the server. Check your connection and try again.");
+    authMsg(err?.message || "Couldn't reach the server. Check your connection and try again.");
   }
 };
 
-$('signout').onclick = () => { hideAsk(); sb.auth.signOut(); };
+$('signout').onclick = () => { hideAsk(); history.replaceState(null, '', location.pathname + location.search); sb.auth.signOut(); };
 $('fail-signout').onclick = () => sb.auth.signOut();
 $('fail-retry').onclick = () => (state.me ? boot() : location.reload());
 
-$('name-form').onsubmit = async (e) => {
-  e.preventDefault();
-  const display_name = $('name-input').value.trim();
-  if (!display_name) { $('name-msg').textContent = 'Enter a name.'; return $('name-input').focus(); }
-  const btn = e.target.querySelector('button');
-  setBusy(btn, true, 'Saving…');
-  const { error } = await sb.from('profiles').upsert({ id: state.me.id, display_name });
-  setBusy(btn, false, 'Continue');
-  if (error) return ($('name-msg').textContent = `Couldn't save your name: ${error.message}`);
-  await boot();
-};
-
 // ---------- data ----------
-async function loadProfiles() {
-  const { data, error } = await sb.from('profiles').select('id, display_name');
-  if (error) throw error;
-  state.profiles = new Map(data.map((p) => [p.id, p.display_name]));
+// Me, plus everyone I'm connected to (friends with totals, requests, people I blocked).
+async function loadPeople() {
+  const [mine, people] = await Promise.all([
+    sb.from('profiles').select('id, username, display_name, discoverable').eq('id', state.me.id).maybeSingle(),
+    sb.rpc('my_people', { p_since: new Date(startOfToday()).toISOString() }),
+  ]);
+  if (mine.error || people.error) throw mine.error || people.error;
+  if (!mine.data) throw new Error("this account isn't fully set up");
+  state.profile = mine.data;
+  state.people = people.data || [];
+  state.profiles = new Map([[state.me.id, mine.data.display_name], ...friends().map((p) => [p.id, p.display_name])]);
+  const ids = friends().map((p) => p.id);
+  const wanted = state.compare || localStorage.getItem(compareKey());
+  state.compare = ids.includes(wanted) ? wanted : ids[0] || null;
+  social.badge();
 }
+const compareKey = () => `compare:${state.me.id}`;
+const shownIds = () => [state.me.id, partnerId()].filter(Boolean);
 
 async function loadLinks() {
   await Promise.all(Object.entries(LINK_SITES).map(async ([site, { table }]) => {
-    const { data, error } = await sb.from(table).select('user_id, username, checked_at');
+    const { data, error } = await sb.from(table).select('user_id, username, checked_at').in('user_id', shownIds());
     if (error) return; // optional feature: the tracker works without it
     state.links[site] = new Map(data.map((r) => [r.user_id, { username: r.username, checked_at: r.checked_at }]));
   }));
 }
 
+// One request per person: a full sheet is 569 rows and Supabase returns at most 1,000 at a time.
 async function loadProgress() {
-  const { data, error } = await sb.from('progress').select('user_id, problem_id, done_at').range(0, 9999);
-  if (error) throw error;
+  const lists = await Promise.all(shownIds().map(async (uid) => {
+    const { data, error } = await sb.from('progress').select('problem_id, done_at').eq('user_id', uid);
+    if (error) throw error;
+    return [uid, data];
+  }));
   state.done = new Map();
   state.at = new Map();
-  for (const r of data) {
-    doneSet(r.user_id).add(r.problem_id);
-    if (r.done_at) state.at.set(atKey(r.user_id, r.problem_id), Date.parse(r.done_at));
+  for (const [uid, rows] of lists) {
+    for (const r of rows) {
+      doneSet(uid).add(r.problem_id);
+      if (r.done_at) state.at.set(atKey(uid, r.problem_id), Date.parse(r.done_at));
+    }
   }
 }
 
-function subscribe() {
-  if (state.channel) sb.removeChannel(state.channel);
-  state.channel = sb
-    .channel('progress-live')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'progress' }, async (p) => {
-      const row = p.eventType === 'DELETE' ? p.old : p.new;
-      if (!row?.user_id || !row?.problem_id) return;
-      const set = doneSet(row.user_id);
-      const had = set.has(row.problem_id);
-      if (p.eventType === 'DELETE') { set.delete(row.problem_id); state.at.delete(atKey(row.user_id, row.problem_id)); }
-      else { set.add(row.problem_id); if (!had) state.at.set(atKey(row.user_id, row.problem_id), row.done_at ? Date.parse(row.done_at) : Date.now()); }
-      if (!state.profiles.has(row.user_id)) { await loadProfiles().catch(() => {}); return render(); }
-      const live = row.user_id !== state.me.id && p.eventType !== 'DELETE' && !had;
-      if (live) {
-        state.fresh.add(row.problem_id);
-        const prob = state.byId.get(row.problem_id);
-        if (prob) toast(`${nameOf(row.user_id)} solved ${prob.title}`, 3600, 'pt');
-      }
-      if (p.eventType === 'DELETE') state.fresh.delete(row.problem_id);
-      refreshProblem(row.problem_id, { landed: live ? 'pt' : (row.user_id === state.me.id && !had && p.eventType !== 'DELETE' ? 'me' : null) });
-      refreshCounts({ roll: true });
-      if (row.user_id === state.me.id) refreshNext();
-      refreshToday();
-    })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, () => loadProfiles().then(render).catch(() => {}))
-    .subscribe();
+// Show another friend in pink.
+async function compareWith(uid) {
+  const before = state.compare;
+  state.compare = uid;
+  try { await Promise.all([loadProgress(), loadLinks()]); }
+  catch { state.compare = before; toast("Couldn't load that friend. Check your connection and try again."); render(); return false; }
+  localStorage.setItem(compareKey(), uid);
+  state.fresh.clear();
+  render();
+  subscribe();
+  return true;
+}
+
+// Live ticks: one private channel for me (my other devices) and one for the friend on the sheet.
+function unsubscribe() {
+  state.channels.forEach((c) => sb.removeChannel(c));
+  state.channels = [];
+}
+async function subscribe() {
+  unsubscribe();
+  await sb.realtime.setAuth();
+  if (!state.me) return;
+  unsubscribe(); // a second call may have run while waiting
+  state.channels = shownIds().map((uid) => sb
+    .channel(`progress:${uid}`, { config: { private: true } })
+    .on('broadcast', { event: 'ticks' }, ({ payload }) => onTicks(uid, payload || {}))
+    .subscribe());
+}
+function onTicks(uid, { add = [], del = [] }) {
+  if (!shownIds().includes(uid)) return;
+  const mine = uid === state.me.id;
+  const set = doneSet(uid);
+  const news = [];
+  for (const { id, at } of add) {
+    const had = set.has(id);
+    set.add(id);
+    if (!had) { state.at.set(atKey(uid, id), at ? Date.parse(at) : Date.now()); news.push(id); }
+    if (!mine && !had) state.fresh.add(id);
+    refreshProblem(id, { landed: had ? null : mine ? 'me' : 'pt' });
+  }
+  for (const { id } of del) {
+    set.delete(id);
+    state.at.delete(atKey(uid, id));
+    if (!mine) state.fresh.delete(id);
+    refreshProblem(id);
+  }
+  const known = news.map((id) => state.byId.get(id)).filter(Boolean);
+  if (!mine && known.length) toast(`${nameOf(uid)} solved ${known.length === 1 ? known[0].title : `${known.length} problems`}`, 3600, 'pt');
+  refreshCounts({ roll: true });
+  if (mine) refreshNext();
+  refreshToday();
 }
 
 async function toggle(problemId, checked) {
@@ -311,7 +411,7 @@ function placeInk(animate = true) {
   const ink = $('tabs').querySelector('.tab-ink');
   if (!tab || !ink) return;
   ink.style.transition = animate && !reduced() ? '' : 'none';
-  ink.style.transform = `translateX(${tab.offsetLeft}px) scaleX(${tab.offsetWidth})`;
+  ink.style.transform = `translateX(${tab.offsetLeft}px) scaleX(${tab.offsetWidth / 100})`;
 }
 let relayout;
 addEventListener('resize', () => {
@@ -321,16 +421,21 @@ addEventListener('resize', () => {
   relayout = setTimeout(() => { if (!state.me || !$('hero').childElementCount) return; document.querySelectorAll('.cl-loop').forEach((l) => l.remove()); refreshCounts(); }, 150);
 });
 document.fonts?.ready.then(() => placeInk(false));
+new ResizeObserver(() => placeInk(false)).observe($('tabs'));
 
-// ---------- render: hero (the two of you, up next, the muggulu, today) ----------
+// ---------- render: hero (you and one friend, up next, the muggulu, today) ----------
 function personHTML(uid, cls) {
   const sheet = currentSheet();
   if (!uid) {
-    return `<div class="person pt"><p class="p-name"><i aria-hidden="true"></i><span class="nm">Partner</span></p>
-      <p class="p-wait">Waiting for your partner to create their account.</p></div>`;
+    return `<div class="person pt"><p class="p-name"><i aria-hidden="true"></i><span class="nm">Your friend</span></p>
+      <p class="p-wait">Add a friend to see their dots next to yours.</p><p><a class="btn" href="#friends">Find friends</a></p></div>`;
   }
+  const all = friends();
+  const name = uid !== state.me.id && all.length > 1
+    ? `<span class="pick"><select id="compare" aria-label="Compare with">${all.map((p) => `<option value="${p.id}"${p.id === uid ? ' selected' : ''}>${esc(p.display_name)}${all.some((q) => q !== p && q.display_name === p.display_name) ? ` (@${esc(p.username)})` : ''}</option>`).join('')}</select><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></span>`
+    : `<span class="nm">${esc(nameOf(uid))}</span>`;
   return `<div class="person ${cls}" data-uid="${uid}">
-    <p class="p-name"><i aria-hidden="true"></i><span class="nm">${esc(nameOf(uid))}</span>${uid === state.me.id ? '<span class="you">you</span>' : ''}</p>
+    <p class="p-name"><i aria-hidden="true"></i>${name}${uid === state.me.id ? '<span class="you">you</span>' : ''}</p>
     <p class="p-count"><b data-n>0</b><span class="of">/ ${sheet.items.length}</span></p>
     <p class="p-sub"><span class="today-n" data-today>0</span> today · <span data-pct>0</span>% of the sheet</p>
     ${linksHTML(uid)}
@@ -454,7 +559,7 @@ function renderNextbar(p) {
 }
 function setNextbar(on) {
   const bar = $('nextbar');
-  const want = on && phoneMQ.matches && !!bar.innerHTML.trim() && !$('app').classList.contains('hidden');
+  const want = on && phoneMQ.matches && !location.hash && !!bar.innerHTML.trim() && !$('app').classList.contains('hidden');
   if (want === !bar.hidden) return;
   document.body.classList.toggle('has-nextbar', want);
   bar.getAnimations().forEach((a) => a.cancel());
@@ -599,6 +704,8 @@ function renderList({ entrance = false } = {}) {
 function render({ entrance = false } = {}) {
   if (!state.me || !state.data) return;
   renderTabs();
+  for (const o of $('f-status').options) if (['partner', 'both'].includes(o.value)) o.disabled = !partnerId();
+  if (!partnerId() && ['partner', 'both'].includes($('f-status').value)) $('f-status').value = '';
   renderHero();
   renderList({ entrance });
   refreshDots();
@@ -751,7 +858,7 @@ function celebrateSection(idx) {
   h?.animate([{ transform: 'none' }, { transform: 'translateY(-2px)' }, { transform: 'none' }], { duration: 520, easing: SPRING });
 }
 
-// Partner ticks that arrived live stay marked until you've looked at them.
+// A friend's ticks that arrived live stay marked until you've looked at them.
 const seenIO = new IntersectionObserver((entries) => {
   for (const e of entries) {
     const line = e.target;
@@ -831,6 +938,7 @@ $('tabs').addEventListener('keydown', (e) => {
   $('tabs').querySelector(`[data-sheet="${tabs[j].dataset.sheet}"]`).focus();
 });
 function selectSheet(key) {
+  if (location.hash) location.hash = '';
   state.sheet = key;
   localStorage.setItem('sheet', key);
   for (const t of $('tabs').querySelectorAll('[role="tab"]')) {
@@ -872,6 +980,11 @@ $('list').addEventListener('focusin', (e) => {
   if (line) markSeen(line.dataset.id);
 });
 
+$('hero').addEventListener('change', async (e) => {
+  if (e.target.id !== 'compare') return;
+  await compareWith(e.target.value);
+  $('compare')?.focus();
+});
 $('hero').addEventListener('click', (e) => {
   const lc = e.target.closest('[data-lc]');
   if (lc) return lcAction(lc.dataset.lc, lc.dataset.site);
@@ -902,7 +1015,7 @@ $('search').addEventListener('keydown', (e) => {
 });
 for (const id of ['f-diff', 'f-status', 'f-access']) $(id).addEventListener('change', () => renderList());
 document.addEventListener('keydown', (e) => {
-  if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || $('app').classList.contains('hidden')) return;
+  if (e.key !== '/' || location.hash || e.ctrlKey || e.metaKey || e.altKey || $('app').classList.contains('hidden')) return;
   if (e.target.closest('input, select, textarea, [contenteditable]')) return;
   e.preventDefault();
   $('search').focus();
@@ -927,13 +1040,20 @@ addEventListener('scroll', () => {
 
 // catch up on anything missed while the tab was in the background
 let returning = false;
+let napping; // stop listening half a minute after the tab is hidden: live connections are limited
 document.addEventListener('visibilitychange', async () => {
-  if (document.visibilityState !== 'visible' || !state.me || $('app').classList.contains('hidden')) return;
+  if (!state.me || $('app').classList.contains('hidden')) return;
+  clearTimeout(napping);
+  if (document.visibilityState !== 'visible') { napping = setTimeout(unsubscribe, 30000); return; }
   returning = true;
   try {
-    const before = [...state.profiles.keys()].join();
-    await Promise.all([loadProfiles(), loadProgress()]);
-    [...state.profiles.keys()].join() === before ? refreshAll() : render();
+    const key = () => friends().map((p) => p.id + p.display_name).join() + state.compare;
+    const before = key();
+    await loadPeople();
+    await Promise.all([loadProgress(), before === key() ? null : loadLinks()]);
+    before === key() ? refreshAll() : render();
+    social.refresh();
+    if (!state.channels.length || before !== key()) subscribe();
     await Promise.race([lcSync(), new Promise((r) => setTimeout(r, 2500))]);
   } catch { /* offline: still ask below, a failed save says so */ } finally { returning = false; }
   showAsk();
@@ -1044,15 +1164,7 @@ async function boot() {
   show('boot');
   try {
     await step('Loading the problem list', loadData());
-    await step('Loading names', loadProfiles());
-    if (!state.profiles.has(state.me.id)) {
-      const u = fromEmail(state.me.email);
-      const metaName = state.me.user_metadata?.display_name?.trim() || (u && u[0].toUpperCase() + u.slice(1));
-      if (!metaName) { show('name'); $('name-input').focus(); return; }
-      const { error } = await sb.from('profiles').upsert({ id: state.me.id, display_name: metaName.slice(0, 30) });
-      if (error) toast(error.message);
-      await loadProfiles();
-    }
+    await step('Loading your account', loadPeople());
     await step('Loading progress', Promise.all([loadProgress(), loadLinks()]));
   } catch (err) {
     failBoot(err);
@@ -1068,6 +1180,7 @@ async function boot() {
   }
   try { arrive(); } catch { /* motion only */ }
   subscribe();
+  social.route();
   Promise.race([lcSync(), new Promise((r) => setTimeout(r, 2500))]).then(showAsk);
 }
 
@@ -1092,14 +1205,20 @@ sb.auth.onAuthStateChange((_event, session) => {
   if (!session) {
     state.me = null;
     state.fresh.clear();
-    if (state.channel) { sb.removeChannel(state.channel); state.channel = null; }
-    setAuthMode(false);
+    state.people = [];
+    state.compare = null;
+    state.linkEdit = null;
+    unsubscribe();
+    hideAsk();
     $('auth-form').reset();
-    setBusy($('auth-submit'), false, 'Sign in');
+    setAuthMode(resetToken ? 'reset' : 'in');
+    document.title = 'DSA Mates';
+    setBusy($('auth-submit'), false, MODES[mode].button);
     show('auth');
     return;
   }
   state.me = session.user;
+  if (resetToken) { setAuthMode('reset'); show('auth'); return; }
   // run outside the auth callback (supabase-js recommends not awaiting inside it)
   setTimeout(boot, 0);
 });
@@ -1113,8 +1232,6 @@ if ('serviceWorker' in navigator) {
 // The "leetcode" Edge Function reads each linked account's public solves (LeetCode: last 20 accepted;
 // GfG: all) and ticks sheet problems. It runs every 15 min (pg_cron) and when the app opens.
 // Code360 keeps its solved list private, so those rows are ticked by hand.
-const LC_FN = `${SUPABASE_URL}/functions/v1/leetcode`;
-
 function ago(iso) {
   if (!iso) return 'not checked yet';
   const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
@@ -1130,7 +1247,7 @@ function linkHTML(uid, site) {
   const { name, help, max } = LINK_SITES[site];
   const link = state.links[site].get(uid);
   if (uid !== state.me.id) {
-    return link ? `<p class="p-lc">${name} <b>${esc(link.username)}</b></p>` : '';
+    return link ? `<p class="p-lc"><span>${name} <b>${esc(link.username)}</b></span><span title="Anyone can type any ${name} username">not verified</span></p>` : '';
   }
   const attr = (what) => `data-lc="${what}" data-site="${site}"`;
   if (state.linkEdit === site) {
@@ -1157,24 +1274,14 @@ function redrawPeople(focus) {
   if (focus) $('hero').querySelector(focus)?.focus();
 }
 
-async function lcCall(action, extra = {}) {
-  const { data } = await sb.auth.getSession();
-  const res = await fetch(LC_FN, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${data.session?.access_token || SUPABASE_KEY}` },
-    body: JSON.stringify({ action, ...extra }),
-  });
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.error || `Request failed (${res.status})`);
-  return body;
-}
+const lcCall = (action, extra = {}) => fnCall('leetcode', { action, ...extra });
 
 const titles = (ids) => ids.length === 1 ? (state.byId.get(ids[0])?.title || ids[0]) : `${ids.length} problems`;
 
 let lcBusy = false;
 // site = the one whose Sync button was pressed; without it (app opened) only new ticks are announced.
 async function lcSync(site = null) {
-  if (lcBusy || !state.me || !Object.values(state.links).some((m) => m.size)) return;
+  if (lcBusy || !state.me || !Object.values(state.links).some((m) => m.has(state.me.id))) return;
   lcBusy = true;
   try {
     const { results = [] } = await lcCall('sync');
@@ -1236,3 +1343,6 @@ $('hero').addEventListener('submit', async (e) => {
     input.focus();
   }
 });
+
+// ---------- friends, Discover, settings (social.js) ----------
+const social = initSocial({ sb, state, $, esc, toast, setBusy, reduced, staggerIn, friends, fnCall, loadPeople, render, compareWith, subscribe, loadProgress, loadLinks, setNextbar: () => setNextbar(!nextVisible), placeInk });

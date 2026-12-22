@@ -2,7 +2,7 @@
 
 <!-- impeccable:product-schema 1 -->
 
-_Written from the redesign brief of 2026-12-10; confirmed in an interview round the same day._
+_Written from the redesign brief of 2026-12-10; confirmed in an interview round the same day. Public version (friends, Discover) decided 2026-12-22._
 
 ## Platform
 
@@ -10,15 +10,15 @@ web
 
 ## Users
 
-Exactly two people: Teja and his girlfriend, both students preparing for coding interviews. Each signs in to their own account and works through the same two problem sheets. They open it on laptops at a desk while solving problems (LeetCode / takeuforward in another tab) and on phones to check where the other one is.
+Students preparing for coding interviews, in small groups of friends. It began as a private tracker for two people, who still use it. Each person has their own account and works through the same two sheets. They open it on laptops at a desk while solving problems (LeetCode / takeuforward in another tab) and on phones to check where a friend is.
 
 ## Product Purpose
 
-A shared checklist for Striver's A2Z (453 problems) and NeetCode 250 (250 problems). Tick a problem when solved; the partner sees the tick live. Success is daily consistency, not a deadline or finishing first: each solves something most days, and seeing the other's progress keeps both going.
+A shared checklist for Striver's A2Z (453 problems) and NeetCode 250 (250 problems). Tick a problem when solved; the friend looking at your sheet sees the tick live. Success is daily consistency, not a deadline or finishing first: each solves something most days, and seeing a friend's progress keeps both going.
 
 ## Positioning
 
-It is a two-person ledger, not a solo tracker or a social leaderboard: every row shows both people's state side by side ("me" green, "partner" pink), and the two sheets share ticks for the 134 problems they have in common. The two go at their own pace, usually in different sections; the partner side is for glancing at where the other is and being nudged by it, not for racing or comparing scores.
+It is a side-by-side ledger, not a social leaderboard: every row shows you and one chosen friend ("me" green, "friend" pink), and the two sheets share ticks for the 134 problems they have in common. Friends go at their own pace, usually in different sections; the friend side is for glancing at where the other is and being nudged by it, not for racing or comparing scores.
 
 ## Operating Context
 
@@ -26,20 +26,21 @@ It is a two-person ledger, not a solo tracker or a social leaderboard: every row
 - Ticks are optimistic and sync through Supabase realtime; the tab catches up when it regains focus.
 - Sections (A2Z steps, NeetCode topics) are long collapsible groups; open state persists per device.
 - Auto-tick: each person can link their LeetCode and GeeksforGeeks usernames; accepted submissions tick matching problems (every 15 min, and when the app opens or regains focus). Manual unticks stick; problems that open on TUF or Code360 are never auto-ticked; for those, the app asks "Did you solve it?" when you come back.
-- Installable app (PWA) at https://dsa.tejam.tech; used from the home screen on phones.
+- Installable app (PWA) at https://dsamates.vercel.app (the private version ran at dsa.tejam.tech); used from the home screen on phones.
 
 ## Capabilities and Constraints
 
-- Username + password sign-in; sign-up through the `signup` Edge Function, capped at 2 accounts; display-name setup on first login.
-- Filters: search, difficulty, status (todo / mine / partner-not-me / both), access (any link / free links only), expand/collapse all.
+- Username + password sign-in; optional recovery email; sign-up through the `signup` Edge Function with a human check and an account cap (25 in beta, then 1,000).
+- Up to 50 friends. Progress is visible to accepted friends only. Discover is opt-in and shows name, username and total solved. Block and report exist everywhere a stranger can appear.
+- Filters: search, difficulty, status (todo / mine / friend-not-me / both), access (any link / free links only), expand/collapse all.
 - Plain static HTML/CSS/ES modules, no build step, no heavy dependencies; supabase-js self-hosted in `vendor/` (some networks block jsdelivr). `config.js` and `data/problems.json` are not edited by hand.
 - ~450 rows can be on screen at once; must stay smooth.
 - A2Z TUF-only problems have no difficulty, only a tier (Basic / Core / Pro).
 
 ## Brand Commitments
 
-- Name: "DSA Tracker".
-- Green = me, pink = partner (the two people's identity colours).
+- Name: "DSA Mates" (was "DSA Tracker").
+- Green = me, pink = the friend being compared.
 - Dark and light themes (follows the system).
 
 ## Evidence on Hand
@@ -49,10 +50,10 @@ Real problem data in `data/problems.json`. No logo, no imagery. No stats or clai
 ## Product Principles
 
 1. The next unsolved problem is always one glance away.
-2. Both people's progress is visible together, never one hidden behind the other.
+2. You and the chosen friend are visible together, never one hidden behind the other.
 3. Ticking is instant and feels good; nothing waits on the network.
 4. Calm and dense: a working tool used daily, not a dashboard to admire.
-5. Encourage, don't rank: the partner's progress motivates; no leaderboards, "ahead/behind" framing or competitive scoring.
+5. Encourage, don't rank: a friend's progress motivates; no leaderboards, "ahead/behind" framing or competitive scoring.
 
 ## Accessibility & Inclusion
 

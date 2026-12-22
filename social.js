@@ -1,0 +1,378 @@
+// Friends, Discover and Settings. app.js owns the sheet and passes in what these pages need (see initSocial at its end).
+// Pages live at #friends, #discover and #settings; an invite link is #add=<username>.
+export function initSocial(app) {
+  const { sb, state, $, esc, toast, setBusy, reduced, friends, fnCall } = app;
+  const view = $('v-people');
+  let found = { q: '', page: 0, rows: [], more: false, busy: false };
+  let pane = '';     // which page is on screen: '' = the sheet
+  let invite = '';   // username from an invite link
+
+  const ADD = {
+    sent: (n) => `Request sent to ${n}.`, accepted: (n) => `You and ${n} are now friends.`, already: (n) => `You're already friends with ${n}, or your request is waiting.`,
+    self: () => "That's you.", unknown: () => 'No one has that username.', full: () => 'You have 50 friends, which is the limit.',
+    their_full: (n) => `${n} already has 50 friends, which is the limit.`, slow: () => "That's 30 requests today. Try again tomorrow.", gone: () => 'That request is no longer there.',
+  };
+  const kind = (k) => state.people.filter((p) => p.kind === k);
+  const byId = (id) => state.people.find((p) => p.id === id) || found.rows.find((p) => p.id === id);
+  const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+  async function rpc(name, args) {
+    const { data, error } = await sb.rpc(name, args);
+    if (error) throw new Error(/fetch|network/i.test(error.message) ? "Couldn't reach the server. Check your connection and try again." : error.message);
+    return data;
+  }
+
+  // ---------- which page ----------
+  function route() {
+    if (!state.me || $('app').classList.contains('hidden')) return;
+    const h = location.hash.slice(1);
+    if (h.startsWith('add=')) {
+      invite = decodeURIComponent(h.slice(4)).toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20);
+      history.replaceState(null, '', '#friends');
+      return route();
+    }
+    const next = ['friends', 'discover', 'settings'].includes(h) ? h : '';
+    const changed = next !== pane;
+    pane = next;
+    $('v-sheet').hidden = !!pane;
+    view.hidden = pane !== 'friends' && pane !== 'discover';
+    $('v-settings').hidden = pane !== 'settings';
+    $('tabs').classList.toggle('away', !!pane);
+    for (const [id, on] of [['nav-friends', !view.hidden], ['nav-settings', pane === 'settings']]) on ? $(id).setAttribute('aria-current', 'page') : $(id).removeAttribute('aria-current');
+    document.title = pane ? `${pane[0].toUpperCase()}${pane.slice(1)} · DSA Mates` : 'DSA Mates';
+    app.setNextbar();
+    if (!pane) { if (changed) { app.placeInk(false); app.render(); } return; }
+    if (pane === 'settings') renderSettings(); else renderPeople();
+    if (changed) {
+      scrollTo(0, 0);
+      (pane === 'settings' ? $('v-settings') : view).focus({ preventScroll: true });
+      if (!reduced()) app.staggerIn((pane === 'settings' ? $('v-settings') : view).children, { y: 8, step: 30, duration: 420 });
+      if (pane !== 'settings') app.loadPeople().then(() => { if (pane === 'friends') renderLists(); }).catch(() => {});
+      if (pane === 'discover') search('', true);
+    }
+  }
+  addEventListener('hashchange', route);
+
+  function badge() {
+    const n = kind('received').length;
+    $('badge').hidden = !n;
+    $('badge').textContent = n;
+    $('nav-friends').setAttribute('aria-label', n ? `Friends, ${plural(n, 'request')} waiting` : 'Friends');
+  }
+
+  // ---------- friends ----------
+  const who = (p, sub) => `<span class="who"><b>${esc(p.display_name)}</b><span>@${esc(p.username)}${sub ? ` · ${sub}` : ''}</span></span>`;
+  const btn = (act, p, label, cls = '') => `<button class="btn ${cls}" type="button" data-act="${act}" data-id="${p.id}" aria-label="${label}: ${esc(p.display_name)}">${label}</button>`;
+  const more = (p) => `<button class="btn quiet icon-only" type="button" data-act="more" data-id="${p.id}" aria-label="More options for ${esc(p.display_name)}"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>`;
+  const row = (p, sub, actions) => `<li class="prow" data-id="${p.id}">${who(p, sub)}<span class="pacts">${actions}</span></li>`;
+  const block = (title, rows, note = '') => rows.length ? `<section class="pblock"><h2>${title}</h2>${note}<ul class="plist">${rows.join('')}</ul></section>` : '';
+
+  function renderPeople() {
+    const at = (h) => `<a href="#${h}"${pane === h ? ' aria-current="page"' : ''}>${h === 'friends' ? 'Your friends' : 'Discover'}</a>`;
+    view.innerHTML = `<div class="sub-head"><h1>${pane === 'friends' ? 'Friends' : 'Discover'}</h1><nav class="seg" aria-label="Friends pages">${at('friends')}${at('discover')}</nav></div>
+      ${pane === 'friends'
+        ? `<form id="add-form" class="add" novalidate>
+            <label for="add-name">Add by username</label>
+            <div class="add-row"><input id="add-name" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="21" value="${esc(invite)}" aria-describedby="add-msg">
+            <button class="btn primary" type="submit">Send request</button>
+            <button class="btn" type="button" data-act="invite">Copy invite link</button></div>
+            <p id="add-msg" class="note" role="status">${invite ? `${esc(invite)} invited you. Send a request to connect.` : ''}</p>
+          </form><div id="lists"></div>`
+        : `<div id="listed"></div>
+          <div class="search wide"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="find" type="search" placeholder="Search by name or username" aria-label="Search people" autocomplete="off" spellcheck="false" maxlength="30" value="${esc(found.q)}"></div>
+          <div id="results" aria-live="polite"></div>`}`;
+    if (pane === 'friends') { renderLists(); if (invite) $('add-name').focus({ preventScroll: true }); } else { renderListed(); renderResults(); }
+  }
+
+  function renderLists() {
+    const el = $('lists');
+    if (!el) return;
+    const f = friends().slice().sort((a, b) => b.today - a.today || b.solved - a.solved || a.display_name.localeCompare(b.display_name));
+    el.innerHTML = [
+      block('Requests', kind('received').map((p) => row(p, '', btn('accept', p, 'Accept', 'primary') + btn('remove', p, 'Decline') + more(p)))),
+      block(`Your friends <span class="n">${f.length} of 50</span>`, f.map((p) => row(p, `${p.solved} solved${p.today ? `, ${p.today} today` : ''}`,
+        (p.id === state.compare ? '<span class="on-sheet"><i aria-hidden="true"></i>On your sheet</span>' : btn('compare', p, 'Compare')) + more(p)))),
+      f.length ? '' : `<div class="empty"><p class="empty-t">No friends yet</p><p>Add someone by username, send them your invite link, or look in Discover. You'll see each other's solved problems once they accept.</p><a class="btn" href="#discover">Open Discover</a></div>`,
+      block('Waiting for an answer', kind('sent').map((p) => row(p, '', btn('remove', p, 'Cancel request')))),
+      block('Blocked', kind('blocked').map((p) => row(p, '', btn('unblock', p, 'Unblock'))), '<p class="note">They can\'t find you or send you requests.</p>'),
+    ].join('');
+  }
+
+  // ---------- discover ----------
+  function renderListed() {
+    const el = $('listed');
+    if (el) el.innerHTML = state.profile.discoverable ? '' : `<div class="callout"><p>You're not listed here. If you turn this on, anyone signed in can see your name, username and total solved.</p><button class="btn" type="button" data-act="list-me">Show me in Discover</button></div>`;
+  }
+  const ACTION = {
+    none: (p) => btn('ask', p, 'Add friend', 'primary'), sent: () => '<span class="state">Request sent</span>',
+    received: (p) => btn('accept', p, 'Accept', 'primary'), friend: () => '<span class="state">Friends</span>',
+  };
+  function renderResults() {
+    const el = $('results');
+    if (!el) return;
+    if (found.error) { el.innerHTML = `<div class="empty"><p class="empty-t">Couldn't load people</p><p>${esc(found.error)}</p><button class="btn" type="button" data-act="retry">Try again</button></div>`; return; }
+    if (!found.rows.length) {
+      el.innerHTML = found.busy ? '<p class="note">Looking…</p>' : `<div class="empty"><p class="empty-t">${found.q ? 'No one found' : 'No one is listed yet'}</p><p>${found.q ? "Only people who chose to be listed show up here. If you know someone's username, add them from Your friends." : 'Be the first: turn on “Show me in Discover”.'}</p></div>`;
+      return;
+    }
+    el.innerHTML = `<ul class="plist">${found.rows.map((p) => row(p, `${p.solved} solved`, ACTION[p.kind](p) + more(p))).join('')}</ul>${found.more ? '<button class="btn wide" type="button" data-act="next-page">Show more</button>' : ''}`;
+  }
+  let turn = 0;
+  async function search(q, fresh) {
+    const mine = ++turn; // an older, slower answer must not replace a newer one
+    found = fresh ? { q, page: 0, rows: [], more: false, busy: true } : { ...found, page: found.page + 1, busy: true };
+    if (fresh) renderResults();
+    try {
+      const data = await rpc('discover', { p_search: q, p_page: found.page });
+      if (mine !== turn) return;
+      const seen = new Set(found.rows.map((p) => p.id));
+      found.rows = found.rows.concat(data.slice(0, 20).filter((p) => !seen.has(p.id)));
+      found.more = data.length > 20;
+      found.error = null;
+    } catch (err) {
+      if (mine !== turn) return;
+      if (fresh) found.error = err.message; else { found.page--; toast(err.message); }
+    }
+    found.busy = false;
+    renderResults();
+  }
+  let typing;
+  view.addEventListener('input', (e) => {
+    if (e.target.id !== 'find') return;
+    clearTimeout(typing);
+    typing = setTimeout(() => search(e.target.value.trim(), true), 300);
+  });
+
+  // ---------- actions ----------
+  // After any change: reload who I know, and redraw the sheet too when the friend shown on it changed.
+  async function sync() {
+    const before = state.compare;
+    await app.loadPeople();
+    if (before !== state.compare) {
+      await Promise.all([app.loadProgress(), app.loadLinks()]);
+      app.render();
+      app.subscribe();
+    }
+    renderLists();
+  }
+  async function add(username, name = username) {
+    const r = await rpc('add_friend', { p_username: username });
+    const p = found.rows.find((x) => x.username === username);
+    if (p && r === 'sent') p.kind = 'sent';
+    if (p && r === 'accepted') p.kind = 'friend';
+    if (r === 'sent' || r === 'accepted') await sync();
+    return { ok: r === 'sent' || r === 'accepted', text: ADD[r](name) };
+  }
+  view.addEventListener('submit', async (e) => {
+    if (e.target.id !== 'add-form') return;
+    e.preventDefault();
+    const input = $('add-name');
+    const name = input.value.trim().replace(/^@/, '').toLowerCase();
+    const say = (t) => { $('add-msg').textContent = t; };
+    if (!/^[a-z0-9_]{3,20}$/.test(name)) { say('Enter a username: 3–20 letters, numbers or _.'); return input.focus(); }
+    const b = e.target.querySelector('[type="submit"]');
+    setBusy(b, true, 'Sending…');
+    try {
+      const r = await add(name);
+      say(r.text);
+      if (r.ok) { input.value = ''; invite = ''; }
+    } catch (err) { say(err.message); }
+    setBusy(b, false, 'Send request');
+    input.focus();
+  });
+
+  async function act(what, id, el) {
+    const p = byId(id);
+    if (what === 'more') return openMore(p);
+    if (what === 'retry') return search(found.q, true);
+    if (what === 'next-page') { setBusy(el, true, 'Loading…'); return search(found.q, false); }
+    if (what === 'invite') {
+      const link = `${location.origin}/#add=${state.profile.username}`;
+      try { await navigator.clipboard.writeText(link); toast('Invite link copied.'); } catch { $('add-msg').textContent = `Your invite link: ${link}`; }
+      return;
+    }
+    if (what === 'compare') {
+      setBusy(el, true, 'Loading…');
+      if (await app.compareWith(id)) toast(`${p.display_name} is now on your sheet.`, 2600, 'pt');
+      renderLists();
+      return;
+    }
+    if (el) setBusy(el, true);
+    try {
+      if (what === 'ask') toast((await add(p.username, p.display_name)).text);
+      if (what === 'list-me') { await setListed(true); renderListed(); toast("You're listed in Discover. Turn it off in Settings."); }
+      if (what === 'accept') {
+        const r = await rpc('accept_friend', { p_user: id });
+        if (r === 'accepted') { const f = found.rows.find((x) => x.id === id); if (f) f.kind = 'friend'; }
+        await sync();
+        toast(r === 'accepted' ? ADD.accepted(p.display_name) : ADD[r](p.display_name), 3200, r === 'accepted' ? 'pt' : null);
+      }
+      if (what === 'remove') {
+        await rpc('remove_friend', { p_user: id });
+        const f = found.rows.find((x) => x.id === id); if (f) f.kind = 'none';
+        await sync();
+        toast(p.kind === 'friend' ? `${p.display_name} removed.` : p.kind === 'sent' ? 'Request cancelled.' : 'Request declined.');
+      }
+      if (what === 'block') { await rpc('block_user', { p_user: id }); found.rows = found.rows.filter((x) => x.id !== id); await sync(); toast(`${p.display_name} blocked.`); }
+      if (what === 'unblock') { await rpc('unblock_user', { p_user: id }); await sync(); toast(`${p.display_name} unblocked.`); }
+    } catch (err) { toast(err.message, 5000); }
+    if (el?.isConnected) setBusy(el, false);
+    if (pane === 'discover') renderResults();
+    if (!view.hidden && !view.contains(document.activeElement)) view.focus({ preventScroll: true }); // the button that was pressed is gone
+  }
+  view.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]');
+    if (b) act(b.dataset.act, b.dataset.id, b);
+  });
+
+  // ---------- small dialog (more options, delete account) ----------
+  const dlg = $('sheet');
+  dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('[data-close]')) dlg.close(); });
+  function openMore(p) {
+    const isFriend = state.people.some((x) => x.id === p.id && x.kind === 'friend');
+    dlg.innerHTML = `<h2 id="sheet-t">${esc(p.display_name)} <span>@${esc(p.username)}</span></h2>
+      <div class="sheet-acts">
+        ${isFriend ? '<button class="btn" type="button" data-do="remove">Remove friend</button>' : ''}
+        <button class="btn" type="button" data-do="block">Block</button>
+        <button class="btn" type="button" data-do="report">Report</button>
+        <button class="btn quiet" type="button" data-close>Cancel</button>
+      </div>`;
+    dlg.onclick = (e) => {
+      const what = e.target.closest('[data-do]')?.dataset.do;
+      if (what === 'report') return openReport(p);
+      if (what) { dlg.close(); act(what, p.id); }
+    };
+    dlg.onsubmit = null;
+    if (!dlg.open) dlg.showModal();
+  }
+  function openReport(p) {
+    dlg.innerHTML = `<h2 id="sheet-t">Report ${esc(p.display_name)}</h2>
+      <form novalidate><div class="field"><label for="why">What's wrong?</label><textarea id="why" rows="3" maxlength="500"></textarea></div>
+      <p id="why-msg" class="note" role="alert"></p>
+      <div class="sheet-acts"><button class="btn primary" type="submit">Send report</button><button class="btn quiet" type="button" data-close>Cancel</button></div></form>`;
+    dlg.onclick = null;
+    dlg.onsubmit = async (e) => {
+      e.preventDefault();
+      const why = $('why').value.trim();
+      if (!why) { $('why-msg').textContent = 'Say briefly what happened.'; return $('why').focus(); }
+      const b = dlg.querySelector('[type="submit"]');
+      setBusy(b, true, 'Sending…');
+      try { const r = await rpc('report_user', { p_user: p.id, p_reason: why }); dlg.close(); toast(r === 'ok' ? 'Report sent. You can block them too.' : "That's 10 reports today. Try again tomorrow."); }
+      catch (err) { setBusy(b, false, 'Send report'); $('why-msg').textContent = err.message; }
+    };
+    $('why').focus();
+  }
+
+  // ---------- settings ----------
+  async function setListed(on) {
+    const { error } = await sb.from('profiles').update({ discoverable: on }).eq('id', state.me.id);
+    if (error) throw new Error(error.message);
+    state.profile.discoverable = on;
+  }
+  const set = (title, text, body) => `<section class="set"><div class="set-t"><h2>${title}</h2><p>${text}</p></div><div>${body}</div></section>`;
+  function renderSettings() {
+    $('settings-body').innerHTML = [
+      set('Name', `Friends see this. Your username is <b>@${esc(state.profile.username)}</b> and can't be changed.`,
+        `<form id="s-name" class="inline" novalidate><input id="s-name-in" aria-label="Name" maxlength="30" autocomplete="nickname" value="${esc(state.profile.display_name)}"><button class="btn" type="submit">Save</button><p class="note" role="alert"></p></form>`),
+      set('Show me in Discover', 'Anyone signed in can then see your name, username and total solved. Only friends see which problems.',
+        `<label class="switch-row"><input id="s-listed" type="checkbox" role="switch"${state.profile.discoverable ? ' checked' : ''}><span class="knob" aria-hidden="true"></span><span class="sr">Show me in Discover</span></label>`),
+      set('Recovery email', 'Optional. Used only to reset your password if you forget it. Nobody else sees it.', '<div id="s-mail"><p class="note">Loading…</p></div>'),
+      set('Password', 'At least 8 characters.',
+        '<form id="s-pass" class="stack" novalidate><input id="s-pass1" type="password" aria-label="New password" placeholder="New password" autocomplete="new-password"><input id="s-pass2" type="password" aria-label="Confirm new password" placeholder="Confirm new password" autocomplete="new-password"><button class="btn" type="submit">Change password</button><p class="note" role="alert"></p></form>'),
+    ].join('');
+    loadMail();
+  }
+  async function loadMail() {
+    const { data, error } = await sb.from('recovery_emails').select('email, pending_email').eq('user_id', state.me.id).maybeSingle();
+    renderMail(error ? { error: true } : data || {});
+  }
+  function renderMail({ email, pending_email: pending, error }, edit = false) {
+    const el = $('s-mail');
+    if (!el) return;
+    if (error) { el.innerHTML = '<p class="note">Couldn\'t load this. <button class="link" type="button" data-mail="reload">Try again</button></p>'; return; }
+    if (pending && !edit) el.innerHTML = `<form class="inline" data-mail-form="verify" novalidate><input aria-label="6-digit code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code"><button class="btn primary" type="submit">Confirm</button><p class="note" role="alert">We sent a code to ${esc(pending)}.</p></form><button class="link" type="button" data-mail="edit">Use another address or send again</button>`;
+    else if (email && !edit) el.innerHTML = `<p class="mail-now"><b>${esc(email)}</b></p><p class="pair"><button class="btn" type="button" data-mail="edit">Change</button><button class="btn quiet" type="button" data-mail="remove">Remove</button></p>`;
+    else el.innerHTML = `<form class="inline" data-mail-form="set" novalidate><input type="email" aria-label="Email" autocomplete="email" maxlength="254" placeholder="you@example.com" value="${esc(pending || '')}"><button class="btn" type="submit">Send code</button><p class="note" role="alert"></p></form>`;
+  }
+  $('settings-body').addEventListener('click', async (e) => {
+    const what = e.target.closest('[data-mail]')?.dataset.mail;
+    if (what === 'reload') loadMail();
+    if (what === 'edit') { renderMail({}, true); $('s-mail').querySelector('input').focus(); }
+    if (what === 'remove') {
+      setBusy(e.target, true);
+      try { await fnCall('recover', { action: 'remove' }); renderMail({}); toast('Recovery email removed.'); } catch (err) { setBusy(e.target, false); toast(err.message, 5000); }
+    }
+  });
+  $('settings-body').addEventListener('change', async (e) => {
+    if (e.target.id !== 's-listed') return;
+    const on = e.target.checked;
+    try { await setListed(on); toast(on ? "You're listed in Discover." : "You're no longer listed."); }
+    catch { e.target.checked = !on; toast("Couldn't save that. Check your connection and try again."); }
+  });
+  $('settings-body').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const say = (t) => { form.querySelector('.note').textContent = t; };
+    const b = form.querySelector('[type="submit"]');
+    const input = form.querySelector('input');
+    const label = b.textContent;
+    say('');
+    const run = async (busy, job) => { setBusy(b, true, busy); try { await job(); } catch (err) { say(err.message); } if (b.isConnected) setBusy(b, false, label); };
+    if (form.id === 's-name') {
+      const name = input.value.trim();
+      if (!name) { say('Enter a name.'); return input.focus(); }
+      return run('Saving…', async () => {
+        const { error } = await sb.from('profiles').update({ display_name: name }).eq('id', state.me.id);
+        if (error) throw new Error(error.message);
+        state.profile.display_name = name;
+        state.profiles.set(state.me.id, name);
+        toast('Name saved.');
+      });
+    }
+    if (form.id === 's-pass') {
+      if ($('s-pass1').value.length < 8) { say('Use at least 8 characters.'); return $('s-pass1').focus(); }
+      if ($('s-pass1').value !== $('s-pass2').value) { say("Passwords don't match."); return $('s-pass2').focus(); }
+      return run('Saving…', async () => {
+        const { error } = await sb.auth.updateUser({ password: $('s-pass1').value });
+        if (error) throw new Error(error.message);
+        form.reset();
+        toast('Password changed.');
+      });
+    }
+    if (form.dataset.mailForm === 'set') return run('Sending…', async () => {
+      const email = input.value.trim();
+      await fnCall('recover', { action: 'set', email });
+      renderMail({ pending_email: email });
+      $('s-mail').querySelector('input').focus();
+    });
+    if (form.dataset.mailForm === 'verify') return run('Checking…', async () => {
+      const r = await fnCall('recover', { action: 'verify', code: input.value.trim() });
+      renderMail({ email: r.email });
+      toast('Recovery email saved.');
+    });
+  });
+  $('delete-open').onclick = () => {
+    dlg.innerHTML = `<h2 id="sheet-t">Delete your account?</h2><p>This removes your ticks, friends and settings for good. It can't be undone.</p>
+      <form novalidate><div class="field"><label for="del-pass">Your password</label><input id="del-pass" type="password" autocomplete="current-password"></div>
+      <p id="del-msg" class="note" role="alert"></p>
+      <div class="sheet-acts"><button class="btn primary" type="submit">Delete account</button><button class="btn quiet" type="button" data-close>Keep my account</button></div></form>`;
+    dlg.onclick = null;
+    dlg.onsubmit = async (e) => {
+      e.preventDefault();
+      const b = dlg.querySelector('[type="submit"]');
+      setBusy(b, true, 'Deleting…');
+      try {
+        await fnCall('account', { action: 'delete', password: $('del-pass').value });
+        dlg.close();
+        history.replaceState(null, '', location.pathname + location.search);
+        await sb.auth.signOut({ scope: 'local' });
+        toast('Your account is deleted.');
+      } catch (err) { setBusy(b, false, 'Delete account'); $('del-msg').textContent = err.message; $('del-pass').focus(); }
+    };
+    dlg.showModal();
+  };
+
+  return {
+    route, badge,
+    refresh: () => { if (pane === 'friends') renderLists(); },
+  };
+}
