@@ -1,6 +1,6 @@
 # Deploying
 
-Site on Vercel, everything else on Supabase (project `dsa-tracker`, region `ap-south-1`, free tier). **Status 2026-12-22: steps 1 to 4 are done, sign-up is closed.** The old site still runs at dsa.tejam.tech from the `main` branch, on the same database.
+Site on Vercel, everything else on Supabase (project `dsa-tracker`, region `ap-south-1`, free tier). **Status 2026-12-23: all steps are done and sign-up is open to 25 accounts.** The old site at dsa.tejam.tech is retired.
 
 ## First launch, in this order
 
@@ -9,7 +9,7 @@ Site on Vercel, everything else on Supabase (project `dsa-tracker`, region `ap-s
 3. Create the Vercel project `dsamates` from the GitHub repo (`vercel.json` holds the build and headers). Do this **before** step 4: the functions trust that address.
 4. Deploy the four Edge Functions, each together with `_shared/kit.ts` and with JWT verification off (they check the caller themselves).
 5. Both existing accounts sign in on the new address and check their ticks.
-6. Remove the old site: container, Traefik route, DNS record, its entry in `ORIGINS`, and `alter publication supabase_realtime drop table public.progress`. **Must happen before strangers can join**, because that feed leaks unticks.
+6. Remove the old site: container, Traefik route, DNS record, its entry in `ORIGINS`, and `supabase/migrations/20261225_old_site_gone.sql` (drops its live feed). **Must happen before strangers can join**, because that feed leaks unticks.
 7. Set `SIGNUP_OPEN = true` in `config.js` and deploy, then set the cap: `update public.app_config set value = '25' where key = 'signup_cap'`; later `'1000'`.
 
 ## Keys (set by hand, never in git)

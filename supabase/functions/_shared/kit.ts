@@ -3,7 +3,7 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
 export const DOMAIN = 'dsa.tejam.tech';              // internal: accounts are <username>@DOMAIN, no mail is ever sent there
 export const SITE = 'https://dsamates.vercel.app';
-const ORIGINS = [SITE, 'https://dsa.tejam.tech', 'http://127.0.0.1:5500', 'http://localhost:5500'];
+const ORIGINS = [SITE, 'http://127.0.0.1:5500', 'http://localhost:5500'];
 
 // New-style keys first; the legacy variables stop working at the end of 2026.
 const pick = (fresh: string, legacy: string) => {

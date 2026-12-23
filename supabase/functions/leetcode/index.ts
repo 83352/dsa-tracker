@@ -10,8 +10,7 @@
 // Code360 is not here: its solved list is private to the signed-in owner.
 import { caller, limit, Refused, serve, SITE } from '../_shared/kit.ts';
 
-// The new address first; the old one covers the changeover.
-const SITE_DATA = [`${SITE}/data/problems.json`, 'https://dsa.tejam.tech/data/problems.json'];
+const SITE_DATA = `${SITE}/data/problems.json`;
 const BATCH = 25; // accounts per site per background run
 
 type Site = 'leetcode' | 'gfg';
@@ -23,11 +22,7 @@ type Lookup = Record<Site, Map<string, string[]>>;
 let lookup: Lookup | null = null;
 async function sheetLookup(): Promise<Lookup> {
   if (lookup) return lookup;
-  let data = null;
-  for (const url of SITE_DATA) {
-    data = await fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-    if (data?.sheets) break;
-  }
+  const data = await fetch(SITE_DATA).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   if (!data?.sheets) throw new Error('the problem list did not load');
   const out: Lookup = { leetcode: new Map(), gfg: new Map() };
   const put = (m: Map<string, string[]>, slug: string, id: string) => {

@@ -2,7 +2,7 @@
 
 **V2:** full redesign, live since 2026-12-23 (branch `public`), see `docs/V2.md`; publishing steps in `docs/DEPLOY.md`.
 
-**Branches:** `public` = the public version, live at dsamates.vercel.app since 2026-12-22 (sign-up still closed). `main` = the old two-person site, still up at dsa.tejam.tech until both people have moved. Both use the same database. Don't push `main` until `public` is merged into it: Vercel treats `main` as production. Remaining launch steps in `docs/DEPLOY.md`. The Services notes below were written for the old site.
+**Branches:** `public` = the live site, dsamates.vercel.app; sign-up open since 2026-12-23 with a cap of 25. `main` = the old two-person site (dsa.tejam.tech, retired 2026-12-23). Don't push `main` until `public` is merged into it: Vercel treats `main` as production. Steps in `docs/DEPLOY.md`. The Services notes below were written for the old site; its hosting and two-account parts no longer apply.
 
 Shared checklist for Striver's A2Z (all 453 problems) and NeetCode 250, for groups of friends; Teja and his partner are the first two accounts. Each problem opens on LeetCode, or on takeuforward.org when it has no LeetCode version (ids `tuf-<slug>`; also used when a second TUF problem maps to a LeetCode problem already in the sheet, e.g. Morris Inorder vs Inorder); ticks sync live between the two accounts.
 

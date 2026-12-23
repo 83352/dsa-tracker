@@ -3,7 +3,7 @@
 ## State
 - **V2 is live since 2026-12-23** at https://dsamates.vercel.app (branch `public`; `v2` is the same). What and why: `docs/V2.md`.
 - `20261223_marks.sql` is applied to the live database; checked there that a friend can't read notes and still sees ticks.
-- Sign-up closed (`signup_cap` = 2). Old site still up at dsa.tejam.tech, same database.
+- **Sign-up opened 2026-12-23, cap 25** (`app_config.signup_cap`). Old site dsa.tejam.tech retired the same day: container `dsa-tracker` stopped (files kept in `~/dsa-tracker`), Traefik backup `dynamic_config.yml.before-dsa-retire-20261223121059`, old live feed dropped, functions redeployed without the old address.
 - LeetCode/GfG background sync confirmed running on the live database.
 
 ## V2 in short
@@ -22,15 +22,17 @@ Also in V2: search (/ or Ctrl K), offline use with a send queue, notes + Revisit
 **Discover (published 2026-12-23):** new accounts are listed by default (`20261224_listed_by_default.sql`, applied live); existing accounts keep their choice (Manu is off). Clearer empty message; sign-up, home and privacy text say it.
 
 **Visit counts (published 2026-12-23):** Vercel Web Analytics is on in the project; `app.js` loads `/_vercel/insights/script.js` on dsamates.vercel.app only, one count per opening, address without # or ?.
-**Counts and the live tick are confirmed by Teja on the new site.** Retiring the old site is checked and proposed, waiting for a yes: live feed, `dsa-tracker` container + Traefik lines 55-75, `ORIGINS`/`SITE_DATA` in the functions. SSH works only with the Windows `ssh.exe`.
+**Counts and the live tick are confirmed by Teja on the new site.** SSH to the server works only with the Windows `ssh.exe`.
+
+**Security review done by hand 2026-12-23** (RLS, functions, live grants, escaping): fixed the old live feed and a leftover TRUNCATE grant in `20261225_old_site_gone.sql`. First real Turnstile test = the first new account; if it fails, check `TURNSTILE_SECRET`.
 
 ## Next steps
-1. Both people sign in at the new address, check ticks, reinstall the app, reconnect GfG once (Change, then Save; this re-ticks solved problems unticked by hand).
-2. With Teja's yes: drop the old site and take `progress` out of `supabase_realtime`; merge into `main`; `/security-review`; cap 25, then 1,000.
+1. Confirm the first new sign-up works; Teja deletes the `dsa` DNS record of tejam.tech.
+2. Resend for password reset emails; merge `public` into `main` (with a yes); cap 1,000 after about a week.
 
 ## Watch out
 - **Don't push `main` before that merge:** Vercel treats it as production.
 - The GitHub repo is PUBLIC: it shows the server IP and Teja's commit email; no keys.
 
 ## Teja does before strangers join
-Supabase "Allow new users to sign up" is OFF (confirmed 2026-12-23; Email provider still on). Turnstile site key and contact address are in the code (`SIGNUP_OPEN = false` in `config.js` holds sign-up back; flip it when the cap goes up). Teja says `TURNSTILE_SECRET` is set; it gets its first real test when sign-up opens. Left: Resend + DNS; age/privacy rules.
+Supabase "Allow new users to sign up" is OFF (confirmed 2026-12-23; Email provider still on). Turnstile site key and contact address are in the code (`SIGNUP_OPEN` in `config.js` shows or hides sign-up; the cap is the real limit). Teja says `TURNSTILE_SECRET` is set; it gets its first real test when sign-up opens. Left: Resend + DNS; age/privacy rules.

@@ -34,6 +34,7 @@ await db.exec(`insert into profiles (id, display_name) values ('${U.teja}', 'Tej
 await db.exec(fs.readFileSync('supabase/migrations/20261222_public.sql', 'utf8').replace('--@@problems@@', fs.readFileSync('supabase/problems.sql', 'utf8')));
 await db.exec(fs.readFileSync('supabase/migrations/20261223_marks.sql', 'utf8'));
 await db.exec(fs.readFileSync('supabase/migrations/20261224_listed_by_default.sql', 'utf8'));
+await db.exec(fs.readFileSync('supabase/migrations/20261225_old_site_gone.sql', 'utf8'));
 
 let bad = 0;
 const ok = (name, got, want) => {
@@ -56,6 +57,8 @@ const sees = (who, whom) => val(who, `select count(*)::int from progress where u
 const add = (who, whom) => val(who, `select add_friend('${whom}')`);
 const accept = (who, whom) => val(who, `select accept_friend('${U[whom]}')`);
 
+ok('old live feed is empty', (await db.query('select 1 from pg_publication_tables')).rows.length, 0);
+await denied("members can't empty the link tables", 'teja', 'truncate leetcode_links');
 // existing pair keeps working
 ok('existing pair are friends', await sees('teja', 'pat'), 2);
 
