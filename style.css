@@ -1,5 +1,5 @@
 /* DSA Mates: "Morning muggulu".
-   The sheet is a rice-flour dot grid: blue = you, coral = the friend you compare with, a loop where you have both solved.
+   The sheet is a rice-flour dot grid: green = you, pink = the friend you compare with, a loop where you have both solved.
    Turmeric means one thing only: Up next. Every neutral comes from one ramp tinted from the ground. */
 
 @font-face {
@@ -26,12 +26,12 @@
   --ink-3: #6c7676;
   --loop: #161a1a;
 
-  --me: #2463c9;        /* ink blue: you */
-  --me-ink: #1f56b0;
-  --me-soft: rgba(36, 99, 201, .10);
-  --pt: #cf4a26;        /* coral: your friend */
-  --pt-ink: #a93b1c;
-  --pt-soft: rgba(207, 74, 38, .09);
+  --me: #178a4e;        /* parrot green: you */
+  --me-ink: #13773f;
+  --me-soft: rgba(23, 138, 78, .10);
+  --pt: #c92d6c;        /* rani pink: your friend */
+  --pt-ink: #b0245c;
+  --pt-soft: rgba(201, 45, 108, .09);
   --next: #e2a015;      /* turmeric: Up next, nothing else */
   --next-ink: #8a5a00;
   --on-next: #1b1915;
@@ -80,16 +80,16 @@
   --ink-3: #8a8173;
   --loop: #f1ece2;
 
-  --me: #5b9cf5;
-  --me-ink: #85b6fa;
-  --me-soft: rgba(91, 156, 245, .12);
-  --pt: #f97e5c;
-  --pt-ink: #ff9d82;
-  --pt-soft: rgba(249, 126, 92, .12);
+  --me: #38bf78;
+  --me-ink: #5bd493;
+  --me-soft: rgba(56, 191, 120, .12);
+  --pt: #ee6aa0;
+  --pt-ink: #f48ab5;
+  --pt-soft: rgba(238, 106, 160, .12);
   --next: #f0b230;
   --next-ink: #f5c15a;
   --on-next: #13110e;
-  --on-me: #0e141d;
+  --on-me: #0f1a13;
 
   --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 10px 28px -10px rgba(0, 0, 0, .6);
   --shadow-lg: 0 2px 8px rgba(0, 0, 0, .45), 0 28px 56px -18px rgba(0, 0, 0, .75);
@@ -331,7 +331,7 @@ form { display: grid; gap: var(--s4); }
 }
 .d.m, .d.p { transform: none; }
 .d.m { background: var(--me); }
-.d.p { background: var(--pc, var(--pt)); } /* --pc: a shade of coral, by how many friends solved it */
+.d.p { background: var(--pc, var(--pt)); } /* --pc: a shade of pink, by how many friends solved it */
 .d.m.p { background: var(--me); }
 .d.m.p::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--pc, var(--pt)); clip-path: inset(0 0 0 50%); }
 .d.m.p::after {
@@ -607,7 +607,7 @@ form { display: grid; gap: var(--s4); }
   @starting-style { .sheet[open], .palette[open] { opacity: 0; translate: 0 14px; } }
 }
 
-/* choosing who is coral, right where their name sits */
+/* choosing who is pink, right where their name sits */
 .pick { position: relative; min-width: 0; display: inline-flex; align-items: center; }
 .pick select { appearance: none; -webkit-appearance: none; field-sizing: content; min-width: 0; max-width: calc(100% + 6px); min-height: 32px; margin: -4px 0 -4px -6px; padding: 0 24px 0 6px; border: 0; border-radius: 7px; background: none; font-weight: 600; text-overflow: ellipsis; cursor: pointer; }
 .pick select option { background: var(--raised); color: var(--ink); }

@@ -16,7 +16,7 @@ Also in V2: search (/ or Ctrl K), offline use with a send queue, notes + Revisit
 - Live site in Chrome: installable, service worker active, opens offline, files match the build. (The Claude Browser pane can't register its service worker; ignore that error.)
 - **Not tested:** signed in on the live address, live ticks between two devices, real phones, Turnstile, Resend.
 
-**Friends and colors (published 2026-12-23):** you = blue, friend = coral (was green/pink). Friends page has "Find a friend" from 10 friends; the sheet's friend menu lists today's solvers first (`byActivity`); "Also solved today" line for other friends; Discover's search box styling fixed. Test with `dev.html?rich&friends=N`.
+**Friends and colors (published 2026-12-23):** you = green, friend = pink (blue/coral was tried and Teja went back the same day). Friends page has "Find a friend" from 10 friends; the sheet's friend menu lists today's solvers first (`byActivity`); "Also solved today" line for other friends; Discover's search box styling fixed. Test with `dev.html?rich&friends=N`.
 **Several friends at once (published 2026-12-23):** up to 6 on a computer, 4 on a phone, picked with Compare several / Change friends on the sheet. One friend looks as before. No database change. Checked with example data at 320 to 1536 px.
 
 ## Next steps
@@ -28,4 +28,4 @@ Also in V2: search (/ or Ctrl K), offline use with a send queue, notes + Revisit
 - The GitHub repo is PUBLIC: it shows the server IP and Teja's commit email; no keys.
 
 ## Teja does before strangers join
-Turnstile widget; Resend + DNS; contact address in `privacy.html`; age/privacy rules; Supabase Auth "Allow new users to sign up" off (leave the Email provider ON).
+Supabase "Allow new users to sign up" is OFF (confirmed 2026-12-23; Email provider still on). Turnstile site key and contact address are in the code (`SIGNUP_OPEN = false` in `config.js` holds sign-up back; flip it when the cap goes up). Teja says `TURNSTILE_SECRET` is set; it gets its first real test when sign-up opens. Left: Resend + DNS; age/privacy rules.

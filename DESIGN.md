@@ -1,6 +1,6 @@
 ---
 name: DSA Mates
-description: Morning muggulu. The sheet as a rice-flour dot grid, blue for you, coral for your friend, a drawn loop where you both solved.
+description: Morning muggulu. The sheet as a rice-flour dot grid, green for you, pink for your friend, a drawn loop where you both solved.
 colors:
   ground: "#f1f4f3"
   raised: "#ffffff"
@@ -12,10 +12,10 @@ colors:
   ink: "#161a1a"
   ink-2: "#4f5857"
   ink-3: "#6c7676"
-  ink-blue: "#2463c9"
-  ink-blue-ink: "#1f56b0"
-  coral: "#cf4a26"
-  coral-ink: "#a93b1c"
+  parrot-green: "#178a4e"
+  parrot-green-ink: "#13773f"
+  rani-pink: "#c92d6c"
+  rani-pink-ink: "#b0245c"
   turmeric: "#e2a015"
   turmeric-ink: "#8a5a00"
   on-turmeric: "#1b1915"
@@ -120,7 +120,7 @@ components:
     rounded: "{rounded.box}"
     size: "22px"
   check-box-checked:
-    backgroundColor: "{colors.ink-blue}"
+    backgroundColor: "{colors.parrot-green}"
     textColor: "{colors.ground}"
   problem-row:
     textColor: "{colors.ink}"
@@ -146,7 +146,7 @@ components:
 
 **Creative North Star: "Morning Muggulu"**
 
-The sheet is a rice-flour dot grid swept onto the ground at dawn. Every problem is one dot (pulli). You and a friend fill it in over months: ink blue is you, coral is your friend, and where you have both solved a problem a thin rice-white loop is drawn around the dot. Turmeric appears for one thing only, the problem that is Up next. The light theme is cool lime-washed stone (never cream); the dark theme is wet swept earth before dawn with rice-flour white as the only line colour.
+The sheet is a rice-flour dot grid swept onto the ground at dawn. Every problem is one dot (pulli). You and a friend fill it in over months: parrot green is you, rani pink is your friend, and where you have both solved a problem a thin rice-white loop is drawn around the dot. Turmeric appears for one thing only, the problem that is Up next. The light theme is cool lime-washed stone (never cream); the dark theme is wet swept earth before dawn with rice-flour white as the only line colour.
 
 The interface is quiet so the dots can carry meaning. Every neutral comes from one ramp tinted from the ground, there is no decorative colour, and hierarchy comes from size, weight and space rather than boxes. The page is a daily tool for you and a friend at a desk or on a phone: it opens on the next problem, with the whole sheet as a dot map beside it.
 
@@ -154,7 +154,7 @@ It refuses the category default of hero progress rings above a checkbox list, an
 
 **Key Characteristics:**
 - Dot grid as the primary data display: one dot per problem, grouped in one cluster per section.
-- Three powders only: blue (you), coral (friend), turmeric (Up next).
+- Three powders only: green (you), pink (friend), turmeric (Up next).
 - One tinted neutral ramp; light and dark are the same system, not two.
 - Flat surfaces with hairline rules; shadows only on things that float (active tab, toast, phone bar).
 - Springy, small motion on transform and opacity; two rare moments (a finished-section loop, a live friend tick).
@@ -164,10 +164,10 @@ It refuses the category default of hero progress rings above a checkbox list, an
 A tinted-neutral ground with three powder colours, each with exactly one meaning.
 
 ### Primary
-- **Ink Blue** (#2463c9; dark #5b9cf5): you. Your count dot, your checked box, your solved dots, your today count. Ink variant (#1f56b0; dark #85b6fa) for blue text on the ground.
+- **Parrot Green** (#178a4e; dark #38bf78): you. Your count dot, your checked box, your solved dots, your today count. Ink variant (#13773f; dark #5bd493) for green text on the ground.
 
 ### Secondary
-- **Coral** (#cf4a26; dark #f97e5c): your friend. Their count dot, their solved dots, the friend marker in each row, live-tick toasts. Ink variant (#a93b1c; dark #ff9d82) for coral text. Also used as the invalid-field border and the link-error message.
+- **Rani Pink** (#c92d6c; dark #ee6aa0): your friend. Their count dot, their solved dots, the friend marker in each row, live-tick toasts. Ink variant (#b0245c; dark #f48ab5) for pink text. Also used as the invalid-field border and the link-error message.
 
 ### Tertiary
 - **Turmeric** (#e2a015; dark #f0b230): Up next and nothing else. The Up next dot, the Up next action button. Ink variant (#8a5a00; dark #f5c15a) for the small "Up next" label text; text on a turmeric fill is #1b1915.
@@ -182,13 +182,11 @@ A tinted-neutral ground with three powder colours, each with exactly one meaning
 - **Ink** (#161a1a; dark #f1ece2): text, primary button, toast, and the loop stroke. **Ink 2** (#4f5857) for secondary text, **Ink 3** (#6c7676) for tertiary and chevrons.
 
 ### Named Rules
-**The Three Powders Rule.** Blue means you, coral means your friend, turmeric means Up next. No other meaning may use these hues, and nothing else is coloured. Difficulty, tiers, TUF badges and errors are neutral ink, not colour.
+**The Three Powders Rule.** Green means you, pink means your friend, turmeric means Up next. No other meaning may use these hues, and nothing else is coloured. Difficulty, tiers, TUF badges and errors are neutral ink, not colour.
 
-**One Coral Rule.** Friends share one colour, never one each. With one friend on the sheet, coral is that friend. With several (up to 6, 4 on phones), coral says how many solved it, from 40% to full, and the ring waits for everyone; who solved it is told by initials in each row. On Friends, Discover and Settings people are listed in plain ink; the coral dot marks whoever is on your sheet.
+**One Pink Rule.** Friends share one colour, never one each. With one friend on the sheet, pink is that friend. With several (up to 6, 4 on phones), pink says how many solved it, from 40% to full, and the ring waits for everyone; who solved it is told by initials in each row. On Friends, Discover and Settings people are listed in plain ink; the pink dot marks whoever is on your sheet.
 
-**The Told Apart Rule.** Blue and coral replaced green and pink on 2026-12-23 at Teja's request. The old pair looked almost the same with red-green colour blindness (OKLab distance 3 to 5); this pair stays at 22 or more under all three kinds. Check any future person colour the same way.
-
-**The Loop Is Ink Rule.** The "both solved" loop and the finished-section loop are drawn in the ink colour (rice-flour white in dark), never in blue or coral, so the loop reads as shared and not as either person's.
+**The Loop Is Ink Rule.** The "both solved" loop and the finished-section loop are drawn in the ink colour (rice-flour white in dark), never in green or pink, so the loop reads as shared and not as either person's.
 
 **The One Ramp Rule.** Every neutral is a step on the single ramp tinted toward the ground. No pure grey, no cream.
 
@@ -246,24 +244,24 @@ Two or three choices in a sunk trough (3px padding, 12px radius). One raised pla
 A 14px turmeric dot hung in the left margin, the problem name at display size (itself a link), a meta line whose "Up next" is turmeric-ink, then Open problem (the one turmeric button), Mark solved and Skip.
 
 ### The map (muggulu)
-One group per section: name, both counts, and one 7px dot per problem on an 11px pitch, 25 per row (4 rows, 6px dots on phones, with short names from `SHORT`). Unsolved dots are pulli at reduced scale; solved are full size in blue, coral, or split when both, ringed by a thin ink loop. The open section has a sunk wash. A section you both finished gets a small ringed dot after its name. Pointing at a dot names the problem.
+One group per section: name, both counts, and one 7px dot per problem on an 11px pitch, 25 per row (4 rows, 6px dots on phones, with short names from `SHORT`). Unsolved dots are pulli at reduced scale; solved are full size in green, pink, or split when both, ringed by a thin ink loop. The open section has a sunk wash. A section you both finished gets a small ringed dot after its name. Pointing at a dot names the problem.
 
 ### Problem rows and check box
-56px minimum, 12px radius, sunk wash on hover. Your check is a 22px square in a 44px target; checked is a blue fill with a drawn tick. The friend marker is a 10px ring that fills coral. Solved names dim to ink-2. Difficulty is ink-2; Hard is ink at 600. The details button shows on hover, always on phones, and stays visible when the problem has a note or Revisit date. A live friend tick carries a coral wash until seen. A finished group folds to one line, "All 6 solved".
+56px minimum, 12px radius, sunk wash on hover. Your check is a 22px square in a 44px target; checked is a green fill with a drawn tick. The friend marker is a 10px ring that fills pink. Solved names dim to ink-2. Difficulty is ink-2; Hard is ink at 600. The details button shows on hover, always on phones, and stays visible when the problem has a note or Revisit date. A live friend tick carries a pink wash until seen. A finished group folds to one line, "All 6 solved".
 
 ### Dialogs, search, toast, question
-Raised surface, 16 to 20px radius, large float shadow, 300 ms rise. Search is one input over a list; the selected row has a sunk wash. The toast is an ink pill with a blue or coral dot and may hold one action (Undo). The "Did you solve it?" card sits where the toast does and pushes it up.
+Raised surface, 16 to 20px radius, large float shadow, 300 ms rise. Search is one input over a list; the selected row has a sunk wash. The toast is an ink pill with a green or pink dot and may hold one action (Undo). The "Did you solve it?" card sits where the toast does and pushes it up.
 
 ### Dot calendar
-Progress page: one dot per day, seven rows, one column per week, in the same blue, coral and split-with-loop language. A day without a solve is a small pulli dot. No intensity scale: it shows whether, not how much.
+Progress page: one dot per day, seven rows, one column per week, in the same green, pink and split-with-loop language. A day without a solve is a small pulli dot. No intensity scale: it shows whether, not how much.
 
 ### Inputs and filters
-48px tall in forms; filters are borderless, 40px (44px on phones), and take a sunk wash when set, 10px radius, raised white, rule border. Focus turns the border ink with a 3px 12% ink halo. Invalid is a coral-ink border. Selects are native with a drawn chevron.
+48px tall in forms; filters are borderless, 40px (44px on phones), and take a sunk wash when set, 10px radius, raised white, rule border. Focus turns the border ink with a 3px 12% ink halo. Invalid is a rani-pink-ink border. Selects are native with a drawn chevron.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** use blue only for you, coral only for your friend, and turmeric only for Up next.
+- **Do** use green only for you, pink only for your friend, and turmeric only for Up next.
 - **Do** update a tick in place: change the row, the dots, the counts and Up next without re-rendering the list, so keyboard focus survives.
 - **Do** animate only `transform` and `opacity` (and stroke-dashoffset on loops). Use the spring (`linear()` curve) for arrivals and presses, `--out` (cubic-bezier(.16, 1, .3, 1)) for fades, `--exit` (cubic-bezier(.4, 0, 1, 1)) for departures.
 - **Do** honour `prefers-reduced-motion`: keep a 160 ms opacity fade, drop movement, FLIP, rolling counts and loop drawing.
@@ -278,4 +276,4 @@ Progress page: one dot per day, seven rows, one column per week, in the same blu
 - **Don't** make check boxes round; circles are for dots.
 - **Don't** truncate map cluster labels with an ellipsis or let two clusters share the same label; add a short name to `SHORT` instead.
 - **Don't** re-render the whole list on a tick, and don't animate layout properties.
-- **Don't** stage the two rare moments for ordinary events. The loop around a finished section and the live friend tick (coral wash, marker drop, toast) happen only on those events.
+- **Don't** stage the two rare moments for ordinary events. The loop around a finished section and the live friend tick (pink wash, marker drop, toast) happen only on those events.

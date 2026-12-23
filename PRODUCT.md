@@ -18,7 +18,7 @@ A shared checklist for Striver's A2Z (453 problems) and NeetCode 250 (250 proble
 
 ## Positioning
 
-It is a side-by-side ledger, not a social leaderboard: every row shows you and one chosen friend ("me" blue, "friend" coral), and the two sheets share ticks for the 134 problems they have in common. Friends go at their own pace, usually in different sections; the friend side is for glancing at where the other is and being nudged by it, not for racing or comparing scores.
+It is a side-by-side ledger, not a social leaderboard: every row shows you and one chosen friend ("me" green, "friend" pink), and the two sheets share ticks for the 134 problems they have in common. Friends go at their own pace, usually in different sections; the friend side is for glancing at where the other is and being nudged by it, not for racing or comparing scores.
 
 ## Operating Context
 
@@ -42,7 +42,7 @@ It is a side-by-side ledger, not a social leaderboard: every row shows you and o
 ## Brand Commitments
 
 - Name: "DSA Mates" (was "DSA Tracker").
-- Blue = me, coral = the friend being compared. Up to 6 friends at once (4 on phones): coral then gets brighter with how many solved it, and rows show their initials.
+- Green = me, pink = the friend being compared. Up to 6 friends at once (4 on phones): pink then gets brighter with how many solved it, and rows show their initials.
 - Dark and light themes (follows the system unless changed in Settings).
 
 ## Evidence on Hand

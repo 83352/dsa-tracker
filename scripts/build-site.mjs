@@ -32,6 +32,6 @@ if (!fs.readFileSync('dist/sw.js', 'utf8').includes(v)) throw new Error('sw.js w
 if (/<script(?![^>]*\ssrc=)/.test(index)) throw new Error('index.html has an inline script; the security headers block those');
 
 // Not errors, because the site can be tried without them, but sign-up must not open like this.
-if (/TURNSTILE_KEY = ''/.test(fs.readFileSync('config.js', 'utf8'))) console.warn('NOTE: config.js has no TURNSTILE_KEY, so nobody can sign up.');
+if (/SIGNUP_OPEN = false/.test(fs.readFileSync('config.js', 'utf8'))) console.warn('NOTE: SIGNUP_OPEN is false in config.js, so the site does not offer sign-up.');
 if (/id="contact-missing"/.test(fs.readFileSync('privacy.html', 'utf8'))) console.warn('NOTE: privacy.html has no contact address yet.');
 console.log(`dist/ ready, version ${v}`);

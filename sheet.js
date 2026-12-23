@@ -102,7 +102,7 @@ function chooseCrew() {
 }
 
 // ---------- the map ----------
-// With several friends, coral says how many of them solved it: the brighter, the more.
+// With several friends, pink says how many of them solved it: the brighter, the more.
 const shade = (n) => `color-mix(in srgb, var(--pt) ${n >= crew().length ? 100 : Math.round(40 + (60 * (n - 1)) / (crew().length - 1))}%, var(--ground))`;
 function renderMap() {
   const pid = partnerId();
