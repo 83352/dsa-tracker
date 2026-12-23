@@ -3,7 +3,7 @@
 DSA Mates is a static site talking directly to Supabase. There is no application server of its own.
 
 ```
- browser (index.html + app.js + social.js)
+ browser (index.html + ES modules)
    │  supabase-js (self-hosted, vendor/)
    ├──► Supabase Auth          username + password
    ├──► Postgres + RLS         profiles, progress, friendships, links
@@ -31,7 +31,7 @@ A2Z problems without a LeetCode version have no difficulty, only takeuforward's 
 
 ## Database
 
-[`supabase/schema.sql`](../supabase/schema.sql) is the original two-person database; [`supabase/migrations/20261222_public.sql`](../supabase/migrations/20261222_public.sql) turns it into the public one.
+[`supabase/schema.sql`](../supabase/schema.sql) is the original two-person database; [`supabase/migrations/20261222_public.sql`](../supabase/migrations/20261222_public.sql) turns it into the public one; [`20261223_marks.sql`](../supabase/migrations/20261223_marks.sql) adds notes and Revisit. The app hides both if that table is missing.
 
 | Table | Holds | Written by |
 | --- | --- | --- |
@@ -39,6 +39,7 @@ A2Z problems without a LeetCode version have no difficulty, only takeuforward's 
 | `progress` | `user_id`, `problem_id`, `done_at`: a row means "solved" | the member |
 | `problems` | every valid problem id, so junk ids can't be stored | `supabase/problems.sql` |
 | `friendships`, `blocks`, `reports` | one row per pair; who blocked whom; reports | database functions only |
+| `problem_marks` | private note, `revisit_on`, `stage` | the member; nobody else can read it, friends included |
 | `leetcode_links`, `gfg_links` | connected username, `watermark` | the `leetcode` function |
 | `recovery_emails` | optional email; readable only by its owner | the `recover` function |
 | `app_config` | `signup_cap`, `sync_secret` | by hand, in SQL |
@@ -74,23 +75,26 @@ GeeksforGeeks works the same way through its public submissions endpoint (table 
 
 ## "Did you solve it?"
 
-Every problem link carries `data-open="<id>"`. A click stores `{id, at}` in localStorage (`opened:<user id>`, newest first, at most 5, dropped after 24 h). When the tab becomes visible or focused again, the app refreshes progress, gives the auto-tick sync up to 2.5 s, then asks about each opened problem that is still unticked. "Visit and check" is itself a problem link, so it asks again on return.
+Every problem link carries `data-open="<id>"`. A click stores `{id, at}` in localStorage (`opened:<user id>`, newest first, at most 5, dropped after 24 h). When the tab becomes visible or focused again, the app refreshes progress, gives the auto-tick sync up to 2.5 s, then asks about each opened problem that is still unticked: Solved, Solved with help (also sets Revisit to 3 days) or Not yet. Opening a solved problem that is due again asks whether you could still solve it.
 
 ## Client
 
-`app.js` (sheet, sign-in, sync) and `social.js` (Friends, Discover, Settings) are plain ES modules, no framework. Pages are `#friends`, `#discover` and `#settings`; an invite link is `#add=<username>`.
+Plain ES modules, no framework. `core.js` holds the shared state and a small event bus (`ticks`, `marks`, `all`, `people`, `net`, `install`); `data.js` changes state and emits; the page modules listen and draw. Pages are `#progress`, `#friends`, `#discover`, `#settings`; an invite link is `#add=<username>`.
 
-- **One friend at a time.** `partnerId()` is the friend chosen in the picker (remembered per device). Only your ticks and theirs are loaded, one request per person, because Supabase returns at most 1,000 rows and two full sheets are 1,138.
-
-- **Optimistic ticks.** The row updates first; the write goes out after. A failed write rolls the row back and says so.
-- **Rows update in place.** The ~450-row list is rendered once per sheet/filter change; ticks (yours or live ones) patch the affected row, section header and dot map, so keyboard focus survives.
-- **Motion** animates only `transform` and `opacity` and is disabled under `prefers-reduced-motion`.
-- **Boot steps** each have a timeout and name themselves on the error screen, so a blocked network shows a reason instead of a spinner.
+- **Opens from a copy.** The last loaded state is kept in localStorage (`copy:<user id>`) and drawn at once; the server's answer then updates it in place. Signing out removes it.
+- **Ticks can't get lost.** A tick changes the screen, goes into a stored queue (`queue:<user id>`), then goes out in batches with retries from 4 to 60 s. It is taken back only when the server refuses it, never because the connection failed. Without a session the queue waits. Notes use the same idea (`notes-queue:<user id>`).
+- **One section at a time.** The dot map picks the section; filters search the whole sheet. Finished groups fold into one line.
+- **Rows update in place**, so keyboard focus survives your own and live ticks.
+- **One friend at a time.** `partnerId()` is the friend chosen in the picker. One request per person, because Supabase returns at most 1,000 rows and two full sheets are 1,138.
+- **Revisit** steps are 3, 7, 21 and 60 days; "I remember it" moves to the next step and ends after the last.
+- **Boot steps** each have a timeout and name themselves on the error screen.
+- **Motion** animates only `transform` and `opacity`, and is off under `prefers-reduced-motion`.
 
 The visual system ("morning muggulu": the sheet drawn as a kolam dot grid) is documented in [DESIGN.md](../DESIGN.md).
 
 ## Installable app and caching
 
-- [`sw.js`](../sw.js) caches the app shell. Same-origin files are **network first**, falling back to the cache, so a deploy shows up on the next open and the app still opens offline. Supabase API calls are never cached.
-- Vercel sends `Cache-Control: no-cache` for site files (fonts, icons and `vendor/` get a week; see `vercel.json`), and `scripts/build-site.mjs` adds `?v=<hash>` to every code file. Without both, phones kept running an old `app.js` from the HTTP cache.
-- Bump `CACHE` in `sw.js` only when the caching rules change, not on every deploy.
+- `scripts/build-site.mjs` stamps every code file with `?v=<hash>` and puts the same hash in [`sw.js`](../sw.js), so each deploy has its own cache. It fails if a file is left unstamped or missing from its list.
+- Stamped files never change, so they come from the cache. The page itself is asked for on every open but waited for at most 2.5 s; after that, or offline, the saved page opens. Supabase API calls are never cached.
+- Vercel sends `Cache-Control: no-cache` for site files (fonts, icons and `vendor/` get a week; see `vercel.json`).
+- A new code file must be added to `CODE` in both `build-site.mjs` and `sw.js`, and to the list in `boot.js`.

@@ -1,7 +1,10 @@
-// Friends, Discover and Settings. app.js owns the sheet and passes in what these pages need (see initSocial at its end).
+// Friends, Discover and Settings. app.js decides which page is open and calls open() here.
 // Pages live at #friends, #discover and #settings; an invite link is #add=<username>.
-export function initSocial(app) {
-  const { sb, state, $, esc, toast, setBusy, reduced, friends, fnCall } = app;
+import { sb, state, store, $, esc, plural, toast, setBusy, friends, fnCall, emit, openDialog, solvedAt } from './core.js';
+import { loadPeople, loadProgress, loadLinks, compareWith, subscribe, saveCopy } from './data.js';
+import { SITES, linkRow } from './links.js';
+
+export function initSocial() {
   const view = $('v-people');
   let found = { q: '', page: 0, rows: [], more: false, busy: false };
   let pane = '';     // which page is on screen: '' = the sheet
@@ -14,43 +17,23 @@ export function initSocial(app) {
   };
   const kind = (k) => state.people.filter((p) => p.kind === k);
   const byId = (id) => state.people.find((p) => p.id === id) || found.rows.find((p) => p.id === id);
-  const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
   async function rpc(name, args) {
     const { data, error } = await sb.rpc(name, args);
     if (error) throw new Error(/fetch|network/i.test(error.message) ? "Couldn't reach the server. Check your connection and try again." : error.message);
     return data;
   }
 
-  // ---------- which page ----------
-  function route() {
-    if (!state.me || $('app').classList.contains('hidden')) return;
-    const h = location.hash.slice(1);
-    if (h.startsWith('add=')) {
-      invite = decodeURIComponent(h.slice(4)).toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20);
-      history.replaceState(null, '', '#friends');
-      return route();
-    }
-    const next = ['friends', 'discover', 'settings'].includes(h) ? h : '';
-    const changed = next !== pane;
-    pane = next;
-    $('v-sheet').hidden = !!pane;
-    view.hidden = pane !== 'friends' && pane !== 'discover';
-    $('v-settings').hidden = pane !== 'settings';
-    $('tabs').classList.toggle('away', !!pane);
-    for (const [id, on] of [['nav-friends', !view.hidden], ['nav-settings', pane === 'settings']]) on ? $(id).setAttribute('aria-current', 'page') : $(id).removeAttribute('aria-current');
-    document.title = pane ? `${pane[0].toUpperCase()}${pane.slice(1)} · DSA Mates` : 'DSA Mates';
-    app.setNextbar();
-    if (!pane) { if (changed) { app.placeInk(false); app.render(); } return; }
-    if (pane === 'settings') renderSettings(); else renderPeople();
-    if (changed) {
-      scrollTo(0, 0);
-      (pane === 'settings' ? $('v-settings') : view).focus({ preventScroll: true });
-      if (!reduced()) app.staggerIn((pane === 'settings' ? $('v-settings') : view).children, { y: 8, step: 30, duration: 420 });
-      if (pane !== 'settings') app.loadPeople().then(() => { if (pane === 'friends') renderLists(); }).catch(() => {});
-      if (pane === 'discover') search('', true);
-    }
+  // ---------- called by the router in app.js ----------
+  function open(name, changed) {
+    pane = name;
+    if (name === 'settings') return renderSettings();
+    if (name !== 'friends' && name !== 'discover') return;
+    if (!changed) return;
+    renderPeople();
+    loadPeople().then(() => { if (pane === 'friends') renderLists(); }).catch(() => {});
+    if (pane === 'discover') search('', true);
   }
-  addEventListener('hashchange', route);
+  function invited(username) { invite = username.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20); }
 
   function badge() {
     const n = kind('received').length;
@@ -74,7 +57,7 @@ export function initSocial(app) {
             <label for="add-name">Add by username</label>
             <div class="add-row"><input id="add-name" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="21" value="${esc(invite)}" aria-describedby="add-msg">
             <button class="btn primary" type="submit">Send request</button>
-            <button class="btn" type="button" data-act="invite">Copy invite link</button></div>
+            <button class="btn" type="button" data-act="invite">Share invite link</button></div>
             <p id="add-msg" class="note" role="status">${invite ? `${esc(invite)} invited you. Send a request to connect.` : ''}</p>
           </form><div id="lists"></div>`
         : `<div id="listed"></div>
@@ -146,12 +129,10 @@ export function initSocial(app) {
   // After any change: reload who I know, and redraw the sheet too when the friend shown on it changed.
   async function sync() {
     const before = state.compare;
-    await app.loadPeople();
-    if (before !== state.compare) {
-      await Promise.all([app.loadProgress(), app.loadLinks()]);
-      app.render();
-      app.subscribe();
-    }
+    await loadPeople();
+    if (before !== state.compare) { await Promise.all([loadProgress(), loadLinks()]); subscribe(); }
+    saveCopy();
+    emit('all');
     renderLists();
   }
   async function add(username, name = username) {
@@ -187,12 +168,13 @@ export function initSocial(app) {
     if (what === 'next-page') { setBusy(el, true, 'Loading…'); return search(found.q, false); }
     if (what === 'invite') {
       const link = `${location.origin}/#add=${state.profile.username}`;
+      if (navigator.share && matchMedia('(pointer: coarse)').matches) return navigator.share({ title: 'DSA Mates', text: "Let's do Striver's A2Z together.", url: link }).catch(() => {});
       try { await navigator.clipboard.writeText(link); toast('Invite link copied.'); } catch { $('add-msg').textContent = `Your invite link: ${link}`; }
       return;
     }
     if (what === 'compare') {
       setBusy(el, true, 'Loading…');
-      if (await app.compareWith(id)) toast(`${p.display_name} is now on your sheet.`, 2600, 'pt');
+      if (await compareWith(id)) toast(`${p.display_name} is now on your sheet.`, { ms: 2600, who: 'pt' });
       renderLists();
       return;
     }
@@ -204,7 +186,7 @@ export function initSocial(app) {
         const r = await rpc('accept_friend', { p_user: id });
         if (r === 'accepted') { const f = found.rows.find((x) => x.id === id); if (f) f.kind = 'friend'; }
         await sync();
-        toast(r === 'accepted' ? ADD.accepted(p.display_name) : ADD[r](p.display_name), 3200, r === 'accepted' ? 'pt' : null);
+        toast(r === 'accepted' ? ADD.accepted(p.display_name) : ADD[r](p.display_name), { who: r === 'accepted' ? 'pt' : null });
       }
       if (what === 'remove') {
         await rpc('remove_friend', { p_user: id });
@@ -214,7 +196,7 @@ export function initSocial(app) {
       }
       if (what === 'block') { await rpc('block_user', { p_user: id }); found.rows = found.rows.filter((x) => x.id !== id); await sync(); toast(`${p.display_name} blocked.`); }
       if (what === 'unblock') { await rpc('unblock_user', { p_user: id }); await sync(); toast(`${p.display_name} unblocked.`); }
-    } catch (err) { toast(err.message, 5000); }
+    } catch (err) { toast(err.message, { ms: 5000 }); }
     if (el?.isConnected) setBusy(el, false);
     if (pane === 'discover') renderResults();
     if (!view.hidden && !view.contains(document.activeElement)) view.focus({ preventScroll: true }); // the button that was pressed is gone
@@ -226,30 +208,26 @@ export function initSocial(app) {
 
   // ---------- small dialog (more options, delete account) ----------
   const dlg = $('sheet');
-  dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('[data-close]')) dlg.close(); });
   function openMore(p) {
     const isFriend = state.people.some((x) => x.id === p.id && x.kind === 'friend');
-    dlg.innerHTML = `<h2 id="sheet-t">${esc(p.display_name)} <span>@${esc(p.username)}</span></h2>
+    openDialog(`<h2 id="sheet-t">${esc(p.display_name)} <span>@${esc(p.username)}</span></h2>
       <div class="sheet-acts">
         ${isFriend ? '<button class="btn" type="button" data-do="remove">Remove friend</button>' : ''}
         <button class="btn" type="button" data-do="block">Block</button>
         <button class="btn" type="button" data-do="report">Report</button>
         <button class="btn quiet" type="button" data-close>Cancel</button>
-      </div>`;
+      </div>`);
     dlg.onclick = (e) => {
       const what = e.target.closest('[data-do]')?.dataset.do;
       if (what === 'report') return openReport(p);
       if (what) { dlg.close(); act(what, p.id); }
     };
-    dlg.onsubmit = null;
-    if (!dlg.open) dlg.showModal();
   }
   function openReport(p) {
-    dlg.innerHTML = `<h2 id="sheet-t">Report ${esc(p.display_name)}</h2>
+    openDialog(`<h2 id="sheet-t">Report ${esc(p.display_name)}</h2>
       <form novalidate><div class="field"><label for="why">What's wrong?</label><textarea id="why" rows="3" maxlength="500"></textarea></div>
       <p id="why-msg" class="note" role="alert"></p>
-      <div class="sheet-acts"><button class="btn primary" type="submit">Send report</button><button class="btn quiet" type="button" data-close>Cancel</button></div></form>`;
-    dlg.onclick = null;
+      <div class="sheet-acts"><button class="btn primary" type="submit">Send report</button><button class="btn quiet" type="button" data-close>Cancel</button></div></form>`);
     dlg.onsubmit = async (e) => {
       e.preventDefault();
       const why = $('why').value.trim();
@@ -268,18 +246,39 @@ export function initSocial(app) {
     if (error) throw new Error(error.message);
     state.profile.discoverable = on;
   }
-  const set = (title, text, body) => `<section class="set"><div class="set-t"><h2>${title}</h2><p>${text}</p></div><div>${body}</div></section>`;
+  const row2 = (title, text, body) => `<div class="set"><div class="set-t"><h3>${title}</h3>${text ? `<p>${text}</p>` : ''}</div><div>${body}</div></div>`;
+  const part = (title, ...rows) => `<section class="part"><h2>${title}</h2>${rows.join('')}</section>`;
+  const KEYS = [['Ctrl K or /', 'Search'], ['j and k', 'Next and previous problem'], ['x', 'Tick'], ['o', 'Open the problem'], ['e', 'Details and note'], ['[ and ]', 'Previous and next section']];
   function renderSettings() {
+    const theme = store.text('theme') || 'system';
     $('settings-body').innerHTML = [
-      set('Name', `Friends see this. Your username is <b>@${esc(state.profile.username)}</b> and can't be changed.`,
-        `<form id="s-name" class="inline" novalidate><input id="s-name-in" aria-label="Name" maxlength="30" autocomplete="nickname" value="${esc(state.profile.display_name)}"><button class="btn" type="submit">Save</button><p class="note" role="alert"></p></form>`),
-      set('Show me in Discover', 'Anyone signed in can then see your name, username and total solved. Only friends see which problems.',
-        `<label class="switch-row"><input id="s-listed" type="checkbox" role="switch"${state.profile.discoverable ? ' checked' : ''}><span class="knob" aria-hidden="true"></span><span class="sr">Show me in Discover</span></label>`),
-      set('Recovery email', 'Optional. Used only to reset your password if you forget it. Nobody else sees it.', '<div id="s-mail"><p class="note">Loading…</p></div>'),
-      set('Password', 'At least 8 characters.',
-        '<form id="s-pass" class="stack" novalidate><input id="s-pass1" type="password" aria-label="New password" placeholder="New password" autocomplete="new-password"><input id="s-pass2" type="password" aria-label="Confirm new password" placeholder="Confirm new password" autocomplete="new-password"><button class="btn" type="submit">Change password</button><p class="note" role="alert"></p></form>'),
+      part('Auto-tick', `<p class="note">Problems you solve on these sites tick themselves within 15 minutes, or when you open the app. If you untick one, it stays unticked.</p>`, ...Object.keys(SITES).map(linkRow)),
+      part('You',
+        row2('Name', `Friends see this. Your username is <b>@${esc(state.profile.username)}</b> and can't be changed.`,
+          `<form id="s-name" class="inline" novalidate><input id="s-name-in" aria-label="Name" maxlength="30" autocomplete="nickname" value="${esc(state.profile.display_name)}"><button class="btn" type="submit">Save</button><p class="note" role="alert"></p></form>`),
+        row2('Show me in Discover', 'Anyone signed in can then see your name, username and total solved. Only friends see which problems.',
+          `<label class="switch-row"><input id="s-listed" type="checkbox" role="switch"${state.profile.discoverable ? ' checked' : ''}><span class="knob" aria-hidden="true"></span><span class="sr">Show me in Discover</span></label>`)),
+      part('App',
+        row2('Theme', '', `<div class="seg-row">${['system', 'light', 'dark'].map((t) => `<label><input type="radio" name="theme" value="${t}"${t === theme ? ' checked' : ''}><span>${t[0].toUpperCase()}${t.slice(1)}</span></label>`).join('')}</div>`),
+        row2('Install', '<span data-install-how></span>', '<button class="btn" type="button" data-install hidden>Install the app</button>'),
+        `<div class="keys">${row2('Keyboard shortcuts', '', `<dl>${KEYS.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`)}</div>`),
+      part('Account',
+        row2('Recovery email', 'Optional. Used only to reset your password if you forget it. Nobody else sees it.', '<div id="s-mail"><p class="note">Loading…</p></div>'),
+        row2('Password', 'At least 8 characters.',
+          '<form id="s-pass" class="stack" novalidate><input id="s-pass1" type="password" aria-label="New password" placeholder="New password" autocomplete="new-password"><input id="s-pass2" type="password" aria-label="Confirm new password" placeholder="Confirm new password" autocomplete="new-password"><button class="btn" type="submit">Change password</button><p class="note" role="alert"></p></form>'),
+        row2('Your data', 'Your ticks with their dates, and your notes, as a JSON file.', '<button class="btn" type="button" data-export>Download</button>'),
+        row2('Sign out', 'On this device only.', '<button class="btn" type="button" data-signout>Sign out</button>'),
+        row2('Delete account', 'Removes your ticks, notes, friends and everything else we store about you.', '<button class="btn" type="button" data-delete>Delete my account…</button>')),
     ].join('');
+    emit('install');
     loadMail();
+  }
+  function download() {
+    const rows = [...(state.done.get(state.me.id) || [])].map((id) => ({ problem: id, title: state.byId.get(id)?.title, solved_at: solvedAt(state.me.id, id) ? new Date(solvedAt(state.me.id, id)).toISOString() : null }));
+    const file = new Blob([JSON.stringify({ username: state.profile.username, exported_at: new Date().toISOString(), solved: rows, notes: [...state.marks].map(([problem, m]) => ({ problem, ...m })) }, null, 2)], { type: 'application/json' });
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: 'dsa-mates.json' });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
   async function loadMail() {
     const { data, error } = await sb.from('recovery_emails').select('email, pending_email').eq('user_id', state.me.id).maybeSingle();
@@ -294,15 +293,18 @@ export function initSocial(app) {
     else el.innerHTML = `<form class="inline" data-mail-form="set" novalidate><input type="email" aria-label="Email" autocomplete="email" maxlength="254" placeholder="you@example.com" value="${esc(pending || '')}"><button class="btn" type="submit">Send code</button><p class="note" role="alert"></p></form>`;
   }
   $('settings-body').addEventListener('click', async (e) => {
+    if (e.target.closest('[data-export]')) download();
+    if (e.target.closest('[data-delete]')) askDelete();
     const what = e.target.closest('[data-mail]')?.dataset.mail;
     if (what === 'reload') loadMail();
     if (what === 'edit') { renderMail({}, true); $('s-mail').querySelector('input').focus(); }
     if (what === 'remove') {
       setBusy(e.target, true);
-      try { await fnCall('recover', { action: 'remove' }); renderMail({}); toast('Recovery email removed.'); } catch (err) { setBusy(e.target, false); toast(err.message, 5000); }
+      try { await fnCall('recover', { action: 'remove' }); renderMail({}); toast('Recovery email removed.'); } catch (err) { setBusy(e.target, false); toast(err.message, { ms: 5000 }); }
     }
   });
   $('settings-body').addEventListener('change', async (e) => {
+    if (e.target.name === 'theme') { store.setText('theme', e.target.value); window.applyTheme(); return; }
     if (e.target.id !== 's-listed') return;
     const on = e.target.checked;
     try { await setListed(on); toast(on ? "You're listed in Discover." : "You're no longer listed."); }
@@ -311,6 +313,7 @@ export function initSocial(app) {
   $('settings-body').addEventListener('submit', async (e) => {
     e.preventDefault();
     const form = e.target;
+    if (form.closest('.link-row')) return; // links.js
     const say = (t) => { form.querySelector('.note').textContent = t; };
     const b = form.querySelector('[type="submit"]');
     const input = form.querySelector('input');
@@ -325,6 +328,8 @@ export function initSocial(app) {
         if (error) throw new Error(error.message);
         state.profile.display_name = name;
         state.profiles.set(state.me.id, name);
+        saveCopy();
+        emit('all');
         toast('Name saved.');
       });
     }
@@ -350,12 +355,11 @@ export function initSocial(app) {
       toast('Recovery email saved.');
     });
   });
-  $('delete-open').onclick = () => {
-    dlg.innerHTML = `<h2 id="sheet-t">Delete your account?</h2><p>This removes your ticks, friends and settings for good. It can't be undone.</p>
+  const askDelete = () => {
+    openDialog(`<h2 id="sheet-t">Delete your account?</h2><p>This removes your ticks, friends and settings for good. It can't be undone.</p>
       <form novalidate><div class="field"><label for="del-pass">Your password</label><input id="del-pass" type="password" autocomplete="current-password"></div>
       <p id="del-msg" class="note" role="alert"></p>
-      <div class="sheet-acts"><button class="btn primary" type="submit">Delete account</button><button class="btn quiet" type="button" data-close>Keep my account</button></div></form>`;
-    dlg.onclick = null;
+      <div class="sheet-acts"><button class="btn primary" type="submit">Delete account</button><button class="btn quiet" type="button" data-close>Keep my account</button></div></form>`);
     dlg.onsubmit = async (e) => {
       e.preventDefault();
       const b = dlg.querySelector('[type="submit"]');
@@ -368,11 +372,10 @@ export function initSocial(app) {
         toast('Your account is deleted.');
       } catch (err) { setBusy(b, false, 'Delete account'); $('del-msg').textContent = err.message; $('del-pass').focus(); }
     };
-    dlg.showModal();
   };
 
   return {
-    route, badge,
+    open, invited, badge,
     refresh: () => { if (pane === 'friends') renderLists(); },
   };
 }

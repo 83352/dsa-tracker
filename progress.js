@@ -1,0 +1,110 @@
+// Progress: when each of you solved things. Days, not scores.
+import { $, esc, icon, plural, state, on, doneSet, partnerId, nameOf, solvedAt, currentSheet, startOfDay, dayName, addDays, dateKey, openAttrs, NEW_TAB, toast } from './core.js';
+import { dueList, remembered, revisitIn } from './data.js';
+import { openDetails } from './details.js';
+
+const WEEKS = 18;
+const view = $('v-progress');
+let days = 7; // how many active days the list shows
+
+// day start -> [{ p, m, t }]: what each of us solved that day
+function byDay() {
+  const map = new Map();
+  for (const [uid, who] of [[state.me.id, 'm'], [partnerId(), 't']]) {
+    if (!uid) continue;
+    for (const id of doneSet(uid)) {
+      const at = solvedAt(uid, id);
+      const p = state.byId.get(id);
+      if (!at || !p) continue;
+      const day = startOfDay(at);
+      const list = map.get(day) || map.set(day, new Map()).get(day);
+      const row = list.get(id) || list.set(id, { p, last: 0 }).get(id);
+      row[who] = true;
+      row.last = Math.max(row.last, at);
+    }
+  }
+  return map;
+}
+const countOn = (map, day, who) => [...(map.get(day)?.values() || [])].filter((r) => r[who]).length;
+
+function facts(map, who, name) {
+  const today = startOfDay();
+  const sum = (n) => { let s = 0; for (let i = 0; i < n; i++) s += countOn(map, startOfDay(addDays(-i)), who); return s; };
+  let run = 0;
+  for (let i = countOn(map, today, who) ? 0 : 1; countOn(map, startOfDay(addDays(-i)), who); i++) run++; // today not solved yet doesn't break a run
+  let active = 0;
+  for (let i = 0; i < 28; i++) if (countOn(map, startOfDay(addDays(-i)), who)) active++;
+  return `<div class="pace ${who === 'm' ? 'me' : 'pt'}"><h2><i class="d ${who === 'm' ? 'm' : 'p'}" aria-hidden="true"></i>${esc(name)}</h2>
+    <p><b>${sum(7)}</b> in the last 7 days</p><p>Active on <b>${active}</b> of the last 28 days</p><p>${run > 1 ? `<b>${run}</b> days in a row` : '&nbsp;'}</p></div>`;
+}
+// Only when there's enough to go on, and only for yourself.
+function finish(map) {
+  const sheet = currentSheet();
+  const left = sheet.items.filter((p) => !doneSet(state.me.id).has(p.id)).length;
+  if (!left) return `You finished ${sheet.name}.`;
+  let n = 0, active = 0;
+  for (let i = 0; i < 28; i++) { const c = [...(map.get(startOfDay(addDays(-i)))?.values() || [])].filter((r) => r.m && sheet.has.has(r.p.id)).length; n += c; if (c) active++; }
+  if (active < 4) return `${plural(left, 'problem')} left on ${sheet.name}.`;
+  const when = new Date(addDays(Math.ceil(left / (n / 28))));
+  return `${plural(left, 'problem')} left on ${sheet.name}. At the pace of your last 4 weeks, you'd finish around ${when.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}.`;
+}
+
+export function renderProgress() {
+  const map = byDay();
+  const pid = partnerId();
+  const today = startOfDay();
+  const monday = addDays(-((new Date(today).getDay() + 6) % 7), today); // weeks start on Monday
+  const start = addDays(-(WEEKS - 1) * 7, monday);
+  let cells = '', months = '', last = -1;
+  for (let i = 0; i < WEEKS * 7; i++) {
+    const day = startOfDay(addDays(i, start));
+    if (i % 7 === 0) { const mo = new Date(day).getMonth(); months += `<span>${mo !== last ? new Date(day).toLocaleDateString(undefined, { month: 'short' }) : ''}</span>`; last = mo; }
+    if (day > today) { cells += '<i class="day none"></i>'; continue; }
+    const m = countOn(map, day, 'm'), t = countOn(map, day, 't');
+    const say = [m && `you ${m}`, t && `${nameOf(pid)} ${t}`].filter(Boolean).join(', ') || 'nothing solved';
+    cells += `<i class="day" data-day="${day}" title="${esc(`${dayName(day)}: ${say}`)}"><i class="d${m ? ' m' : ''}${t ? ' p' : ''}"></i></i>`;
+  }
+  const order = [...map.keys()].sort((a, b) => b - a);
+  const due = state.marksOn ? dueList() : [];
+  const soon = state.marksOn ? [...state.marks].filter(([id, m]) => m.revisit_on > dateKey() && state.byId.has(id)).sort((a, b) => a[1].revisit_on.localeCompare(b[1].revisit_on)) : [];
+  view.innerHTML = `<h1>Progress</h1>
+    ${due.length || soon.length ? `<section class="block"><h2>Revisit</h2>${due.length ? `<ul class="plist">${due.map((p) => `<li class="prow" data-id="${esc(p.id)}"><span class="who"><a class="plain" ${openAttrs(p)}><b>${esc(p.title)}</b>${NEW_TAB}</a><span>${esc(p.section)}</span></span><span class="pacts"><button class="btn" type="button" data-rev="still">I remember it</button><button class="btn quiet" type="button" data-rev="again">Not really</button></span></li>`).join('')}</ul>` : ''}
+      ${soon.length ? `<p class="note">Coming up: ${soon.slice(0, 5).map(([id, m]) => `<button class="link" type="button" data-details="${esc(id)}">${esc(state.byId.get(id).title)}</button> ${dayName(Date.parse(`${m.revisit_on}T00:00`))}`).join(', ')}${soon.length > 5 ? `, and ${soon.length - 5} more` : ''}.</p>` : ''}</section>` : ''}
+    <section class="block" aria-label="The last ${WEEKS} weeks"><div class="cal" style="--weeks:${WEEKS}"><div class="cal-m" aria-hidden="true">${months}</div>
+      <div class="cal-d" aria-hidden="true"><span>Mon</span><span>Wed</span><span>Fri</span><span>Sun</span></div>
+      <div class="cal-g" role="img" aria-label="One dot per day for the last ${WEEKS} weeks. The list below has the same solves in words.">${cells}</div></div>
+      <div class="paces">${facts(map, 'm', nameOf(state.me.id))}${pid ? facts(map, 't', nameOf(pid)) : ''}</div>
+      <p class="note">${esc(finish(map))}</p></section>
+    <section class="block"><h2>Day by day</h2>${order.length ? order.slice(0, days).map((day) => dayHTML(map, day)).join('') : '<p class="note">Problems you solve show up here, grouped by day.</p>'}
+      ${order.length > days ? '<button class="btn" type="button" data-more-days>Show earlier days</button>' : ''}</section>`;
+  $('v-progress')._map = map;
+}
+function dayHTML(map, day, all = false) {
+  const rows = [...map.get(day).values()].sort((a, b) => b.last - a.last);
+  const shown = all ? rows : rows.slice(0, 8);
+  const name = dayName(day);
+  return `<div class="dayrow" data-row="${day}"><h3>${name[0].toUpperCase()}${name.slice(1)}</h3><ul>${shown.map((r) => `<li><i class="d${r.m ? ' m' : ''}${r.t ? ' p' : ''}" aria-hidden="true"></i><button class="link" type="button" data-details="${esc(r.p.id)}">${esc(r.p.title)}</button><span class="sr">, ${r.m && r.t ? 'both of you' : r.m ? 'you' : esc(nameOf(partnerId()))}</span></li>`).join('')}
+    ${rows.length > shown.length ? `<li><button class="link" type="button" data-all="${day}">${rows.length - shown.length} more</button></li>` : ''}</ul></div>`;
+}
+view.addEventListener('click', (e) => {
+  const d = e.target.closest('[data-details]');
+  if (d) return openDetails(d.dataset.details);
+  if (e.target.closest('[data-more-days]')) { const was = days; days += 14; renderProgress(); view.querySelectorAll('.dayrow')[was]?.querySelector('button').focus(); return; }
+  const all = e.target.closest('[data-all]');
+  if (all) { const row = all.closest('.dayrow'); row.outerHTML = dayHTML(view._map, +all.dataset.all, true); return; }
+  const cell = e.target.closest('[data-day]');
+  if (cell && view._map.has(+cell.dataset.day)) {
+    const day = +cell.dataset.day;
+    if (!view.querySelector(`[data-row="${day}"]`)) { days = [...view._map.keys()].filter((x) => x >= day).length; renderProgress(); }
+    view.querySelector(`[data-row="${day}"]`).scrollIntoView({ block: 'center', behavior: 'smooth' });
+    return;
+  }
+  const rev = e.target.closest('[data-rev]');
+  if (rev) {
+    const { id } = rev.closest('[data-id]').dataset;
+    if (rev.dataset.rev === 'still') { const n = remembered(id); toast(n ? `Good. It comes back in ${n} days.` : "Good. It won't come back."); } else { revisitIn(id, 3); toast('It comes back in 3 days.'); }
+    (view.querySelector('[data-rev]') || view).focus({ preventScroll: true });
+  }
+});
+const redraw = () => { if (state.me && state.data && !view.hidden) renderProgress(); };
+for (const what of ['ticks', 'marks', 'all']) on(what, redraw);

@@ -3,8 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>DSA Mates</title>
-  <meta name="description" content="Striver's A2Z and NeetCode 250 as one checklist you tick off with friends.">
+  <title>DSA Mates: Striver's A2Z and NeetCode 250 with a friend</title>
+  <meta name="description" content="Tick off Striver's A2Z and NeetCode 250 with a friend. When one of you solves a problem, the other sees it live.">
+  <link rel="canonical" href="https://dsamates.vercel.app/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="DSA Mates">
+  <meta property="og:url" content="https://dsamates.vercel.app/">
+  <meta property="og:title" content="Finish Striver's A2Z with a friend">
+  <meta property="og:description" content="Tick off Striver's A2Z and NeetCode 250 with a friend. When one of you solves a problem, the other sees it live.">
+  <meta property="og:image" content="https://dsamates.vercel.app/icons/share.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The A2Z sheet as a grid of dots: green for problems you solved, pink for your friend's, ringed where you both did.">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#f1f4f3" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#13110e" media="(prefers-color-scheme: dark)">
@@ -13,8 +25,20 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="DSA Mates">
+  <script src="theme.js"></script>
   <link rel="preload" href="fonts/anek-latin-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
+  <link rel="modulepreload" href="vendor/supabase-js-2.120.0.js">
+  <link rel="modulepreload" href="config.js">
+  <link rel="modulepreload" href="core.js">
+  <link rel="modulepreload" href="data.js">
+  <link rel="modulepreload" href="sheet.js">
+  <link rel="modulepreload" href="details.js">
+  <link rel="modulepreload" href="palette.js">
+  <link rel="modulepreload" href="progress.js">
+  <link rel="modulepreload" href="links.js">
+  <link rel="modulepreload" href="social.js">
+  <link rel="modulepreload" href="home.js">
 </head>
 <body>
   <svg class="sprite" aria-hidden="true" focusable="false">
@@ -29,6 +53,11 @@
     <symbol id="i-me" viewBox="0 0 16 16"><circle cx="8" cy="5.4" r="2.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3 13.4c.4-2.6 2.4-4.1 5-4.1s4.6 1.5 5 4.1" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
     <symbol id="i-more" viewBox="0 0 16 16"><g fill="currentColor"><circle cx="3.5" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="12.5" cy="8" r="1.3"/></g></symbol>
     <!-- the mark: you and a friend inside one rice-flour loop, ringed by pulli dots -->
+    <symbol id="i-grid" viewBox="0 0 16 16"><g fill="currentColor"><circle cx="3.5" cy="3.5" r="1.5"/><circle cx="8" cy="3.5" r="1.5"/><circle cx="12.5" cy="3.5" r="1.5"/><circle cx="3.5" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="12.5" cy="8" r="1.5"/><circle cx="3.5" cy="12.5" r="1.5"/><circle cx="8" cy="12.5" r="1.5"/><circle cx="12.5" cy="12.5" r="1.5"/></g></symbol>
+    <symbol id="i-progress" viewBox="0 0 16 16"><path d="M2.5 4.5h11v9h-11zM2.5 7.5h11M5.5 2.5v2M10.5 2.5v2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-again" viewBox="0 0 16 16"><path d="M3.2 6A5.2 5.2 0 1 1 2.8 9M3 2.8V6h3.2M8 5.2V8l2 1.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-note" viewBox="0 0 16 16"><path d="M3 2.5h10v7.6L10.2 13H3zM5.5 5.7h5M5.5 8.3h3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-x" viewBox="0 0 16 16"><path d="m4.5 4.5 7 7m0-7-7 7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-mark" viewBox="0 0 40 40">
       <g fill="currentColor" opacity=".45"><circle cx="20" cy="2.6" r="1.4"/><circle cx="37.4" cy="20" r="1.4"/><circle cx="20" cy="37.4" r="1.4"/><circle cx="2.6" cy="20" r="1.4"/><circle cx="32.3" cy="7.7" r="1.4"/><circle cx="32.3" cy="32.3" r="1.4"/><circle cx="7.7" cy="32.3" r="1.4"/><circle cx="7.7" cy="7.7" r="1.4"/></g>
       <circle cx="20" cy="20" r="13.5" fill="none" stroke="currentColor" stroke-width="1.6"/>
@@ -42,10 +71,47 @@
     <p class="boot-label">Drawing the dots…</p>
   </main>
 
+  <!-- Home page for people who aren't signed in (home.js draws the example) -->
+  <main id="home" class="home hidden">
+    <header class="home-top">
+      <div class="wordmark"><svg class="wm-mark" aria-hidden="true"><use href="#i-mark"/></svg><span class="wm-text">DSA Mates</span></div>
+      <a class="btn" href="#signin">Sign in</a>
+    </header>
+    <section class="home-hero">
+      <h1>Finish Striver's A2Z with a friend</h1>
+      <div class="home-say">
+        <p>All 453 A2Z problems and NeetCode 250 on one checklist. When one of you solves a problem, the other sees it live.</p>
+        <div class="row-actions">
+          <a id="home-join" class="btn primary" href="#signup">Create an account</a>
+          <button class="btn" type="button" data-install hidden>Install the app</button>
+        </div>
+        <p id="home-closed" class="hint" hidden>New accounts open soon. If you already have one, sign in.</p>
+      </div>
+    </section>
+    <section id="home-demo" class="home-demo" aria-label="Example sheet">
+      <p class="home-key"><span><i class="d m"></i>You <b id="home-me">0</b></span><span><i class="d p"></i>Your friend <b id="home-pt">0</b></span><span><i class="d m p"></i>Both of you <b id="home-both">0</b></span><span class="home-try">This is an example. Tap a group to solve its next problem.</span></p>
+      <div id="home-map" class="home-map"></div>
+      <p id="home-said" class="sr" role="status"></p>
+      <div class="home-pair">
+        <div><h2>Each row shows both of you</h2><p>Tick the box when you solve a problem. The dot beside it fills in when your friend does. You choose which friend you're looking at.</p></div>
+        <div id="home-rows" class="home-rows"></div>
+      </div>
+    </section>
+    <section class="home-facts" aria-label="How it works">
+      <div class="home-pair"><h2>It can tick for you</h2><p>Add your LeetCode or GeeksforGeeks username. Problems you solve there are ticked here, usually within 15 minutes.</p></div>
+      <div class="home-pair"><h2>Problems come back before you forget them</h2><p>Write a short note on any problem and pick when to see it again: 3 days, a week, 3 weeks or 2 months. Notes stay private, even from friends.</p></div>
+      <div class="home-pair"><h2>It works without a connection</h2><p>Open the sheet and tick problems on a train. Your ticks are sent when you're back online.</p></div>
+      <div class="home-pair"><h2>Paid problems open a free copy</h2><p>If a problem is locked on LeetCode or takeuforward, the link goes to a free version. Six have no free version, and those are marked TUF+.</p></div>
+      <div class="home-pair"><h2>Only friends see what you solved</h2><p>You accept each friend yourself. Other people can't find you in Discover unless you turn it on, and there is no leaderboard.</p></div>
+      <div class="home-pair"><h2>Works as an app</h2><div><p data-install-how></p><button class="btn" type="button" data-install hidden>Install the app</button></div></div>
+    </section>
+    <footer class="foot">DSA Mates is not affiliated with Striver, takeuforward, NeetCode, LeetCode or GeeksforGeeks. <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></footer>
+  </main>
+
   <!-- Sign in / create account -->
   <main id="auth" class="gate hidden">
     <div class="gate-inner">
-      <svg class="gate-mark" aria-hidden="true"><use href="#i-mark"/></svg>
+      <a id="auth-home" class="gate-home" href="/" aria-label="DSA Mates home page"><svg class="gate-mark" aria-hidden="true"><use href="#i-mark"/></svg></a>
       <h1 id="auth-title">Sign in</h1>
       <p class="lede">Striver's A2Z and NeetCode 250, ticked off with friends.</p>
       <form id="auth-form" novalidate>
@@ -69,8 +135,8 @@
         <button id="auth-submit" class="btn primary wide" type="submit">Sign in</button>
         <p id="auth-legal" class="hint hidden">By creating an account you agree to the <a href="terms.html">terms</a> and <a href="privacy.html">privacy page</a>.</p>
       </form>
-      <p class="switch"><span id="auth-switch-text">New here?</span> <button type="button" id="auth-toggle" class="link">Create an account</button></p>
-      <p class="switch"><button type="button" id="auth-forgot" class="link">Forgot your password?</button></p>
+      <p class="alt"><span id="auth-switch-text">New here?</span> <button type="button" id="auth-toggle" class="link">Create an account</button></p>
+      <p class="alt"><button type="button" id="auth-forgot" class="link">Forgot your password?</button></p>
     </div>
   </main>
 
@@ -82,77 +148,73 @@
       <p class="lede" id="fail-msg">Check your connection, then try again.</p>
       <div class="row-actions">
         <button id="fail-retry" class="btn primary" type="button">Try again</button>
-        <button id="fail-signout" class="btn" type="button">Sign out</button>
+        <button class="btn" type="button" data-signout>Sign out</button>
       </div>
     </div>
   </main>
 
   <!-- App -->
   <div id="app" class="hidden">
+    <a class="skip" href="#list" data-skip-link>Skip to the problems</a>
     <header class="top">
       <div class="top-inner">
-        <div class="wordmark"><svg class="wm-mark" aria-hidden="true"><use href="#i-mark"/></svg><span class="wm-text">DSA Mates</span></div>
-        <nav class="tabs" id="tabs" role="tablist" aria-label="Problem sheet"></nav>
+        <a class="wordmark" href="/" data-page=""><svg class="wm-mark" aria-hidden="true"><use href="#i-mark"/></svg><span class="wm-text">DSA Mates</span></a>
         <nav class="menu" aria-label="Pages">
-          <a id="nav-friends" class="btn quiet" href="#friends"><svg class="icon" aria-hidden="true"><use href="#i-people"/></svg><span class="lbl">Friends</span><b id="badge" class="badge" hidden></b></a>
-          <a id="nav-settings" class="btn quiet" href="#settings"><svg class="icon" aria-hidden="true"><use href="#i-me"/></svg><span class="lbl">Settings</span></a>
+          <a href="/" data-page=""><svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg><span>Sheet</span></a>
+          <a href="#progress" data-page="progress"><svg class="icon" aria-hidden="true"><use href="#i-progress"/></svg><span>Progress</span></a>
+          <a id="nav-friends" href="#friends" data-page="friends"><svg class="icon" aria-hidden="true"><use href="#i-people"/></svg><span>Friends</span><b id="badge" class="badge" hidden></b></a>
+          <a href="#settings" data-page="settings"><svg class="icon" aria-hidden="true"><use href="#i-me"/></svg><span>Settings</span></a>
         </nav>
+        <p id="net" class="net" role="status" hidden></p>
+        <button class="search-btn" type="button" data-search aria-label="Search problems"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span>Search</span><kbd class="kbd" aria-hidden="true">/</kbd></button>
       </div>
     </header>
 
-    <div class="page" id="v-sheet">
-      <section class="hero" id="hero" aria-label="Progress"></section>
-
-      <section class="filters" aria-label="Filter problems">
-        <div class="search">
-          <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
-          <input id="search" type="search" placeholder="Search problems" aria-label="Search problems" autocomplete="off" spellcheck="false">
-          <kbd class="kbd" aria-hidden="true">/</kbd>
-        </div>
-        <div class="select">
-          <select id="f-diff" aria-label="Difficulty">
-            <option value="">Any difficulty</option>
-            <option>Easy</option><option>Medium</option><option>Hard</option>
-          </select>
-          <svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>
-        </div>
-        <div class="select">
-          <select id="f-status" aria-label="Status">
-            <option value="">All problems</option>
-            <option value="todo">Not done by me</option>
-            <option value="mine">Done by me</option>
-            <option value="partner">Friend done, me not</option>
-            <option value="both">Done by both</option>
-          </select>
-          <svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>
-        </div>
-        <div class="select">
-          <select id="f-access" aria-label="Access">
-            <option value="">Any link</option>
-            <option value="free">Free links only</option>
-          </select>
-          <svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>
-        </div>
-        <button id="toggle-all" class="btn" type="button">Expand all</button>
+    <main class="page sheet-page" id="v-sheet">
+      <div class="rail" id="rail">
+        <div class="switch" id="switch" role="group" aria-label="Problem sheet"></div>
+        <div class="duo" id="duo"></div>
+        <div class="map" id="map" role="group" aria-label="Every problem on this sheet, one dot each. Pick a section to open it."></div>
+      </div>
+      <section class="now" aria-label="Up next">
+        <div id="next"></div>
+        <div id="now-lines"></div>
       </section>
-      <p id="result-count" class="result-count" aria-live="polite"></p>
+      <section class="list" id="list" aria-labelledby="sec-name" tabindex="-1">
+        <header class="sec-head">
+          <h2 id="sec-name" tabindex="-1"></h2>
+          <p id="sec-tally" class="sec-tally"></p>
+          <div class="sec-nav"><button class="icon-btn prev" type="button" data-step="-1" aria-label="Previous section"><svg class="icon" aria-hidden="true"><use href="#i-chev"/></svg></button><button class="icon-btn" type="button" data-step="1" aria-label="Next section"><svg class="icon" aria-hidden="true"><use href="#i-chev"/></svg></button></div>
+        </header>
+        <div class="filters" role="group" aria-label="Filter the whole sheet">
+          <span class="select"><select id="f-status" aria-label="Status"><option value="">All problems</option><option value="todo">Not solved by me</option><option value="mine">Solved by me</option><option value="partner">Friend solved, I haven't</option><option value="both">Solved by both</option><option value="noted">With a note or Revisit</option></select><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></span>
+          <span class="select"><select id="f-diff" aria-label="Difficulty"><option value="">Any difficulty</option><option>Easy</option><option>Medium</option><option>Hard</option></select><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></span>
+          <label class="toggle"><input id="f-free" type="checkbox"><span>Free links only</span></label>
+          <button id="f-clear" class="link" type="button" hidden>Clear</button>
+        </div>
+        <div id="rows"></div>
+        <footer class="foot">Problems open on LeetCode, or where marked on takeuforward <span class="tag">TUF</span>, GeeksforGeeks <span class="tag">GfG</span> or Code360 <span class="tag">C360</span>. <span class="tag">TUF+</span> needs a subscription. DSA Mates is not affiliated with any of these sites, Striver or NeetCode. <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></footer>
+      </section>
+    </main>
 
-      <main id="list" class="list"></main>
-      <footer class="foot">Problems open on LeetCode, or where marked on takeuforward <span class="tuf">TUF</span> or GeeksforGeeks <span class="tuf">GfG</span> or Code360 <span class="tuf">C360</span> (free copies). <span class="tuf">TUF+</span> needs a subscription. Ticks sync live between friends. DSA Mates is not affiliated with any of these sites, Striver or NeetCode. <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></footer>
-    </div>
-
+    <main id="v-progress" class="page sub" tabindex="-1" hidden></main>
     <main id="v-people" class="page sub" tabindex="-1" hidden></main>
     <main id="v-settings" class="page sub" tabindex="-1" hidden>
       <h1>Settings</h1>
       <div id="settings-body"></div>
-      <section class="set"><div class="set-t"><h2>Sign out</h2><p>On this device only.</p></div><div><button id="signout" class="btn" type="button">Sign out</button></div></section>
-      <section class="set"><div class="set-t"><h2>Delete account</h2><p>Removes your ticks, friends and everything else we store about you.</p></div><div><button id="delete-open" class="btn" type="button">Delete my account…</button></div></section>
+      <p class="foot">DSA Mates is not affiliated with Striver, takeuforward, NeetCode, LeetCode or GeeksforGeeks. <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></p>
     </main>
 
-    <!-- phone: Up next stays one tap away once the header scrolls off -->
+    <!-- phone: Up next stays one tap away once the page scrolls -->
     <div id="nextbar" class="nextbar" hidden></div>
   </div>
 
+  <div id="tip" class="tip" aria-hidden="true" hidden></div>
+  <dialog id="palette" class="palette" aria-label="Search">
+    <div class="pal-top"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="pal-in" type="text" role="combobox" aria-expanded="true" aria-controls="pal-list" aria-autocomplete="list" aria-label="Search problems, friends and pages" placeholder="Search problems, friends and pages" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60"><button class="btn quiet" type="button" data-close>Close</button></div>
+    <ul id="pal-list" role="listbox" aria-label="Results"></ul>
+    <p class="pal-hint" aria-hidden="true"><span><kbd class="kbd">Enter</kbd> show on the sheet</span><span><kbd class="kbd">Ctrl Enter</kbd> open the problem</span></p>
+  </dialog>
   <dialog id="sheet" class="sheet" aria-labelledby="sheet-t"></dialog>
   <div id="ask" class="ask" role="region" aria-labelledby="ask-q" aria-live="polite" hidden></div>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>

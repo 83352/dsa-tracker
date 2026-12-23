@@ -22,11 +22,17 @@ Site on Vercel, everything else on Supabase (project `dsa-tracker`, region `ap-s
 
 Also turn off "Allow new users to sign up" in Supabase Auth settings (accounts are made by the `signup` function). Leave the Email provider on: password sign-in needs it. Put a contact address in `privacy.html`.
 
+## Publishing V2 (branch `v2`)
+
+1. Apply `supabase/migrations/20261223_marks.sql` (adds one table, changes nothing else).
+2. Merge `v2` into `public`, push, deploy production from `public`.
+3. Both people open the site once online, so the new service worker replaces the old one.
+
 ## Every later change
 
 - Site: `node scripts/build-site.mjs` builds `dist/`; Vercel runs it on every push. Its production branch is `main`, so until `public` is merged into `main`, pushing `public` makes only a preview and production is deployed by hand from `public`.
 - Problem lists: rerun `node scripts/problems-sql.mjs` and apply `supabase/problems.sql` **before** deploying the site.
-- Supabase's old `service_role` key stops working at the end of 2026. These functions read the new `SUPABASE_SECRET_KEYS` first; the ones live today do not.
+- Supabase's old `service_role` key stops working at the end of 2026. The deployed functions already read the new `SUPABASE_SECRET_KEYS` first.
 
 ## Testing safely
 
@@ -34,7 +40,8 @@ Also turn off "Allow new users to sign up" in Supabase Auth settings (accounts a
 - Database rules: `PGLITE_DIR=<folder with @electric-sql/pglite> node test/db.test.mjs` runs the schema and migration in a local database.
 - Functions: `ESBUILD_DIR=<folder with esbuild> node test/functions.test.mjs`.
 - On the live database: impersonate a member in SQL inside a transaction that is rolled back.
-- The service worker can't be tested from the local preview; check it on the live site.
+- The Browser pane can't register the service worker. Serve `dist/` with the headers from `vercel.json` and use headless Chrome.
+- `dev.html` must load its import map before any preload link, or the real supabase-js can win over the mock (`make-dev.mjs` puts it first).
 
 ## Run your own copy
 

@@ -24,7 +24,8 @@ It is a side-by-side ledger, not a social leaderboard: every row shows you and o
 
 - Used daily alongside LeetCode, GeeksforGeeks and takeuforward.org; each row links out (TUF-only problems are marked TUF; problems that are paid-only on LeetCode or TUF+ only open a free copy on GeeksforGeeks or Code360, marked GfG / C360; the 6 with no free copy are marked TUF+).
 - Ticks are optimistic and sync through Supabase realtime; the tab catches up when it regains focus.
-- Sections (A2Z steps, NeetCode topics) are long collapsible groups; open state persists per device.
+- One section (A2Z step or NeetCode topic) is open at a time, picked from the dot map; the choice persists per device.
+- Notes and Revisit dates are private to each person. The sheet works offline and sends changes later.
 - Auto-tick: each person can link their LeetCode and GeeksforGeeks usernames; accepted submissions tick matching problems (every 15 min, and when the app opens or regains focus). Manual unticks stick; problems that open on TUF or Code360 are never auto-ticked; for those, the app asks "Did you solve it?" when you come back.
 - Installable app (PWA) at https://dsamates.vercel.app (the private version ran at dsa.tejam.tech); used from the home screen on phones.
 
@@ -32,16 +33,17 @@ It is a side-by-side ledger, not a social leaderboard: every row shows you and o
 
 - Username + password sign-in; optional recovery email; sign-up through the `signup` Edge Function with a human check and an account cap (25 in beta, then 1,000).
 - Up to 50 friends. Progress is visible to accepted friends only. Discover is opt-in and shows name, username and total solved. Block and report exist everywhere a stranger can appear.
-- Filters: search, difficulty, status (todo / mine / friend-not-me / both), access (any link / free links only), expand/collapse all.
+- Search across problems, friends and pages. Filters: difficulty, status (todo / mine / friend-not-me / both / with a note), free links only.
+- Progress page: Revisit list, dot calendar, day-by-day list, finish estimate from your own pace.
 - Plain static HTML/CSS/ES modules, no build step, no heavy dependencies; supabase-js self-hosted in `vendor/` (some networks block jsdelivr). `config.js` and `data/problems.json` are not edited by hand.
-- ~450 rows can be on screen at once; must stay smooth.
+- Filtering can put ~450 rows on screen at once; must stay smooth.
 - A2Z TUF-only problems have no difficulty, only a tier (Basic / Core / Pro).
 
 ## Brand Commitments
 
 - Name: "DSA Mates" (was "DSA Tracker").
 - Green = me, pink = the friend being compared.
-- Dark and light themes (follows the system).
+- Dark and light themes (follows the system unless changed in Settings).
 
 ## Evidence on Hand
 

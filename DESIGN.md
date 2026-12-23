@@ -25,10 +25,10 @@ colors:
 typography:
   display:
     fontFamily: "Anek Latin, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif"
-    fontSize: "56px"
+    fontSize: "44px"
     fontWeight: 600
-    lineHeight: 1
-    letterSpacing: "-0.035em"
+    lineHeight: 1.05
+    letterSpacing: "-0.03em"
   headline:
     fontFamily: "Anek Latin, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif"
     fontSize: "34px"
@@ -126,7 +126,7 @@ components:
     textColor: "{colors.ink}"
     typography: "{typography.body}"
     rounded: "{rounded.row}"
-    height: "60px"
+    height: "56px"
   toast:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.ground}"
@@ -148,7 +148,7 @@ components:
 
 The sheet is a rice-flour dot grid swept onto the ground at dawn. Every problem is one dot (pulli). You and a friend fill it in over months: parrot green is you, rani pink is your friend, and where you have both solved a problem a thin rice-white loop is drawn around the dot. Turmeric appears for one thing only, the problem that is Up next. The light theme is cool lime-washed stone (never cream); the dark theme is wet swept earth before dawn with rice-flour white as the only line colour.
 
-The interface is quiet so the dots can carry meaning. Every neutral comes from one ramp tinted from the ground, there is no decorative colour, and hierarchy comes from size, weight and space rather than boxes. The page is a daily tool for you and a friend at a desk or on a phone: it opens on how far each of you has come, what each did today, and the next problem one tap away.
+The interface is quiet so the dots can carry meaning. Every neutral comes from one ramp tinted from the ground, there is no decorative colour, and hierarchy comes from size, weight and space rather than boxes. The page is a daily tool for you and a friend at a desk or on a phone: it opens on the next problem, with the whole sheet as a dot map beside it.
 
 It refuses the category default of hero progress rings above a checkbox list, and it refuses any colour that is not one of the three powders.
 
@@ -195,23 +195,25 @@ A tinted-neutral ground with three powder colours, each with exactly one meaning
 **Font:** Anek Latin (self-hosted variable woff2, weights 100 to 800, latin subset, 45 KB, `font-display: swap`), falling back to `ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif`. One family for everything. Numerals are tabular on the whole body so counts do not jitter as they roll.
 
 ### Hierarchy
-- **Display** (600, 56px, line-height 1, -0.035em; 44px on phones): the two solved counts only.
+- **Display** (600, 44px, 1.05, -0.03em; 32px on phones): the Up next problem, the lead of the page. The signed-out home headline scales to 80px.
 - **Headline** (600, 34px, 1.1, -0.02em): gate headings (sign in, name, failure).
-- **Title** (600, 24px, 1.2, -0.015em; 21px on phones): the Up next problem title and the empty-state title.
+- **Title** (600, 24px, 1.2, -0.015em; 21px on phones): the open section, page parts, dialog and empty-state titles. Solved counts are 22px in the rail, 28px on phones.
 - **Section** (600, 18px, -0.01em): section names and the wordmark (700).
 - **Body** (500, 16px, 1.5): problem names; 400 for ledes and form text.
 - **Label** (600, 14px, +0.005em): buttons, tabs, field labels, person names, tallies.
-- **Caption** (400 to 600, 12.5px): hints, meta (difficulty, tier), legend, LeetCode link line. Sub-step headings are 12.5px, 600, +0.04em tracking, sentence case. Map cluster names are 11.5px 600; TUF badge and kbd hint 11px.
+- **Caption** (400 to 600, 12.5px): hints, meta (difficulty, tier), legend, LeetCode link line. Sub-step headings are 14px 600 in ink-2. Badges are 11px.
 
 Body copy measure stays short (help text caps at 46ch, waiting text at 22ch).
 
 ## Layout
 
-A single centred column: page max width 1180px plus 48px gutters (20px on phones), 64px top bar. Spacing is a 4px scale (4, 8, 12, 16, 24, 32, 48, 64); gaps between groups are 24 to 64, within groups 6 to 12.
+Page max width 1200px plus 40px gutters (20px on phones), 64px top bar (56px on phones). Spacing is a 4px scale (4 to 64).
 
-The first viewport is a two-column hero (left up to 440px, gap 64px): the two people side by side with counts, then Up next below a hairline; the right column is the muggulu map; a Today strip spans both below a hairline. Below the hero: a filter row, then the section list. At 1040px the hero stacks; at 760px it becomes phone layout: wordmark text and sign-out label hide, tabs fill the bar, the map becomes a horizontal snap-scrolling strip, rows become two lines with meta underneath, and a fixed Up next bar appears at the bottom. At 380px tab text drops to 13px.
+**Sheet page:** two columns. A sticky 300px rail holds the sheet switch, the two counts and the dot map, which is also the section picker. The main column leads with Up next, then up to three one-line notes (due to revisit, what the friend solved today, connect prompt), then one open section under a sticky header with previous/next and filters. Other pages are one 760px column.
 
-Problem rows use a four-column grid: 44px your check, 28px friend marker, flexible name, auto meta. Row dividers are inset to start at the name (72px). Section headers stick under the top bar while their section is open.
+**Phones (up to 760px):** the rail dissolves. Order is switch, Up next, counts, a sideways strip of the map, the section. Pages move to a bar at the bottom; the Up next bar sits on top of it once Up next scrolls away. Rows become two lines and the whole row opens the problem. Dialogs rise from the bottom and drag down to close; search fills the screen.
+
+Problem rows: 44px your check, 26px friend marker, name, meta, 44px details button. Dividers start at the name.
 
 ## Elevation & Depth
 
@@ -224,7 +226,7 @@ Flat. Separation comes from hairline rules (`--rule`, `--rule-soft`), the sunk t
 - **Focus halo** (`0 0 0 3px` ink at 12%): focused inputs. Not a depth cue.
 
 ### Named Rules
-**The Flat Until Floating Rule.** A surface that sits in the page has no shadow. Only the toast, the phone bar and the active tab plate cast one.
+**The Flat Until Floating Rule.** A surface that sits in the page has no shadow. Only dialogs, the toast, the question card and the switch plate cast one.
 
 ## Shapes
 
@@ -235,35 +237,26 @@ Soft but not pill-shaped. Controls 10px, rows and hover washes 12px, check boxes
 ### Buttons
 Quiet, 44px tall, 10px radius, 600 weight at 14px. **Default** is raised white with a rule border. **Primary** is ink fill with ground text. **Next** is turmeric fill with near-black text and is used only for the Up next actions. **Quiet** is transparent with secondary ink and a sunk wash on hover. A wide variant is 48px at 16px. Hover (only on hover-capable devices) darkens the border or fill; press scales to 0.97 with the spring; disabled is 45% opacity; busy is 70%. Focus is a 2px ink outline offset 2px.
 
-### Tabs with sliding ink
-Two or three sheet tabs in a sunk trough (3px padding, 12px radius). One raised-white plate (`.tab-ink`) slides to the selected tab with a transform spring (420 ms); selected text is ink, others ink-2. The plate is positioned by JS and moves with `transform` only.
-
-### Hero people
-Two columns. Each has a 10px colour dot and name (you get a muted "you"), a 56px count with a muted "of N", and a small "today" line whose number takes the person's ink colour only when above zero. Counts roll vertically when they change. A friend who has not joined shows a waiting line instead of a count. The LeetCode link line is caption-sized with a small text button.
+### Switch with sliding plate
+Two or three choices in a sunk trough (3px padding, 12px radius). One raised plate slides to the chosen one with a 420 ms spring, `transform` only. Settings and Revisit use the same look on native radio buttons.
 
 ### Up next
-A hairline above, a 12px turmeric dot, the problem title at 24px, a meta line whose "Up next" key is turmeric-ink, and two buttons: Open (default) and Mark solved (next). The title swaps with a small fade and rise. When everything is solved it becomes a plain sentence. On phones this block is replaced in the viewport by the fixed Up next bar once it scrolls away.
+A 14px turmeric dot hung in the left margin, the problem name at display size (itself a link), a meta line whose "Up next" is turmeric-ink, then Open problem (the one turmeric button), Mark solved and Skip.
 
 ### The map (muggulu)
-One cluster per section, flex-wrapped, name below in 11.5px. Cluster labels use short names from the `SHORT` table in app.js (for example "Strings I", "Strings II", "BST", "1-D DP"); the full section name stays in the section header, the link title and the aria-label. Labels wrap to two lines (overflow-wrap) and never truncate, never widen their cluster, and no two labels may read the same. Dots are 8px on a 13px pitch, five rows (3 rows, 5px dots, 8px pitch on phones). Unsolved dots are pulli at 55% scale; solved dots are full size in green, pink, or green with a pink right half when both solved, ringed by a thin ink loop at 55% opacity. A cluster is a link that jumps to its section and washes sunk on hover. Legend below in caption size.
-
-### Today
-Two columns, each a colour dot with the person's name and a two-line clamped list of what they solved since local midnight. Problem links are ink with an underline on hover.
-
-### Section header with dot strip
-A full-width toggle, 68px minimum: a chevron that rotates 90 degrees with the spring, the section name at 18px, and a tally. The tally shows your count in green-ink and your friend's in pink-ink (both muted when zero), a match count, and a 2-row strip of 6px dots (9px pitch, 30 columns) that mirrors the section so a tick lands visibly. A section you have fully solved gets a small green dot ringed with the loop colour after its name. The header sticks under the top bar while open. On phones the strip drops to a second line.
+One group per section: name, both counts, and one 7px dot per problem on an 11px pitch, 25 per row (4 rows, 6px dots on phones, with short names from `SHORT`). Unsolved dots are pulli at reduced scale; solved are full size in green, pink, or split when both, ringed by a thin ink loop. The open section has a sunk wash. A section you both finished gets a small ringed dot after its name. Pointing at a dot names the problem.
 
 ### Problem rows and check box
-A row is 60px minimum, 12px radius, hover wash sunk. Your check is a 22px square with a 1.5px ink-3 border in a 44px touch target (a visually hidden native checkbox sits over it). Checked: green fill and a white tick that draws via stroke-dashoffset; the box springs on press. The friend marker is a 10px ring that fills pink when they solved. The name is 16px 500 with an external-link glyph that fades in on hover or focus; rows you solved dim the name to ink-2. Meta shows a TUF badge (11px, bordered), difficulty and tier in ink-2; Hard is ink at 600, not coloured. A row whose friend tick just arrived live carries a pink wash until seen.
+56px minimum, 12px radius, sunk wash on hover. Your check is a 22px square in a 44px target; checked is a green fill with a drawn tick. The friend marker is a 10px ring that fills pink. Solved names dim to ink-2. Difficulty is ink-2; Hard is ink at 600. The details button shows on hover, always on phones, and stays visible when the problem has a note or Revisit date. A live friend tick carries a pink wash until seen. A finished group folds to one line, "All 6 solved".
 
-### Toast
-A dark pill (ink fill, ground text, 14px radius, large float shadow) centred above the bottom edge with an 8px dot in green or pink to say whose event it is. Springs in from 16px below, fades out at 180 ms. It rises to clear the phone bar when that is visible.
+### Dialogs, search, toast, question
+Raised surface, 16 to 20px radius, large float shadow, 300 ms rise. Search is one input over a list; the selected row has a sunk wash. The toast is an ink pill with a green or pink dot and may hold one action (Undo). The "Did you solve it?" card sits where the toast does and pushes it up.
 
-### Phone Up next bar
-Fixed 12px from the edges on screens up to 760px: raised white, rule border, 16px radius, large shadow; a 10px turmeric dot, the problem title (600, truncated), and a Next button. Hidden when the in-page Up next is in view.
+### Dot calendar
+Progress page: one dot per day, seven rows, one column per week, in the same green, pink and split-with-loop language. A day without a solve is a small pulli dot. No intensity scale: it shows whether, not how much.
 
 ### Inputs and filters
-48px tall in forms, 44px in the filter row, 10px radius, raised white, rule border. Focus turns the border ink with a 3px 12% ink halo. Invalid is a rani-pink-ink border. The search field shows a "/" kbd hint that fades on focus. Selects are native with a drawn chevron.
+48px tall in forms; filters are borderless, 40px (44px on phones), and take a sunk wash when set, 10px radius, raised white, rule border. Focus turns the border ink with a 3px 12% ink halo. Invalid is a rani-pink-ink border. Selects are native with a drawn chevron.
 
 ## Do's and Don'ts
 
@@ -279,7 +272,7 @@ Fixed 12px from the edges on screens up to 760px: raised white, rule border, 16p
 ### Don't:
 - **Don't** colour difficulty, tiers, errors or badges. Neutral ink and weight carry them.
 - **Don't** use hero progress rings, gradient fills, or a second accent hue.
-- **Don't** cast shadows on resting surfaces; only the toast, phone bar and active tab plate float.
+- **Don't** cast shadows on resting surfaces; only dialogs, the toast, the question card and the switch plate float.
 - **Don't** make check boxes round; circles are for dots.
 - **Don't** truncate map cluster labels with an ellipsis or let two clusters share the same label; add a short name to `SHORT` instead.
 - **Don't** re-render the whole list on a tick, and don't animate layout properties.

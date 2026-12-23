@@ -1,0 +1,34 @@
+// One problem, up close: who solved it and when, when it should come back, and a private note.
+import { $, esc, icon, state, mine, theirs, partnerId, nameOf, solvedAt, siteOf, openAttrs, NEW_TAB, dayName, onDay, openDialog } from './core.js';
+import { tick, markOf, setMark, revisitIn, STEPS } from './data.js';
+
+export function openDetails(id) {
+  const p = state.byId.get(id);
+  const back = document.activeElement;
+  const m = markOf(id);
+  const when = (uid) => { const t = solvedAt(uid, id); return t ? ` ${onDay(t)}` : ''; };
+  const pid = partnerId();
+  const facts = () => `<p><i class="d ${mine().has(id) ? 'm' : ''}" aria-hidden="true"></i>${mine().has(id) ? `You solved this${when(state.me.id)}` : "You haven't solved this yet"}</p>
+    ${pid ? `<p><i class="d ${theirs().has(id) ? 'p' : ''}" aria-hidden="true"></i>${esc(nameOf(pid))} ${theirs().has(id) ? `solved this${when(pid)}` : "hasn't solved this yet"}</p>` : ''}`;
+  const dlg = openDialog(`<h2 id="sheet-t" tabindex="-1" autofocus>${esc(p.title)}<span>${[p.section, p.diff || p.tier].filter(Boolean).map(esc).join(' · ')}</span></h2>
+    <div class="facts" id="d-facts">${facts()}</div>
+    ${state.marksOn ? `<fieldset class="choice"><legend>Revisit</legend><div class="seg-row" id="d-when"></div><p class="hint" id="d-next" role="status"></p></fieldset>
+      <div class="field"><label for="d-note">Note</label><textarea id="d-note" rows="4" maxlength="2000" placeholder="The idea, in your own words">${esc(m.note)}</textarea><p class="hint">Only you can see this.</p></div>` : ''}
+    <div class="sheet-acts row"><a class="btn primary" ${openAttrs(p)}>Open on ${esc(siteOf(p))}${icon('out')}${NEW_TAB}</a><button class="btn" type="button" id="d-tick"></button><button class="btn quiet" type="button" data-close>Close</button></div>`,
+  { onClose: () => { saveNote(); (back?.isConnected ? back : null)?.focus({ preventScroll: true }); } });
+  function paint() {
+    $('d-tick').textContent = mine().has(id) ? 'Untick' : 'Mark solved';
+    if (!state.marksOn) return;
+    const { revisit_on: on, stage } = markOf(id);
+    $('d-when').innerHTML = [[0, 'Off'], ...STEPS.map((d, i) => [d, d === 7 ? '1 week' : d === 21 ? '3 weeks' : d === 60 ? '2 months' : `${d} days`, i])]
+      .map(([d, label, i]) => `<label><input type="radio" name="when" value="${d}"${(on ? i === stage : !d) ? ' checked' : ''}><span>${label}</span></label>`).join('');
+    $('d-next').textContent = on ? `Comes back ${onDay(Date.parse(`${on}T00:00`))}. Each time you remember it, the gap grows.` : 'Pick when this should come back, so you don’t forget it.';
+  }
+  const saveNote = () => { const note = $('d-note')?.value.trim(); if (note !== undefined && note !== markOf(id).note) setMark(id, { note }); };
+  paint();
+  dlg.onchange = (e) => {
+    if (e.target.name === 'when') { const d = +e.target.value; revisitIn(id, d, Math.max(0, STEPS.indexOf(d))); paint(); $('d-when').querySelector(':checked').focus(); }
+    if (e.target.id === 'd-note') saveNote();
+  };
+  $('d-tick').onclick = () => { tick(id, !mine().has(id)); $('d-facts').innerHTML = facts(); paint(); };
+}

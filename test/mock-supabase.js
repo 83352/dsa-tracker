@@ -5,6 +5,7 @@
 //   solo    no friends or requests yet
 //   many    50 friends (the limit) and 12 requests
 //   slow    data loads take 1.5 s (loading state)
+//   offline nothing loads or saves (window.__offline = true does it later); nomarks = the notes table isn't there yet
 //   fail    loading progress fails (error state); window.__failNext = true fails the next write
 //   rich    lots of progress for me and one friend (realistic screenshots); full = both finished A2Z
 // Add friend: "nobody" is unknown, "full" has 50 friends. Email code: 123456. Password for deleting: "right".
@@ -32,6 +33,7 @@ const db = {
   ].map((r, i) => ({ ...r, done_at: new Date(Date.now() - (i + 1) * 3600e3 * (i < 2 ? 1 : 30)).toISOString() })),
   leetcode_links: [{ user_id: PARTNER, username: 'partner_lc', checked_at: new Date(Date.now() - 6 * 60000).toISOString() }],
   gfg_links: [],
+  problem_marks: [],
 };
 if (flags.has('rich')) {
   // both finished the patterns; Teja is further into the sheet; a few solves today
@@ -41,6 +43,13 @@ if (flags.has('rich')) {
     .forEach((id, i) => db.progress.push({ user_id: ME, problem_id: id, done_at: new Date(Date.now() - (i < 3 ? i * 1800e3 + 600e3 : (8 - i) * day)).toISOString() }));
   ['tuf-count-all-digits-of-a-number', 'tuf-count-number-of-odd-digits-in-a-number']
     .forEach((id, i) => db.progress.push({ user_id: PARTNER, problem_id: id, done_at: new Date(Date.now() - (i ? 2 : 5) * 3600e3).toISOString() }));
+}
+if (flags.has('rich')) {
+  // a believable last few weeks on the Progress page
+  const more = ['majority-element', 'maximum-subarray', 'next-permutation', 'rotate-array', 'move-zeroes', '3sum', 'binary-search', 'sort-colors', 'valid-anagram', 'missing-number', 'single-number', 'pascals-triangle', 'jump-game', 'merge-intervals'];
+  more.forEach((id, i) => { if (i % 4 !== 3) db.progress.push({ user_id: ME, problem_id: id, done_at: new Date(Date.now() - (i * 5 + 9) * 86400e3).toISOString() }); if (i % 3 !== 1) db.progress.push({ user_id: PARTNER, problem_id: id, done_at: new Date(Date.now() - (i * 6 + 3) * 86400e3).toISOString() }); });
+  const on = (n) => new Date(Date.now() + n * 86400e3).toLocaleDateString('en-CA');
+  db.problem_marks = [{ user_id: ME, problem_id: 'next-permutation', note: 'From the right, find the first dip. Swap it with the next bigger number, then reverse the tail.', revisit_on: on(0), stage: 1 }, { user_id: ME, problem_id: 'two-sum', note: '', revisit_on: on(0), stage: 0 }, { user_id: ME, problem_id: '3sum', note: 'Sort, fix one, two pointers. Skip repeats.', revisit_on: on(4), stage: 0 }];
 }
 if (flags.has('full')) {
   const sheet = (await (await fetch('data/problems.json')).json()).sheets.find((s) => s.key === 'a2z');
@@ -52,23 +61,30 @@ window.__channels = () => channels.map((c) => c.topic);
 const emit = (_t, type, row) => channels.filter((c) => c.topic === `progress:${row.user_id}`)
   .forEach((c) => c.cb({ payload: { [type === 'DELETE' ? 'del' : 'add']: [{ id: row.problem_id, at: row.done_at }] } }));
 
-const failed = () => { if (!window.__failNext) return null; window.__failNext = false; return { data: null, error: { message: 'simulated failure' } }; };
+const failed = () => { if (!window.__failNext) return null; window.__failNext = false; return { data: null, error: { code: '42501', message: 'simulated failure' } }; };
 function query(table) {
   let rows = (r) => true, one = false, op = null, arg = null;
   const and = (f) => { const g = rows; rows = (r) => g(r) && f(r); return q; };
   const run = async () => {
     if (op) {
       await wait(120);
+      if (window.__offline) return { error: { message: 'TypeError: Failed to fetch', code: '' } };
+      window.__writes = (window.__writes || 0) + 1;
       const f = failed(); if (f) return f;
       if (op === 'update') { if (/admin/i.test(arg.display_name || '')) return { error: { message: "That name isn't allowed." } }; db[table].filter(rows).forEach((r) => Object.assign(r, arg)); }
       if (op === 'delete') db[table] = db[table].filter((r) => !rows(r));
       if (op === 'upsert') {
-        const same = (r) => r.user_id === arg.user_id && r.problem_id === arg.problem_id;
-        if (!db[table].some(same)) db[table].push({ ...arg, done_at: new Date().toISOString() });
+        for (const a of [arg].flat()) {
+          const old = db[table].find((r) => r.user_id === a.user_id && r.problem_id === a.problem_id);
+          if (old && table === 'problem_marks') Object.assign(old, a);
+          if (!old) db[table].push(table === 'progress' ? { ...a, done_at: new Date().toISOString() } : { ...a });
+        }
       }
       return { error: null };
     }
     await delay();
+    if (window.__offline || flags.has('offline')) return { data: null, error: { message: 'TypeError: Failed to fetch', code: '' } };
+    if (flags.has('nomarks') && table === 'problem_marks') return { data: null, error: { code: 'PGRST205', message: 'no such table' } };
     if (flags.has('fail') && table === 'progress') return { data: null, error: { message: 'simulated network error' } };
     const out = db[table].filter(rows).slice(0, 1000).map((r) => ({ ...r }));
     return { data: one ? out[0] || null : out, error: null };
@@ -185,7 +201,7 @@ export function createClient() {
       async getSession() { return { data: { session: { access_token: 'dev-token' } } }; },
     },
     from: query,
-    async rpc(name, args) { await wait(150); return failed() || { data: RPC[name](args), error: null }; },
+    async rpc(name, args) { await wait(150); if (window.__offline || flags.has('offline')) return { data: null, error: { message: 'TypeError: Failed to fetch' } }; return failed() || { data: RPC[name](args), error: null }; },
     realtime: { async setAuth() {} },
     channel(topic) { const ch = { topic, on(_t, _f, cb) { ch.cb = cb; return ch; }, subscribe() { channels.push(ch); return ch; } }; return ch; },
     removeChannel(ch) { channels = channels.filter((c) => c !== ch); },

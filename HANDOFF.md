@@ -1,27 +1,26 @@
-# HANDOFF: DSA Mates / DSA Tracker (2026-12-22)
+# HANDOFF: DSA Mates (2026-12-22)
 
 ## State
-- **Live:** https://dsamates.vercel.app (Vercel project `dsamates`, deployed from branch `public`). Sign-up is closed (`signup_cap` = 2, no Turnstile key).
-- **Live database migrated** (as two migrations, `public_1_problems` and `public_2_friends`) and all four Edge Functions deployed with the new key style, so the end-of-2026 key deadline is handled.
-- **Old site still up:** dsa.tejam.tech, same database. Changing your display name there no longer works; ticks do.
-- Backup of the data before the change: `backup/2026-12-22-live.json` (git ignores it).
+- **V2 is built on branch `v2`, uncommitted, not published.** What and why: `docs/V2.md`. Live database untouched by V2.
+- **Live now:** the first public version at https://dsamates.vercel.app (branch `public`), sign-up closed (`signup_cap` = 2). Old site still up at dsa.tejam.tech, same database.
+- LeetCode/GfG background sync confirmed running on the live database.
 
-## Checked live
-- Privacy rules by rolled-back impersonation: friend sees ticks and hears live ones; stranger, pending request and signed-out see nothing. Functions refuse signed-out callers.
-- Not tested: signed-in use of the new address, live ticks between two devices, Turnstile, Resend, service worker.
+## V2 in short
+Up next leads the page, dot map is the section picker, search (/ or Ctrl K), offline use with a send queue, notes + Revisit, Progress page, undo/skip, theme choice, phone tab bar, home page, link preview image, installable.
+
+## Tested
+- Mock backend: tick/undo/refuse/offline/resend, notes, Revisit, prompt, filters, keyboard, sign-out, empty/full/slow/error states; 320 to 1280 px; light and dark; contrast.
+- Built site under the real headers in Chrome: installs, opens with the server dead. Database tests (PGlite) and function tests pass.
+- **Not tested:** signed in on the live address, live ticks between two devices, real phones, Turnstile, Resend.
 
 ## Next steps
-1. Both people sign in at the new address, check ticks, reinstall the app. Reconnect GfG once (Change, then Save); this also re-ticks solved problems unticked by hand.
-2. Then, with Teja's yes: drop the old site (container, Traefik route, DNS, `ORIGINS`, `SITE_DATA`) and take `progress` out of `supabase_realtime`. Merge `public` into `main`.
-3. `/security-review`, cap 25 for a week, then 1,000.
+1. With Teja's yes: commit, apply `20261223_marks.sql`, merge `v2` into `public`, push, deploy production from `public` (`docs/DEPLOY.md`).
+2. Both people sign in at the new address, check ticks, reinstall the app, reconnect GfG once (Change, then Save; this re-ticks solved problems unticked by hand).
+3. With Teja's yes: drop the old site and take `progress` out of `supabase_realtime`; merge into `main`; `/security-review`; cap 25, then 1,000.
 
 ## Watch out
-- **Don't push `main` before that merge:** Vercel treats `main` as production and would put the old code on dsamates.vercel.app. Pushing `public` only makes a preview; deploy production with the Vercel connector (`create_deployment`, ref `public`).
-- The GitHub repo is PUBLIC (older notes said private). It shows the server IP and Teja's commit email; no keys.
+- **Don't push `main` before that merge:** Vercel treats it as production.
+- The GitHub repo is PUBLIC: it shows the server IP and Teja's commit email; no keys.
 
-## Teja does (about 20 min, before strangers join)
-- Cloudflare Turnstile widget; Resend account + DNS on tejam.tech; contact address for `privacy.html`; check age and privacy rules.
-- Supabase Auth: turn off "Allow new users to sign up". Leave the Email provider ON, or password sign-in stops.
-
-## Key files
-`app.js`, `social.js`, `supabase/migrations/20261222_public.sql`, `supabase/functions/`, `docs/DEPLOY.md`, `docs/ARCHITECTURE.md`, `test/`.
+## Teja does before strangers join
+Turnstile widget; Resend + DNS; contact address in `privacy.html`; age/privacy rules; Supabase Auth "Allow new users to sign up" off (leave the Email provider ON).

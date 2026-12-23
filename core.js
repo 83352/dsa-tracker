@@ -1,0 +1,191 @@
+// Shared by every page of the app: the database client, what's in memory, motion, toasts and dialogs.
+import { createClient } from './vendor/supabase-js-2.120.0.js'; // self-hosted: some networks block cdn.jsdelivr.net
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+
+export const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+export const $ = (id) => document.getElementById(id);
+export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const icon = (name, cls = 'icon') => `<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+// localStorage can be full, blocked or hold something unreadable. None of that may break the app.
+export const store = {
+  get(key, fallback = null) { try { const v = localStorage.getItem(key); return v === null ? fallback : JSON.parse(v); } catch { return fallback; } },
+  set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } },
+  text(key) { try { return localStorage.getItem(key); } catch { return null; } },
+  setText(key, value) { try { localStorage.setItem(key, value); } catch { /* kept for this visit only */ } },
+  drop(key) { try { localStorage.removeItem(key); } catch { /* nothing to remove */ } },
+};
+
+export const state = {
+  data: null,            // { sheets: [{ key, name, items, groups }] }
+  byId: new Map(),       // problem id -> problem (first sheet that has it)
+  me: null,              // auth user
+  profile: null,         // my row: { id, username, display_name, discoverable }
+  people: [],            // everyone I'm connected to: { id, username, display_name, kind, solved, today } (kind: friend | received | sent | blocked)
+  compare: null,         // the friend shown in pink on the sheet
+  profiles: new Map(),   // id -> display_name (me and my friends)
+  done: new Map(),       // user_id -> Set(problem_id)
+  at: new Map(),         // `${user_id}|${problem_id}` -> time solved (ms)
+  marks: new Map(),      // problem id -> { note, revisit_on, stage } (mine only)
+  marksOn: false,        // the marks table exists on this server
+  links: { leetcode: new Map(), gfg: new Map() }, // site -> user_id -> { username, checked_at } (auto-tick)
+  sheet: store.text('sheet') || 'a2z',
+  section: store.get('section', {}), // sheet key -> index of the section on screen
+  skipped: new Set(),    // Up next suggestions turned down this visit
+  fresh: new Set(),      // friend's ticks that arrived live and haven't been seen yet
+  online: navigator.onLine,
+};
+
+// ---------- events: the data layer says what changed, pages redraw what they show ----------
+const listeners = new Map();
+export const on = (name, fn) => { listeners.set(name, [...(listeners.get(name) || []), fn]); };
+export const emit = (name, detail) => { for (const fn of listeners.get(name) || []) fn(detail); };
+
+// ---------- facts about people and problems ----------
+export const doneSet = (uid) => state.done.get(uid) || state.done.set(uid, new Set()).get(uid);
+export const mine = () => doneSet(state.me.id);
+export const partnerId = () => state.compare; // the one friend the sheet compares you with
+export const theirs = () => (state.compare ? doneSet(state.compare) : new Set());
+export const friends = () => state.people.filter((p) => p.kind === 'friend');
+export const nameOf = (id) => state.profiles.get(id) || 'Friend';
+export const atKey = (uid, pid) => `${uid}|${pid}`;
+export const solvedAt = (uid, pid) => state.at.get(atKey(uid, pid)) || 0;
+export const currentSheet = () => state.data.sheets.find((s) => s.key === state.sheet) || state.data.sheets[0];
+export const DAY = 86400e3;
+export const startOfDay = (t = Date.now()) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+// A calendar date in the person's own time zone, as the database stores it: 2026-12-22
+export const dateKey = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+export const addDays = (n, t = Date.now()) => { const d = new Date(t); d.setDate(d.getDate() + n); return d.getTime(); };
+const DATE = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
+const DATE_Y = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+export function dayName(t) {
+  const days = Math.round((startOfDay() - startOfDay(t)) / DAY);
+  if (days === 0) return 'today';
+  if (days === 1) return 'yesterday';
+  if (days === -1) return 'tomorrow';
+  return (new Date(t).getFullYear() === new Date().getFullYear() ? DATE : DATE_Y).format(t);
+}
+export const onDay = (t) => { const d = dayName(t); return /\d/.test(d) ? `on ${d}` : d; };
+
+const SITE = { GfG: 'GeeksforGeeks', C360: 'Code360', TUF: 'takeuforward' };
+export const siteOf = (p) => (p.site ? SITE[p.site] || p.site : p.tuf ? 'takeuforward' : 'LeetCode');
+// LeetCode problems use their slug as id; problems only on takeuforward carry their TUF slug.
+export const problemUrl = (p) => p.url || (p.tuf
+  ? `https://takeuforward.org/practice/dsa/${encodeURIComponent(p.tuf)}`
+  : `https://leetcode.com/problems/${p.id}/`);
+// data-open lets the app ask "Did you solve it?" when the person comes back.
+export const openAttrs = (p) => `href="${esc(problemUrl(p))}" data-open="${esc(p.id)}" target="_blank" rel="noopener"`;
+export const NEW_TAB = '<span class="sr"> (opens in a new tab)</span>';
+
+// Short labels for the map only; headings and aria-labels keep the full name.
+export const SHORT = {
+  'Beginner Problems': 'Beginner', 'Strings (Basic and Medium)': 'Strings I', 'Strings (Advanced Algo)': 'Strings II',
+  'Linked-List': 'Linked List', 'Bit Manipulation': 'Bits', 'Greedy Algorithms': 'Greedy',
+  'Sliding Window / 2 Pointer': 'Window', 'Stack / Queues': 'Stacks', 'Binary Search Trees': 'BST',
+  'Dynamic Programming': 'DP', 'Arrays & Hashing': 'Arrays', 'Two Pointers': 'Pointers', 'Sliding Window': 'Window',
+  'Heap / Priority Queue': 'Heaps', 'Advanced Graphs': 'Adv. Graphs', '1-D Dynamic Programming': '1-D DP',
+  '2-D Dynamic Programming': '2-D DP', 'Backtracking': 'Backtrack', 'Math & Geometry': 'Maths', 'Binary Trees': 'Trees',
+};
+
+// ---------- motion ----------
+const reduceMQ = matchMedia('(prefers-reduced-motion: reduce)');
+export const reduced = () => reduceMQ.matches;
+export const phoneMQ = matchMedia('(max-width: 760px)');
+export const SPRING = CSS.supports('transition-timing-function', 'linear(0, 1)')
+  ? 'linear(0, 0.034 1.3%, 0.14 2.9%, 0.31 4.9%, 0.53 7.6%, 0.74 10.7%, 0.88 14%, 0.97 17.6%, 1.02 21.6%, 1.04 26%, 1.035 31%, 1.015 38%, 1 46%, 0.996 56%, 1)'
+  : 'cubic-bezier(0.16, 1, 0.3, 1)';
+export const OUT = 'cubic-bezier(0.16, 1, 0.3, 1)';
+export const EXIT = 'cubic-bezier(0.4, 0, 1, 1)';
+
+// New content settles in from where it came from. Starts part-visible, so a slow frame never shows an empty page.
+export function enter(el, { x = 0, y = 0, duration = 260 } = {}) {
+  if (!el || document.hidden) return;
+  el.animate(reduced() ? [{ opacity: .4 }, { opacity: 1 }] : [{ opacity: .25, transform: `translate(${x}px, ${y}px)` }, { opacity: 1, transform: 'none' }],
+    { duration: reduced() ? 120 : duration, easing: OUT });
+}
+
+// A number that changed rolls in from below (or above, when it went down).
+export function setNum(el, n, roll = false) {
+  if (!el || el.textContent === String(n)) return;
+  const old = +el.textContent;
+  const known = el.textContent !== '' && !Number.isNaN(old);
+  el.textContent = n;
+  if (!roll || reduced() || !known) return;
+  el.animate([{ transform: `translateY(${n > old ? .35 : -.35}em)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: SPRING });
+}
+
+// ---------- toast: one line, sometimes with one thing to press ----------
+let toastTimer;
+export function toast(msg, { ms = 3200, who = null, action = null } = {}) {
+  const t = $('toast');
+  t.getAnimations().forEach((a) => a.cancel());
+  t.innerHTML = `${who ? `<span class="td ${who}" aria-hidden="true"></span>` : ''}<span>${esc(msg)}</span>${action ? `<button type="button">${esc(action.label)}</button>` : ''}`;
+  t.hidden = false;
+  t.animate(reduced() ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translate(-50%, 16px) scale(.96)' }, { opacity: 1, transform: 'translate(-50%, 0) scale(1)' }], { duration: 420, easing: SPRING });
+  const close = () => {
+    clearTimeout(toastTimer);
+    const out = t.animate([{ opacity: 1 }, { opacity: 0, transform: reduced() ? 'translate(-50%, 0)' : 'translate(-50%, 8px) scale(.98)' }], { duration: 180, easing: EXIT, fill: 'forwards' });
+    out.onfinish = () => { t.hidden = true; out.cancel(); };
+  };
+  const arm = () => { clearTimeout(toastTimer); toastTimer = setTimeout(close, action ? Math.max(ms, 6000) : ms); };
+  if (action) t.querySelector('button').onclick = () => { close(); action.run(); };
+  // time to reach the button: the clock stops while the pointer or focus is on it
+  t.onpointerenter = t.onfocusin = () => clearTimeout(toastTimer);
+  t.onpointerleave = t.onfocusout = arm;
+  arm();
+}
+
+export function setBusy(btn, busy, label) {
+  btn.disabled = busy;
+  btn.setAttribute('aria-busy', busy ? 'true' : 'false');
+  if (label) btn.textContent = label;
+}
+
+// ---------- dialog: centred on a laptop, a sheet you can drag down on a phone ----------
+const dlg = $('sheet');
+export function openDialog(html, { onClose = null } = {}) {
+  dlg.innerHTML = html;
+  dlg.onclick = dlg.onsubmit = dlg.onchange = null;
+  dlg.onclose = () => { dlg.onclose = null; onClose?.(); };
+  if (!dlg.open) dlg.showModal();
+  return dlg;
+}
+dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('[data-close]')) dlg.close(); });
+let drag = null;
+dlg.addEventListener('pointerdown', (e) => {
+  if (!phoneMQ.matches || e.target.closest('button, a, input, textarea, label, select') || dlg.scrollTop > 0) return;
+  drag = { y: e.clientY, t: e.timeStamp, dy: 0, id: e.pointerId };
+});
+dlg.addEventListener('pointermove', (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  drag.dy = Math.max(0, e.clientY - drag.y);
+  if (drag.dy > 6 && !dlg.hasPointerCapture(drag.id)) dlg.setPointerCapture(drag.id);
+  dlg.style.transform = `translateY(${drag.dy}px)`;
+});
+const drop = (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const { dy, t } = drag;
+  drag = null;
+  dlg.style.transform = '';
+  if (!dy) return;
+  if (e.type === 'pointerup' && (dy > 110 || dy / Math.max(1, e.timeStamp - t) > .6)) {
+    dlg.animate([{ transform: `translateY(${dy}px)` }, { transform: 'translateY(100%)' }], { duration: 200, easing: OUT }).onfinish = () => dlg.close();
+  } else dlg.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 380, easing: SPRING });
+};
+dlg.addEventListener('pointerup', drop);
+dlg.addEventListener('pointercancel', drop);
+
+// ---------- server functions ----------
+// Calls an Edge Function as the signed-in person (or nobody). Throws with the message to show.
+export async function fnCall(name, body) {
+  const { data } = await sb.auth.getSession();
+  const res = await fetch(`${SUPABASE_URL}/functions/v1/${name}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, ...(data.session ? { Authorization: `Bearer ${data.session.access_token}` } : {}) },
+    body: JSON.stringify(body),
+  }).catch(() => { throw new Error("Couldn't reach the server. Check your connection and try again."); });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(out.error || `Request failed (${res.status}).`), { field: out.field });
+  return out;
+}

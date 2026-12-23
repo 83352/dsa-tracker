@@ -4,7 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Privacy · DSA Mates</title>
+  <meta name="description" content="What DSA Mates stores about you, who can see it and how to delete it.">
+  <meta property="og:title" content="Privacy · DSA Mates">
+  <meta property="og:description" content="What DSA Mates stores about you, who can see it and how to delete it.">
+  <meta property="og:image" content="https://dsamates.vercel.app/icons/share.png">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="color-scheme" content="light dark">
+  <script src="theme.js"></script>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -16,6 +22,7 @@
     <ul>
       <li>Your username, your name, and your password in scrambled (hashed) form.</li>
       <li>The problems you ticked and when.</li>
+      <li>Notes you write on problems, and the dates you pick to revisit them.</li>
       <li>Your friends, requests, blocks, and any reports you send.</li>
       <li>Your LeetCode or GeeksforGeeks username, if you connect one.</li>
       <li>Your recovery email, if you add one. It is used only to confirm the address and reset your password.</li>
@@ -26,7 +33,7 @@
       <li>Friends you accept: your name, username, ticks and times, and connected usernames.</li>
       <li>People you send a request to: your name and username.</li>
       <li>Anyone signed in, only if you turn on “Show me in Discover”: your name, username and total solved.</li>
-      <li>Nobody else on the site can see your recovery email. The person who runs the site can access the database.</li>
+      <li>Nobody else on the site can see your notes, revisit dates or recovery email. The person who runs the site can access the database.</li>
     </ul>
     <h2>Services we use</h2>
     <ul>
@@ -38,9 +45,9 @@
     </ul>
     <p>These services may keep their own logs, such as network addresses.</p>
     <h2>In your browser</h2>
-    <p>The site keeps you signed in and remembers settings using your browser's storage.</p>
+    <p>The site uses your browser's storage to keep you signed in, remember settings, and keep a copy of your sheet, notes and compared friend's ticks so it opens without a connection. Signing out removes that copy. If you sign out with changes that haven't been sent yet, those changes stay on the device until you sign in again.</p>
     <h2>Deleting your data</h2>
-    <p>Settings → Delete account removes your account, ticks, friends and connected usernames straight away. A report you sent stays, without your name on it.</p>
+    <p>Settings → Delete account removes your account, ticks, notes, friends and connected usernames straight away. A report you sent stays, without your name on it.</p>
     <h2>Contact</h2>
     <p id="contact-missing">Contact address to be added before sign-up opens.</p>
     <p>Last updated 22 December 2026.</p>

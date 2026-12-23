@@ -17,7 +17,7 @@ Tick your own solves, add friends, and see theirs appear live.
 
 <br>
 
-<img src="docs/screenshots/desktop-light.png" alt="DSA Mates home: your count and a friend's, the Up next card and the dot map of every section" width="900">
+<img src="docs/screenshots/sheet-light.png" alt="The sheet: the dot map of every section on the left, the next problem and the open section on the right" width="900">
 
 </div>
 
@@ -25,27 +25,35 @@ Tick your own solves, add friends, and see theirs appear live.
 
 Both sheets in one place: all **453** problems of Striver's A2Z and the **250** of NeetCode 250. The **134** problems that appear in both share a single tick: solve Two Sum once and it counts on both sheets.
 
-- **You and a friend, side by side.** Green is you, pink is the friend you pick. Every row, section header and the overview map show both at once. A dot gets a ring when you've both solved it.
-- **Friends.** Add up to 50 by username or invite link. Only friends you accept can see which problems you solved.
-- **Discover.** Find people who chose to be listed. It shows their name and total solved, nothing else, and you are not listed unless you turn it on.
-- **Up next.** The first unsolved problem in the section you last worked in, with *Open problem* and *Mark solved* one click away. On phones it docks to the bottom of the screen.
-- **Live sync.** Ticks save instantly and show up on your friend's screen as they happen (Supabase Realtime).
-- **Auto-tick from LeetCode and GeeksforGeeks.** Link your username on either site and solved problems tick themselves, every 15 minutes and whenever the app opens. Unticking something by hand sticks. Code360 keeps solved lists private, so its few problems are ticked by hand.
-- **"Did you solve it?"** Open a problem and come back, and the app asks: Solved, Didn’t solve, or Visit and check. That covers the sites that can't auto-tick.
-- **Today.** Your and your friend's solves since midnight, so a day's work is visible at a glance.
-- **Find anything.** Search (press <kbd>/</kbd>), filter by difficulty, or by status: not done by me, done by me, friend done but not me, done by both. *Free links only* hides problems that need a paid subscription.
-- **Installable.** Add it to your home screen; it caches itself to open without a connection and follows the system light/dark theme.
+**Working through the sheet**
+- **Up next.** The first unsolved problem in the section you last worked in leads the page, with *Open problem*, *Mark solved* and *Skip*.
+- **The dot map.** One dot per problem, and the way around: pick a section to open it. A dot gets a ring when you've both solved it.
+- **Search.** <kbd>/</kbd> or <kbd>Ctrl K</kbd> finds any problem, friend or page. <kbd>j</kbd> <kbd>k</kbd> move, <kbd>x</kbd> ticks, <kbd>o</kbd> opens, <kbd>e</kbd> shows details, <kbd>[</kbd> <kbd>]</kbd> change section.
+- **"Did you solve it?"** Open a problem and come back, and the app asks: Solved, Solved with help, or Not yet.
+- **Auto-tick.** Link your LeetCode or GeeksforGeeks username and solved problems tick themselves, every 15 minutes and whenever the app opens. Unticking by hand sticks.
+
+**Remembering it**
+- **Notes and Revisit.** Write a private note on any problem and pick when it should come back: 3 days, a week, 3 weeks or 2 months. Each time you still remember it, the gap grows.
+- **Progress.** A calendar of the last weeks for you and your friend, what you solved each day, and roughly when you'd finish.
+
+**With friends**
+- **Side by side.** Green is you, pink is the friend you pick. Their ticks appear live.
+- **Private by default.** Add up to 50 friends by username or invite link. Only friends you accept see which problems you solved; notes are never shared. *Discover* lists only people who turn it on.
+
+**Anywhere**
+- **Works offline.** The sheet opens from a saved copy, and ticks made offline are sent when the connection returns.
+- **Installable**, with light, dark or system theme.
 
 Problems open on LeetCode. A2Z problems with no LeetCode version open on GeeksforGeeks (**GfG**) where it has the same problem, because GfG solves can tick themselves; the 17 it lacks open on takeuforward (**TUF**). Problems that are paid-only on LeetCode, or that need TUF+ to submit on takeuforward, open a free copy instead: on GeeksforGeeks (**GfG**) or Code360 (**C360**). Six have no free copy anywhere and are marked **TUF+** (they need a TUF+ subscription); *Free links only* hides them.
 
 <table>
   <tr>
-    <td width="68%"><img src="docs/screenshots/friends.png" alt="Friends page: add by username, requests, and each friend's total solved"></td>
-    <td width="32%"><img src="docs/screenshots/mobile-dark-list.png" alt="The same list on a phone in dark mode, with the Up next bar docked at the bottom"></td>
+    <td width="68%"><img src="docs/screenshots/progress.png" alt="Progress page: problems due to revisit and a dot calendar for both people"></td>
+    <td width="32%"><img src="docs/screenshots/phone.png" alt="The sheet on a phone, with pages in a bar at the bottom"></td>
   </tr>
   <tr>
-    <td width="68%"><img src="docs/screenshots/desktop-dark.png" alt="Home screen in dark mode"></td>
-    <td width="32%"><img src="docs/screenshots/mobile-light.png" alt="Home screen on a phone in light mode"></td>
+    <td width="68%"><img src="docs/screenshots/sheet-dark.png" alt="The sheet in dark mode"></td>
+    <td width="32%"><img src="docs/screenshots/friends.png" alt="Friends page: requests, friends and invite link"></td>
   </tr>
 </table>
 
@@ -77,16 +85,23 @@ Open <http://localhost:5500/dev.html?rich> for a populated demo with no backend,
 | `?solo` | No friends yet |
 | `?slow` | Every request takes 1.5 s: loading states |
 | `?fail` | Loading progress fails: the error screen |
+| `?offline` | Nothing loads or saves; opens from the saved copy |
+| `?nomarks` | The notes table is missing: notes and Revisit are hidden |
 
 In the browser console, `__partner('two-sum')` simulates a live tick from the friend on your sheet, and `__failNext = true` makes the next save fail.
 
 ## How it's built
 
-Plain HTML, CSS and ES modules (`index.html`, `style.css`, `app.js`), served as static files. Supabase provides auth, the Postgres tables, row-level security and realtime; four small Edge Functions handle sign-up, auto-tick, password recovery and account deletion. supabase-js is self-hosted in `vendor/` because some networks block the CDN.
+Plain HTML, CSS and ES modules (no framework, no bundler), served as static files. Supabase provides auth, the Postgres tables, row-level security and realtime; four small Edge Functions handle sign-up, auto-tick, password recovery and account deletion. supabase-js is self-hosted in `vendor/` because some networks block the CDN.
 
 ```
-app.js, style.css, index.html   the client: sheet, sign-in, sync
-social.js                       Friends, Discover and Settings
+index.html, style.css           markup and styles
+app.js                          sign-in, page routing, start-up
+core.js, data.js                shared state and helpers; loading, saving, offline queue, live ticks
+sheet.js, details.js            the sheet page; one problem up close (note, Revisit)
+palette.js, progress.js         search; the Progress page
+social.js, links.js             Friends, Discover, Settings; auto-tick connections
+home.js, theme.js, boot.js      signed-out home; light/dark; what to show if the app fails to load
 data/problems.json              both sheets, generated from raw/ by scripts/build-data.mjs
 supabase/schema.sql             the original two-person tables
 supabase/migrations/            what the public version changes on top

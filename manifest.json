@@ -1,7 +1,7 @@
 {
   "name": "DSA Mates",
   "short_name": "DSA Mates",
-  "description": "Striver's A2Z and NeetCode 250 as one checklist you tick off with friends.",
+  "description": "Tick off Striver's A2Z and NeetCode 250 with a friend. When one of you solves a problem, the other sees it live.",
   "id": "/",
   "start_url": "/",
   "scope": "/",
@@ -27,6 +27,42 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "lang": "en",
+  "categories": [
+    "education",
+    "productivity"
+  ],
+  "launch_handler": {
+    "client_mode": "navigate-existing"
+  },
+  "shortcuts": [
+    {
+      "name": "Friends",
+      "url": "/#friends",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "icons/shot-wide.png",
+      "sizes": "2560x1640",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "The sheet, with you and a friend side by side"
+    },
+    {
+      "src": "icons/shot-narrow.png",
+      "sizes": "780x1688",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "The sheet on a phone"
     }
   ]
 }

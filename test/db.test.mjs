@@ -32,6 +32,7 @@ await db.exec(base);
 await db.exec(`insert into profiles (id, display_name) values ('${U.teja}', 'Teja'), ('${U.pat}', 'Pat');
   insert into progress (user_id, problem_id) values ('${U.teja}', 'two-sum'), ('${U.pat}', 'two-sum'), ('${U.pat}', 'jump-game');`);
 await db.exec(fs.readFileSync('supabase/migrations/20261222_public.sql', 'utf8').replace('--@@problems@@', fs.readFileSync('supabase/problems.sql', 'utf8')));
+await db.exec(fs.readFileSync('supabase/migrations/20261223_marks.sql', 'utf8'));
 
 let bad = 0;
 const ok = (name, got, want) => {
@@ -56,6 +57,20 @@ const accept = (who, whom) => val(who, `select accept_friend('${U[whom]}')`);
 
 // existing pair keeps working
 ok('existing pair are friends', await sees('teja', 'pat'), 2);
+
+// notes and Revisit dates are private, even from friends
+ok('they are friends at this point', (await sees('pat', 'teja')) > 0, true);
+ok('own note saves', (await as('teja', `insert into problem_marks (user_id, problem_id, note, revisit_on) values ('${U.teja}', 'two-sum', 'hash map', '2027-01-01') on conflict (user_id, problem_id) do update set note = excluded.note returning note`))[0]?.note, 'hash map');
+ok('own note readable', await val('teja', 'select note from problem_marks'), 'hash map');
+ok('a friend cannot read it', (await as('pat', 'select * from problem_marks')).length, 0);
+ok('a stranger cannot read it', (await as('eve', 'select * from problem_marks')).length, 0);
+await denied('signed out cannot read notes', 'anon', 'select * from problem_marks');
+await denied('no notes for someone else', 'pat', `insert into problem_marks (user_id, problem_id, note) values ('${U.teja}', 'jump-game', 'x')`);
+ok('a friend cannot change it', (await as('pat', `update problem_marks set note = 'x' returning 1`)).length, 0);
+ok('a friend cannot delete it', (await as('pat', 'delete from problem_marks returning 1')).length, 0);
+await denied('unknown problem refused', 'teja', `insert into problem_marks (user_id, problem_id) values ('${U.teja}', 'no-such-problem')`);
+await denied('note length capped', 'teja', `update problem_marks set note = repeat('x', 2001)`);
+
 ok('usernames filled in', await val('teja', `select username from profiles where id = '${U.pat}'`), 'pat');
 ok('old site: reads names', (await as('teja', 'select id, display_name from profiles')).length, 2);
 
@@ -147,7 +162,7 @@ ok('own recovery email readable', await val('pat', 'select email from recovery_e
 ok('not by others', (await as('teja', 'select email from recovery_emails')).length, 0);
 await denied('code hash is private', 'pat', 'select code_hash from recovery_emails');
 await db.exec(`delete from auth.users where id = '${U.teja}'`);
-ok('deleting an account removes its data', (await db.query(`select (select count(*) from progress where user_id = '${U.teja}')::int + (select count(*) from profiles where id = '${U.teja}')::int + (select count(*) from friendships where '${U.teja}' in (a, b))::int as n`)).rows[0].n, 0);
+ok('deleting an account removes its data', (await db.query(`select (select count(*) from progress where user_id = '${U.teja}')::int + (select count(*) from profiles where id = '${U.teja}')::int + (select count(*) from problem_marks where user_id = '${U.teja}')::int + (select count(*) from friendships where '${U.teja}' in (a, b))::int as n`)).rows[0].n, 0);
 
 console.log(bad ? `\n${bad} FAILED` : '\nall passed');
 process.exit(bad ? 1 : 0);
