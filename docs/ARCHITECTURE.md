@@ -31,7 +31,7 @@ A2Z problems without a LeetCode version have no difficulty, only takeuforward's 
 
 ## Database
 
-[`supabase/schema.sql`](../supabase/schema.sql) is the original two-person database; [`supabase/migrations/20261222_public.sql`](../supabase/migrations/20261222_public.sql) turns it into the public one; [`20261223_marks.sql`](../supabase/migrations/20261223_marks.sql) adds notes and Revisit. The app hides both if that table is missing.
+[`supabase/schema.sql`](../supabase/schema.sql) is the original two-person database; [`supabase/migrations/20261222_public.sql`](../supabase/migrations/20261222_public.sql) turns it into the public one; [`20261223_marks.sql`](../supabase/migrations/20261223_marks.sql) adds notes and Revisit; [`20261224_listed_by_default.sql`](../supabase/migrations/20261224_listed_by_default.sql) lists new accounts in Discover. The app hides both if that table is missing.
 
 | Table | Holds | Written by |
 | --- | --- | --- |

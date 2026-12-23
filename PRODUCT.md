@@ -32,7 +32,7 @@ It is a side-by-side ledger, not a social leaderboard: every row shows you and o
 ## Capabilities and Constraints
 
 - Username + password sign-in; optional recovery email; sign-up through the `signup` Edge Function with a human check and an account cap (25 in beta, then 1,000).
-- Up to 50 friends. Progress is visible to accepted friends only. Discover is opt-in and shows name, username and total solved. Block and report exist everywhere a stranger can appear.
+- Up to 50 friends. Progress is visible to accepted friends only. Discover lists new accounts by default (changed from opt-in 2026-12-23, Teja's call), shows only name, username and total solved, and can be turned off in Settings; sign-up says so. Block and report exist everywhere a stranger can appear.
 - Search across problems, friends and pages. Filters: difficulty, status (todo / mine / friend-not-me / both / with a note), free links only.
 - Progress page: Revisit list, dot calendar, day-by-day list, finish estimate from your own pace.
 - Plain static HTML/CSS/ES modules, no build step, no heavy dependencies; supabase-js self-hosted in `vendor/` (some networks block jsdelivr). `config.js` and `data/problems.json` are not edited by hand.

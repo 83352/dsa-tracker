@@ -112,7 +112,7 @@ export function initSocial() {
     if (!el) return;
     if (found.error) { el.innerHTML = `<div class="empty"><p class="empty-t">Couldn't load people</p><p>${esc(found.error)}</p><button class="btn" type="button" data-act="retry">Try again</button></div>`; return; }
     if (!found.rows.length) {
-      el.innerHTML = found.busy ? '<p class="note">Looking…</p>' : `<div class="empty"><p class="empty-t">${found.q ? 'No one found' : 'No one is listed yet'}</p><p>${found.q ? "Only people who chose to be listed show up here. If you know someone's username, add them from Your friends." : 'Be the first: turn on “Show me in Discover”.'}</p></div>`;
+      el.innerHTML = found.busy ? '<p class="note">Looking…</p>' : `<div class="empty"><p class="empty-t">${found.q ? 'No one found' : 'No one else is listed yet'}</p><p>${found.q ? "People can turn off being listed, and you don't show up in your own search. If you know someone's username, add them from Your friends." : state.profile.discoverable ? "You're listed, so others can find you. You don't see yourself here." : 'Other people show up here once they are listed.'}</p></div>`;
       return;
     }
     el.innerHTML = `<ul class="plist">${found.rows.map((p) => row(p, `${p.solved} solved`, ACTION[p.kind](p) + more(p))).join('')}</ul>${found.more ? '<button class="btn wide" type="button" data-act="next-page">Show more</button>' : ''}`;
@@ -200,7 +200,7 @@ export function initSocial() {
     if (el) setBusy(el, true);
     try {
       if (what === 'ask') toast((await add(p.username, p.display_name)).text);
-      if (what === 'list-me') { await setListed(true); renderListed(); toast("You're listed in Discover. Turn it off in Settings."); }
+      if (what === 'list-me') { await setListed(true); renderListed(); renderResults(); toast("You're listed in Discover. Turn it off in Settings."); }
       if (what === 'accept') {
         const r = await rpc('accept_friend', { p_user: id });
         if (r === 'accepted') { const f = found.rows.find((x) => x.id === id); if (f) f.kind = 'friend'; }

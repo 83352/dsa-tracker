@@ -10,7 +10,7 @@ Site on Vercel, everything else on Supabase (project `dsa-tracker`, region `ap-s
 4. Deploy the four Edge Functions, each together with `_shared/kit.ts` and with JWT verification off (they check the caller themselves).
 5. Both existing accounts sign in on the new address and check their ticks.
 6. Remove the old site: container, Traefik route, DNS record, its entry in `ORIGINS`, and `alter publication supabase_realtime drop table public.progress`. **Must happen before strangers can join**, because that feed leaks unticks.
-7. Set the cap: `update public.app_config set value = '25' where key = 'signup_cap'`; later `'1000'`.
+7. Set `SIGNUP_OPEN = true` in `config.js` and deploy, then set the cap: `update public.app_config set value = '25' where key = 'signup_cap'`; later `'1000'`.
 
 ## Keys (set by hand, never in git)
 
@@ -18,7 +18,7 @@ Site on Vercel, everything else on Supabase (project `dsa-tracker`, region `ap-s
 | --- | --- | --- |
 | Supabase, Edge Function secrets | `TURNSTILE_SECRET` | Cloudflare Turnstile widget. Without it sign-up answers "not open yet" |
 | Supabase, Edge Function secrets | `RESEND_API_KEY` | Resend, after verifying the sending domain. Without it recovery emails are off |
-| `config.js` | `TURNSTILE_KEY` | The widget's public site key |
+| `config.js` | `TURNSTILE_KEY` (used once `SIGNUP_OPEN` is true) | The widget's public site key |
 
 Also turn off "Allow new users to sign up" in Supabase Auth settings (accounts are made by the `signup` function). Leave the Email provider on: password sign-in needs it. Put a contact address in `privacy.html`.
 

@@ -33,6 +33,7 @@ await db.exec(`insert into profiles (id, display_name) values ('${U.teja}', 'Tej
   insert into progress (user_id, problem_id) values ('${U.teja}', 'two-sum'), ('${U.pat}', 'two-sum'), ('${U.pat}', 'jump-game');`);
 await db.exec(fs.readFileSync('supabase/migrations/20261222_public.sql', 'utf8').replace('--@@problems@@', fs.readFileSync('supabase/problems.sql', 'utf8')));
 await db.exec(fs.readFileSync('supabase/migrations/20261223_marks.sql', 'utf8'));
+await db.exec(fs.readFileSync('supabase/migrations/20261224_listed_by_default.sql', 'utf8'));
 
 let bad = 0;
 const ok = (name, got, want) => {
@@ -125,10 +126,10 @@ ok('bad topic refused', (await as('dev', 'select 1 from realtime.messages', { to
 
 // discover
 const found = async (who, q = '') => (await as(who, `select username, kind from discover('${q}')`)).map((r) => r.username);
-ok('nobody listed by default', await found('dev'), []);
+ok('old accounts stay unlisted, new ones are listed, never yourself', [(await found('dev')).sort(), (await found('cara')).includes('cara')], [['cara', 'eve'], false]);
 await as('teja', `update profiles set discoverable = true where id = '${U.teja}'`);
-await as('cara', `update profiles set discoverable = true where id = '${U.cara}'`);
-ok('opted-in people listed', (await found('dev')).sort(), ['cara', 'teja']);
+await as('eve', `update profiles set discoverable = false where id = '${U.eve}'`);
+ok('people can list and unlist themselves', (await found('dev')).sort(), ['cara', 'teja']);
 ok('search', await found('dev', 'TEJ'), ['teja']);
 ok('wildcards are literal', await found('dev', '%'), []);
 

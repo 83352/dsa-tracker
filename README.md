@@ -38,7 +38,7 @@ Both sheets in one place: all **453** problems of Striver's A2Z and the **250** 
 
 **With friends**
 - **Side by side.** Green is you, pink is the friend you pick. Compare several at once (up to 6 on a computer, 4 on a phone): the brighter the pink, the more of them solved it, and each row shows who. Their ticks appear live. A line under the map shows which other friends solved something today.
-- **Private by default.** Add up to 50 friends by username or invite link. Only friends you accept see which problems you solved; notes are never shared. *Discover* lists only people who turn it on.
+- **Private by default.** Add up to 50 friends by username or invite link. Only friends you accept see which problems you solved; notes are never shared. *Discover* shows others your name, username and total solved; you can turn it off.
 
 **Anywhere**
 - **Works offline.** The sheet opens from a saved copy, and ticks made offline are sent when the connection returns.
