@@ -1,8 +1,9 @@
-# HANDOFF: DSA Mates (2026-12-22)
+# HANDOFF: DSA Mates (2026-12-23)
 
 ## State
-- **V2 is built on branch `v2`, uncommitted, not published.** What and why: `docs/V2.md`. Live database untouched by V2.
-- **Live now:** the first public version at https://dsamates.vercel.app (branch `public`), sign-up closed (`signup_cap` = 2). Old site still up at dsa.tejam.tech, same database.
+- **V2 is live since 2026-12-23** at https://dsamates.vercel.app (branch `public`, commit a3b2281; `v2` is the same). What and why: `docs/V2.md`.
+- `20261223_marks.sql` is applied to the live database; checked there that a friend can't read notes and still sees ticks.
+- Sign-up closed (`signup_cap` = 2). Old site still up at dsa.tejam.tech, same database.
 - LeetCode/GfG background sync confirmed running on the live database.
 
 ## V2 in short
@@ -11,12 +12,12 @@ Up next leads the page, dot map is the section picker, search (/ or Ctrl K), off
 ## Tested
 - Mock backend: tick/undo/refuse/offline/resend, notes, Revisit, prompt, filters, keyboard, sign-out, empty/full/slow/error states; 320 to 1280 px; light and dark; contrast.
 - Built site under the real headers in Chrome: installs, opens with the server dead. Database tests (PGlite) and function tests pass.
+- Live site in Chrome: installable, service worker active, opens offline, files match the build. (The Claude Browser pane can't register its service worker; ignore that error.)
 - **Not tested:** signed in on the live address, live ticks between two devices, real phones, Turnstile, Resend.
 
 ## Next steps
-1. With Teja's yes: commit, apply `20261223_marks.sql`, merge `v2` into `public`, push, deploy production from `public` (`docs/DEPLOY.md`).
-2. Both people sign in at the new address, check ticks, reinstall the app, reconnect GfG once (Change, then Save; this re-ticks solved problems unticked by hand).
-3. With Teja's yes: drop the old site and take `progress` out of `supabase_realtime`; merge into `main`; `/security-review`; cap 25, then 1,000.
+1. Both people sign in at the new address, check ticks, reinstall the app, reconnect GfG once (Change, then Save; this re-ticks solved problems unticked by hand).
+2. With Teja's yes: drop the old site and take `progress` out of `supabase_realtime`; merge into `main`; `/security-review`; cap 25, then 1,000.
 
 ## Watch out
 - **Don't push `main` before that merge:** Vercel treats it as production.

@@ -22,7 +22,7 @@ Site on Vercel, everything else on Supabase (project `dsa-tracker`, region `ap-s
 
 Also turn off "Allow new users to sign up" in Supabase Auth settings (accounts are made by the `signup` function). Leave the Email provider on: password sign-in needs it. Put a contact address in `privacy.html`.
 
-## Publishing V2 (branch `v2`)
+## Publishing V2 (done 2026-12-23)
 
 1. Apply `supabase/migrations/20261223_marks.sql` (adds one table, changes nothing else).
 2. Merge `v2` into `public`, push, deploy production from `public`.
