@@ -31,7 +31,7 @@ export const state = {
   marksOn: false,        // the marks table exists on this server
   links: { leetcode: new Map(), gfg: new Map() }, // site -> user_id -> { username, checked_at } (auto-tick)
   sheet: store.text('sheet') || 'a2z',
-  section: store.get('section', {}), // sheet key -> index of the section on screen
+  open: store.get('open') && new Set(store.get('open')), // sections unfolded on the sheet, as `sheet::section` (null = never chosen)
   skipped: new Set(),    // Up next suggestions turned down this visit
   fresh: new Set(),      // friend's ticks that arrived live and haven't been seen yet
   online: navigator.onLine,

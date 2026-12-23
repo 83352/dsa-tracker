@@ -159,42 +159,43 @@
     <header class="top">
       <div class="top-inner">
         <a class="wordmark" href="/" data-page=""><svg class="wm-mark" aria-hidden="true"><use href="#i-mark"/></svg><span class="wm-text">DSA Mates</span></a>
+        <div class="switch" id="switch" role="group" aria-label="Problem sheet"></div>
         <nav class="menu" aria-label="Pages">
-          <a href="/" data-page=""><svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg><span>Sheet</span></a>
+          <a class="to-sheet" href="/" data-page=""><svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg><span>Sheet</span></a>
           <a href="#progress" data-page="progress"><svg class="icon" aria-hidden="true"><use href="#i-progress"/></svg><span>Progress</span></a>
           <a id="nav-friends" href="#friends" data-page="friends"><svg class="icon" aria-hidden="true"><use href="#i-people"/></svg><span>Friends</span><b id="badge" class="badge" hidden></b></a>
           <a href="#settings" data-page="settings"><svg class="icon" aria-hidden="true"><use href="#i-me"/></svg><span>Settings</span></a>
         </nav>
-        <p id="net" class="net" role="status" hidden></p>
-        <button class="search-btn" type="button" data-search aria-label="Search problems"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span>Search</span><kbd class="kbd" aria-hidden="true">/</kbd></button>
+        <button class="icon-btn search-btn" type="button" data-search aria-label="Search problems"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg></button>
       </div>
+      <p id="net" class="net" role="status" hidden></p>
     </header>
 
-    <main class="page sheet-page" id="v-sheet">
-      <div class="rail" id="rail">
-        <div class="switch" id="switch" role="group" aria-label="Problem sheet"></div>
-        <div class="duo" id="duo"></div>
-        <div class="map" id="map" role="group" aria-label="Every problem on this sheet, one dot each. Pick a section to open it."></div>
-      </div>
-      <section class="now" aria-label="Up next">
-        <div id="next"></div>
-        <div id="now-lines"></div>
-      </section>
-      <section class="list" id="list" aria-labelledby="sec-name" tabindex="-1">
-        <header class="sec-head">
-          <h2 id="sec-name" tabindex="-1"></h2>
-          <p id="sec-tally" class="sec-tally"></p>
-          <div class="sec-nav"><button class="icon-btn prev" type="button" data-step="-1" aria-label="Previous section"><svg class="icon" aria-hidden="true"><use href="#i-chev"/></svg></button><button class="icon-btn" type="button" data-step="1" aria-label="Next section"><svg class="icon" aria-hidden="true"><use href="#i-chev"/></svg></button></div>
-        </header>
-        <div class="filters" role="group" aria-label="Filter the whole sheet">
-          <span class="select"><select id="f-status" aria-label="Status"><option value="">All problems</option><option value="todo">Not solved by me</option><option value="mine">Solved by me</option><option value="partner">Friend solved, I haven't</option><option value="both">Solved by both</option><option value="noted">With a note or Revisit</option></select><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></span>
-          <span class="select"><select id="f-diff" aria-label="Difficulty"><option value="">Any difficulty</option><option>Easy</option><option>Medium</option><option>Hard</option></select><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></span>
-          <label class="toggle"><input id="f-free" type="checkbox"><span>Free links only</span></label>
-          <button id="f-clear" class="link" type="button" hidden>Clear</button>
+    <main class="page" id="v-sheet">
+      <section class="hero" id="hero" aria-label="Your progress and what's next">
+        <div class="hero-left">
+          <div class="people" id="duo"></div>
+          <div class="now">
+            <div id="next" class="upnext"></div>
+            <div id="now-lines"></div>
+          </div>
         </div>
-        <div id="rows"></div>
-        <footer class="foot">Problems open on LeetCode, or where marked on takeuforward <span class="tag">TUF</span>, GeeksforGeeks <span class="tag">GfG</span> or Code360 <span class="tag">C360</span>. <span class="tag">TUF+</span> needs a subscription. DSA Mates is not affiliated with any of these sites, Striver or NeetCode. <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></footer>
+        <div class="mug">
+          <div class="mug-grid" id="map" role="group" aria-label="Every problem on this sheet, one dot each. Pick a section to jump to it."></div>
+          <p class="mug-legend" id="legend" aria-hidden="true"></p>
+        </div>
+        <div class="today" id="today"></div>
       </section>
+      <section class="filters" role="group" aria-label="Find and filter problems">
+        <button class="find" type="button" data-search aria-label="Search problems"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span>Search problems</span><kbd class="kbd" aria-hidden="true">/</kbd></button>
+        <span class="select"><select id="f-diff" aria-label="Difficulty"><option value="">Any difficulty</option><option>Easy</option><option>Medium</option><option>Hard</option></select><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></span>
+        <span class="select"><select id="f-status" aria-label="Status"><option value="">All problems</option><option value="todo">Not solved by me</option><option value="mine">Solved by me</option><option value="partner">Friend solved, I haven't</option><option value="both">Solved by both</option><option value="noted">With a note or Revisit</option></select><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></span>
+        <label class="toggle"><input id="f-free" type="checkbox"><span>Free links only</span></label>
+        <button id="toggle-all" class="btn" type="button">Expand all</button>
+      </section>
+      <p class="result-count"><span id="result-count" role="status"></span><button id="f-clear" class="link" type="button" hidden>Clear filters</button></p>
+      <section class="list" id="list" aria-label="Problems" tabindex="-1"><div id="rows"></div></section>
+      <footer class="foot">Problems open on LeetCode, or where marked on takeuforward <span class="tag">TUF</span>, GeeksforGeeks <span class="tag">GfG</span> or Code360 <span class="tag">C360</span>. <span class="tag">TUF+</span> needs a subscription. DSA Mates is not affiliated with any of these sites, Striver or NeetCode. <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></footer>
     </main>
 
     <main id="v-progress" class="page sub" tabindex="-1" hidden></main>

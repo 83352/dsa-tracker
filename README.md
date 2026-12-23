@@ -17,7 +17,7 @@ Tick your own solves, add friends, and see theirs appear live.
 
 <br>
 
-<img src="docs/screenshots/sheet-light.png" alt="The sheet: the dot map of every section on the left, the next problem and the open section on the right" width="900">
+<img src="docs/screenshots/sheet-light.png" alt="The sheet: both people's counts and the next problem beside the dot map, today's solves, then every section as a list that unfolds" width="900">
 
 </div>
 
@@ -26,8 +26,8 @@ Tick your own solves, add friends, and see theirs appear live.
 Both sheets in one place: all **453** problems of Striver's A2Z and the **250** of NeetCode 250. The **134** problems that appear in both share a single tick: solve Two Sum once and it counts on both sheets.
 
 **Working through the sheet**
-- **Up next.** The first unsolved problem in the section you last worked in leads the page, with *Open problem*, *Mark solved* and *Skip*.
-- **The dot map.** One dot per problem, and the way around: pick a section to open it. A dot gets a ring when you've both solved it.
+- **Up next.** The first unsolved problem in the section you last worked in sits at the top, with *Open problem*, *Mark solved* and *Skip*.
+- **The dot map.** One dot per problem. Pick a group to jump to that section, or a dot to go to that problem. A dot gets a ring when you've both solved it.
 - **Search.** <kbd>/</kbd> or <kbd>Ctrl K</kbd> finds any problem, friend or page. <kbd>j</kbd> <kbd>k</kbd> move, <kbd>x</kbd> ticks, <kbd>o</kbd> opens, <kbd>e</kbd> shows details, <kbd>[</kbd> <kbd>]</kbd> change section.
 - **"Did you solve it?"** Open a problem and come back, and the app asks: Solved, Solved with help, or Not yet.
 - **Auto-tick.** Link your LeetCode or GeeksforGeeks username and solved problems tick themselves, every 15 minutes and whenever the app opens. Unticking by hand sticks.

@@ -83,7 +83,7 @@ Plain ES modules, no framework. `core.js` holds the shared state and a small eve
 
 - **Opens from a copy.** The last loaded state is kept in localStorage (`copy:<user id>`) and drawn at once; the server's answer then updates it in place. Signing out removes it.
 - **Ticks can't get lost.** A tick changes the screen, goes into a stored queue (`queue:<user id>`), then goes out in batches with retries from 4 to 60 s. It is taken back only when the server refuses it, never because the connection failed. Without a session the queue waits. Notes use the same idea (`notes-queue:<user id>`).
-- **One section at a time.** The dot map picks the section; filters search the whole sheet. Finished groups fold into one line.
+- **Sections fold open in place.** `state.open` (localStorage `open`) remembers which; a section's rows are built the first time it opens. The dot map jumps to a section; filters search the whole sheet. Finished groups fold into one line.
 - **Rows update in place**, so keyboard focus survives your own and live ticks.
 - **One friend at a time.** `partnerId()` is the friend chosen in the picker. One request per person, because Supabase returns at most 1,000 rows and two full sheets are 1,138.
 - **Revisit** steps are 3, 7, 21 and 60 days; "I remember it" moves to the next step and ends after the last.

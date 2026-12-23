@@ -1,13 +1,14 @@
 # HANDOFF: DSA Mates (2026-12-23)
 
 ## State
-- **V2 is live since 2026-12-23** at https://dsamates.vercel.app (branch `public`, commit a3b2281; `v2` is the same). What and why: `docs/V2.md`.
+- **V2 is live since 2026-12-23** at https://dsamates.vercel.app (branch `public`; `v2` is the same). What and why: `docs/V2.md`.
 - `20261223_marks.sql` is applied to the live database; checked there that a friend can't read notes and still sees ticks.
 - Sign-up closed (`signup_cap` = 2). Old site still up at dsa.tejam.tech, same database.
 - LeetCode/GfG background sync confirmed running on the live database.
 
 ## V2 in short
-Up next leads the page, dot map is the section picker, search (/ or Ctrl K), offline use with a send queue, notes + Revisit, Progress page, undo/skip, theme choice, phone tab bar, home page, link preview image, installable.
+**Sheet (published 2026-12-23):** it has the earlier layout back, because Teja preferred it: big counts and Up next beside the dot map, today, filters, sections that fold open. All V2 features stay. Checked in Chrome with example data at 320 to 1536 px, dark and light, no console errors.
+Also in V2: search (/ or Ctrl K), offline use with a send queue, notes + Revisit, Progress page, undo/skip, theme choice, phone tab bar, home page, link preview image, installable.
 
 ## Tested
 - Mock backend: tick/undo/refuse/offline/resend, notes, Revisit, prompt, filters, keyboard, sign-out, empty/full/slow/error states; 320 to 1280 px; light and dark; contrast.

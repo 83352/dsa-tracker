@@ -195,13 +195,13 @@ A tinted-neutral ground with three powder colours, each with exactly one meaning
 **Font:** Anek Latin (self-hosted variable woff2, weights 100 to 800, latin subset, 45 KB, `font-display: swap`), falling back to `ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif`. One family for everything. Numerals are tabular on the whole body so counts do not jitter as they roll.
 
 ### Hierarchy
-- **Display** (600, 44px, 1.05, -0.03em; 32px on phones): the Up next problem, the lead of the page. The signed-out home headline scales to 80px.
+- **Display** (600, 56px, 1, -0.035em; 44px on phones): the two solved counts. The signed-out home headline scales to 80px.
 - **Headline** (600, 34px, 1.1, -0.02em): gate headings (sign in, name, failure).
-- **Title** (600, 24px, 1.2, -0.015em; 21px on phones): the open section, page parts, dialog and empty-state titles. Solved counts are 22px in the rail, 28px on phones.
+- **Title** (600, 24px, 1.2, -0.015em; 21px on phones): the Up next problem, page parts, dialog and empty-state titles.
 - **Section** (600, 18px, -0.01em): section names and the wordmark (700).
 - **Body** (500, 16px, 1.5): problem names; 400 for ledes and form text.
 - **Label** (600, 14px, +0.005em): buttons, tabs, field labels, person names, tallies.
-- **Caption** (400 to 600, 12.5px): hints, meta (difficulty, tier), legend, LeetCode link line. Sub-step headings are 14px 600 in ink-2. Badges are 11px.
+- **Caption** (400 to 600, 12.5px): hints, meta (difficulty, tier), legend, LeetCode link line. Sub-step headings are 12.5px 600 in ink-2. Badges are 11px.
 
 Body copy measure stays short (help text caps at 46ch, waiting text at 22ch).
 
@@ -209,11 +209,11 @@ Body copy measure stays short (help text caps at 46ch, waiting text at 22ch).
 
 Page max width 1200px plus 40px gutters (20px on phones), 64px top bar (56px on phones). Spacing is a 4px scale (4 to 64).
 
-**Sheet page:** two columns. A sticky 300px rail holds the sheet switch, the two counts and the dot map, which is also the section picker. The main column leads with Up next, then up to three one-line notes (due to revisit, what the friend solved today, connect prompt), then one open section under a sticky header with previous/next and filters. Other pages are one 760px column.
+**Sheet page:** top bar with the sheet switch on the left and Progress, Friends, Settings and search on the right. Then a hero of two columns (440px and the rest): both people's counts above Up next, beside the dot map with its legend. Under it, what each of you solved today; the search box and filters; then every section as a row (name, tallies, its own strip of dots) that folds open in place under a sticky heading. Other pages are one 760px column. Up to 1080px the hero is one column.
 
-**Phones (up to 760px):** the rail dissolves. Order is switch, Up next, counts, a sideways strip of the map, the section. Pages move to a bar at the bottom; the Up next bar sits on top of it once Up next scrolls away. Rows become two lines and the whole row opens the problem. Dialogs rise from the bottom and drag down to close; search fills the screen.
+**Phones (up to 760px):** the switch and search fill the top bar, the map becomes a sideways strip, filters sit two to a row. Pages move to a bar at the bottom; the Up next bar sits on top of it once Up next scrolls away. Rows become two lines and the whole row opens the problem. Dialogs rise from the bottom and drag down to close; search fills the screen.
 
-Problem rows: 44px your check, 26px friend marker, name, meta, 44px details button. Dividers start at the name.
+Problem rows: 44px your check, 28px friend marker, name, 44px details button, then chip and difficulty flush with the section's right edge. Dividers start at the name.
 
 ## Elevation & Depth
 
