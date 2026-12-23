@@ -18,7 +18,7 @@ const keep = (req, res) => { if (res.ok) { const copy = res.clone(); caches.open
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
-  if (req.method !== 'GET' || url.origin !== location.origin) return;
+  if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/_vercel/')) return;
 
   if (url.searchParams.has('v') || /^\/(vendor|fonts|icons)\//.test(url.pathname)) {
     e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => keep(req, res)).catch(() => caches.match(req, { ignoreSearch: true }).then((old) => old || Response.error()))));

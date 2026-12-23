@@ -323,3 +323,14 @@ sb.auth.onAuthStateChange((event, session) => {
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 }
+
+// Visit counts (Vercel Web Analytics, no cookies). One per opening, and only the bare address is sent:
+// what follows # or ? can hold a friend's username or a password reset link.
+if (location.hostname === 'dsamates.vercel.app') {
+  let counted = false;
+  window.va = (...a) => { (window.vaq ??= []).push(a); };
+  window.va('beforeSend', (e) => { if (counted) return null; counted = true; return { ...e, url: location.origin + location.pathname }; });
+  const el = document.createElement('script');
+  el.src = '/_vercel/insights/script.js';
+  document.head.append(el);
+}

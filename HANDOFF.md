@@ -21,6 +21,9 @@ Also in V2: search (/ or Ctrl K), offline use with a send queue, notes + Revisit
 
 **Discover (published 2026-12-23):** new accounts are listed by default (`20261224_listed_by_default.sql`, applied live); existing accounts keep their choice (Manu is off). Clearer empty message; sign-up, home and privacy text say it.
 
+**Visit counts (published 2026-12-23):** Vercel Web Analytics is on in the project; `app.js` loads `/_vercel/insights/script.js` on dsamates.vercel.app only, one count per opening, address without # or ?.
+**Counts and the live tick are confirmed by Teja on the new site.** Retiring the old site is checked and proposed, waiting for a yes: live feed, `dsa-tracker` container + Traefik lines 55-75, `ORIGINS`/`SITE_DATA` in the functions. SSH works only with the Windows `ssh.exe`.
+
 ## Next steps
 1. Both people sign in at the new address, check ticks, reinstall the app, reconnect GfG once (Change, then Save; this re-ticks solved problems unticked by hand).
 2. With Teja's yes: drop the old site and take `progress` out of `supabase_realtime`; merge into `main`; `/security-review`; cap 25, then 1,000.
