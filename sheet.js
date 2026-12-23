@@ -1,18 +1,17 @@
-// The sheet page: the two of you, Up next, the dot map, today, and every section as a list that folds open in place.
+// The sheet page: the two of you, Up next, the dot map, and every section as a list that folds open in place.
 import {
-  $, esc, icon, plural, state, store, on, emit, doneSet, mine, theirs, solvers, crew, crewMax, isGroup, initials, listNames, partnerId, friends, byActivity, nameOf, atKey, solvedAt, currentSheet, startOfDay,
+  $, esc, icon, plural, state, store, on, emit, doneSet, mine, theirs, solvers, crew, crewMax, isGroup, isTrio, hue, slices, initials, listNames, partnerId, friends, byActivity, nameOf, atKey, solvedAt, currentSheet, startOfDay,
   siteOf, openAttrs, NEW_TAB, SHORT, reduced, phoneMQ, openDialog, SPRING, OUT, EXIT, enter, setNum, toast,
 } from './core.js';
 import { tick, nextProblem, setCrew, putOnSheet, isDue, dueList, remembered, revisitIn, markOf } from './data.js';
 import { openDetails } from './details.js';
 
 const hidden = () => $('app').classList.contains('hidden') || $('v-sheet').hidden;
-const filters = () => ({ diff: $('f-diff').value, status: $('f-status').value, free: $('f-free').checked });
-const filtering = () => { const f = filters(); return !!(f.diff || f.status || f.free); };
+const filters = () => ({ diff: $('f-diff').value, status: $('f-status').value });
+const filtering = () => { const f = filters(); return !!(f.diff || f.status); };
 const groups = () => currentSheet().groups;
 const todayFor = (uid) => { const t = startOfDay(); return currentSheet().items.filter((p) => solvedAt(uid, p.id) >= t && doneSet(uid).has(p.id)).sort((a, b) => solvedAt(uid, b.id) - solvedAt(uid, a.id)); };
 const openKey = (g) => `${currentSheet().key}::${g.name}`;
-const saveOpen = () => store.set('open', [...state.open]);
 
 // ---------- which sheet ----------
 function renderSwitch() {
@@ -58,7 +57,7 @@ function renderDuo() {
     <p class="p-count"><b data-n></b><span class="of">/ ${total}</span></p>
     <p class="p-sub"><span class="today-n" data-today>0</span> today · <span data-pct></span>% of the sheet</p>${linked(uid)}</div>`;
   $('duo').innerHTML = who(state.me.id, 'me', `<span class="nm">${esc(nameOf(state.me.id))}</span><span class="you">you</span>`) + (group
-    ? `<div class="crew"><ul>${crew().map((uid) => `<li data-uid="${uid}"><span class="in on" aria-hidden="true">${esc(badge.get(uid))}</span><span class="nm">${esc(nameOf(uid))}</span><span class="c-today"><span data-today>0</span> today</span><b data-n></b></li>`).join('')}</ul><button class="link" type="button" data-crew>Change friends</button></div>`
+    ? `<div class="crew"><ul>${crew().map((uid) => `<li class="${hue(uid)}" data-uid="${uid}"><span class="in on" aria-hidden="true">${esc(badge.get(uid))}</span><span class="nm">${esc(nameOf(uid))}</span><span class="c-today"><span data-today>0</span> today</span><b data-n></b></li>`).join('')}</ul><button class="link" type="button" data-crew>Change friends</button></div>`
     : pid ? who(pid, 'pt', all.length > 1
       ? `<span class="pick"><select id="compare" aria-label="Friend on your sheet">${all.map((p) => `<option value="${p.id}"${p.id === pid ? ' selected' : ''}>${label(p)}</option>`).join('')}</select>${icon('down')}</span>`
       : `<span class="nm">${esc(nameOf(pid))}</span>`).replace(/<\/div>$/, all.length > 1 ? '<p><button class="link" type="button" data-crew>Compare several</button></p></div>' : '</div>')
@@ -102,14 +101,14 @@ function chooseCrew() {
 }
 
 // ---------- the map ----------
-// With several friends, pink says how many of them solved it: the brighter, the more.
+// With three friends or more, pink says how many of them solved it: the brighter, the more.
 const shade = (n) => `color-mix(in srgb, var(--pt) ${n >= crew().length ? 100 : Math.round(40 + (60 * (n - 1)) / (crew().length - 1))}%, var(--ground))`;
 function renderMap() {
   const pid = partnerId();
   $('map').innerHTML = groups().map((g) => `<button class="cl" type="button" data-sec="${g.idx}">
     <span class="cl-dots">${g.items.map((p) => `<i class="d" data-id="${esc(p.id)}"></i>`).join('')}</span><span class="cl-n">${esc(SHORT[g.name] || g.name)}</span></button>`).join('');
-  $('legend').innerHTML = `<span><i class="d m"></i>${esc(nameOf(state.me.id))}</span>${isGroup() ? `<span><span class="shades">${crew().map((_, i) => `<i class="d p" style="--pc:${shade(i + 1)}"></i>`).join('')}</span>1 to ${crew().length} friends</span><span><i class="d m p"></i>All of you</span>`
-    : pid ? `<span><i class="d p"></i>${esc(nameOf(pid))}</span><span><i class="d m p"></i>Both of you</span>` : ''}<span><i class="d"></i>Not yet</span><span>Tap a group to jump to that section</span>`;
+  $('legend').innerHTML = `<span><i class="d m"></i>${esc(nameOf(state.me.id))}</span>${isTrio() ? `${crew().map((uid) => `<span class="${hue(uid)}"><i class="d p"></i>${esc(nameOf(uid))}</span>`).join('')}<span><i class="d m p tri" style="--pie:conic-gradient(var(--pt) 33.4%, var(--p2) 0 66.7%, var(--me) 0)"></i>All of you</span>` : isGroup() ? `<span><span class="shades">${crew().map((_, i) => `<i class="d p" style="--pc:${shade(i + 1)}"></i>`).join('')}</span>1 to ${crew().length} friends</span><span><i class="d m p"></i>All of you</span>`
+    : pid ? `<span><i class="d p"></i>${esc(nameOf(pid))}</span><span><i class="d m p"></i>Both of you</span>` : ''}<span><i class="d"></i>Not yet</span>`;
 }
 $('map').addEventListener('click', (e) => {
   const cl = e.target.closest('.cl');
@@ -153,21 +152,12 @@ function setOpen(sec, open, animate = true) {
   sec.classList.toggle('is-open', open);
   if (open && !body.childElementCount) { body.innerHTML = rowsHTML(g.items, mine(), theirs(), partnerId(), true); watchFresh(); }
   body.hidden = !open;
-  if (!filtering()) { open ? state.open.add(openKey(g)) : state.open.delete(openKey(g)); saveOpen(); syncToggleAll(); }
+  if (!filtering()) { open ? state.open.add(openKey(g)) : state.open.delete(openKey(g)); }
   if (!animate) return;
   if (open) enter(body, { y: -8 });
   const now = below.map((el) => el.getBoundingClientRect().top);
   below.forEach((el, i) => { if (Math.min(was[i], now[i]) < innerHeight) el.animate([{ transform: `translateY(${Math.max(-innerHeight, Math.min(innerHeight, was[i] - now[i]))}px)` }, { transform: 'none' }], { duration: 320, easing: OUT }); });
 }
-function syncToggleAll() {
-  $('toggle-all').textContent = groups().every((g) => state.open.has(openKey(g))) ? 'Collapse all' : 'Expand all';
-  $('toggle-all').disabled = filtering();
-}
-$('toggle-all').addEventListener('click', () => {
-  const keys = groups().map(openKey), all = keys.every((k) => state.open.has(k));
-  for (const k of keys) all ? state.open.delete(k) : state.open.add(k);
-  saveOpen(); renderList(); enter($('rows'), { y: 6 });
-});
 // [ and ]: the section before or after the one you're in
 function step(by) {
   const all = [...$('rows').querySelectorAll('.coach')];
@@ -185,7 +175,6 @@ export function goTo(id) {
   requestAnimationFrame(() => {
     if (filtering()) clearFilters(false);
     state.open.add(openKey(groups().find((g) => g.idx === p.sec)));
-    saveOpen();
     unfolded.add(foldKey(p));
     renderList();
     const line = $('rows').querySelector(`.line[data-id="${CSS.escape(id)}"]`);
@@ -230,36 +219,6 @@ function renderNotes() {
 }
 $('now-lines').addEventListener('click', (e) => { if (e.target.closest('[data-hide-hint]')) { store.set('no-link-hint', true); renderNotes(); } });
 
-// ---------- today ----------
-function renderToday() {
-  const pid = partnerId();
-  const col = (uid, cls) => {
-    const list = todayFor(uid);
-    const items = list.length ? list.slice(0, 4).map((p) => `<a href="#" data-go="${esc(p.id)}">${esc(p.title)}</a>`).join(', ') + (list.length > 4 ? `, and <a href="#progress">${list.length - 4} more</a>` : '')
-      : uid === state.me.id && nextProblem() ? 'Nothing yet today. Your next one is waiting above.' : 'Nothing yet today.';
-    return `<div class="today-col ${cls}"><h2><i class="d ${cls === 'me' ? 'm' : 'p'}" aria-hidden="true"></i>${uid === state.me.id ? 'You today' : `${esc(nameOf(uid))} today`}</h2><p class="today-list">${items}</p></div>`;
-  };
-  // several friends: a couple of titles from each
-  const all = () => {
-    const by = crew().map((uid) => [uid, todayFor(uid)]).filter(([, list]) => list.length);
-    return `<div class="today-col pt"><h2><i class="d p" aria-hidden="true"></i>Friends today</h2><p class="today-list">${by.map(([uid, list]) => `<b>${esc(nameOf(uid))}</b> ${list.slice(0, 2).map((p) => `<a href="#" data-go="${esc(p.id)}">${esc(p.title)}</a>`).join(', ')}${list.length > 2 ? ` and ${list.length - 2} more` : ''}`).join('<span class="sep"> ·</span> ') || 'Nothing yet today.'}</p></div>`;
-  };
-  // everyone else who solved something today; the friend on the sheet already has a column
-  const others = byActivity(friends().filter((p) => p.today && !crew().includes(p.id)));
-  const rest = others.length - 4 > 1 ? others.length - 4 : 0; // never "and 1 more"
-  const line = others.length ? `<div class="today-col today-all"><h2>Also solved today</h2><p class="today-list">${others.slice(0, rest ? 4 : 5).map((p) => `<a href="#" data-compare="${p.id}" title="${isGroup() ? 'Add' : 'Compare with'} ${esc(p.display_name)}${isGroup() ? ' to your sheet' : ''}">${esc(p.display_name)}</a> ${p.today}`).join(', ')}${rest ? ` and <a href="#friends">${rest} more</a>` : ''}</p></div>` : '';
-  const html = col(state.me.id, 'me') + (isGroup() ? all() : pid ? col(pid, 'pt') : '') + line;
-  if ($('today')._html !== html) { $('today').innerHTML = html; $('today')._html = html; }
-}
-$('today').addEventListener('click', async (e) => {
-  const c = e.target.closest('[data-compare]');
-  if (!c) return;
-  e.preventDefault();
-  const name = nameOf(c.dataset.compare);
-  if (await putOnSheet(c.dataset.compare)) { toast(`${name} is now on your sheet.`, { ms: 2600, who: 'pt' }); ($('compare') || $('duo').querySelector('[data-crew]'))?.focus({ preventScroll: true }); }
-});
-$('today').addEventListener('click', (e) => { const go = e.target.closest('[data-go]'); if (go) { e.preventDefault(); goTo(go.dataset.go); } });
-
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-next-done]');
   if (b) {
@@ -293,10 +252,10 @@ export function placeNextbar() {
 // ---------- the list ----------
 function matches(p, f, me, pt) {
   if (f.diff && p.diff !== f.diff) return false;
-  if (f.free && p.plus) return false;
   const m = me.has(p.id), t = pt.has(p.id);
   return { '': true, todo: !m, mine: m, partner: t && !m, both: m && t && solvers(p.id).length === crew().length, noted: state.marks.has(p.id) }[f.status];
 }
+const ptFill = (id, n) => (isTrio() ? slices(id) : shade(n)); // the friend marker in a row
 const chip = (p) => p.plus ? '<span class="tag" title="Needs a TUF+ subscription: no free copy of this exact problem">TUF+</span>'
   : p.site === 'GfG' ? '<span class="tag" title="Opens a free copy on GeeksforGeeks">GfG</span>'
   : p.site === 'C360' ? '<span class="tag" title="Opens a free copy on Code360 (Coding Ninjas)">C360</span>'
@@ -304,11 +263,11 @@ const chip = (p) => p.plus ? '<span class="tag" title="Needs a TUF+ subscription
 const markIcon = (id) => (isDue(id) ? icon('again') : state.marks.get(id)?.note ? icon('note') : state.marks.has(id) ? icon('again') : icon('more'));
 function lineHTML(p, me, pt, pid) {
   const m = me.has(p.id), by = solvers(p.id), t = by.length > 0, id = esc(p.id), group = isGroup();
-  return `<li class="line${m ? ' mine' : ''}${t ? ' theirs' : ''}${t && state.fresh.has(p.id) ? ' fresh' : ''}${state.marks.has(p.id) ? ' marked' : ''}" data-id="${id}" data-by="${by.join()}"${group && t ? ` style="--pc:${shade(by.length)}"` : ''}>
+  return `<li class="line${m ? ' mine' : ''}${t ? ' theirs' : ''}${t && state.fresh.has(p.id) ? ' fresh' : ''}${state.marks.has(p.id) ? ' marked' : ''}" data-id="${id}" data-by="${by.join()}"${group && t ? ` style="--pc:${ptFill(p.id, by.length)}"` : ''}>
     <label class="berth me"><input type="checkbox" class="tick" ${m ? 'checked' : ''} aria-label="${esc(p.title)}: solved by you"><span class="box">${icon('check', '')}</span></label>
     ${pid ? `<span class="berth pt" role="img" aria-label="${esc(friendLabel(p.id))}" title="${esc(friendLabel(p.id))}"><i></i></span>` : ''}
     <a class="pname" ${openAttrs(p)}><span class="t">${esc(p.title)}</span>${icon('out', 'out')}${NEW_TAB}</a>
-    <span class="meta">${group ? `<span class="ins" aria-hidden="true">${crew().map((uid) => `<span class="in${by.includes(uid) ? ' on' : ''}" data-in="${uid}" title="${esc(nameOf(uid))}">${esc(badge.get(uid) || '')}</span>`).join('')}</span>` : ''}<span class="slot">${chip(p)}</span><span class="diff ${p.diff || ''}">${p.diff || p.tier || ''}</span></span>
+    <span class="meta">${group ? `<span class="ins" aria-hidden="true">${crew().map((uid) => `<span class="in${by.includes(uid) ? ' on' : ''}${hue(uid)}" data-in="${uid}" title="${esc(nameOf(uid))}">${esc(badge.get(uid) || '')}</span>`).join('')}</span>` : ''}<span class="slot">${chip(p)}</span><span class="diff ${p.diff || ''}">${p.diff || p.tier || ''}</span></span>
     <button class="icon-btn more" type="button" data-more aria-label="Details for ${esc(p.title)}">${markIcon(p.id)}</button></li>`;
 }
 const friendLabel = (id) => { const by = solvers(id).map(nameOf); return by.length ? `${listNames(by)} solved this` : isGroup() ? 'None of these friends has solved this yet' : `${nameOf(partnerId())} hasn't solved this yet`; };
@@ -327,12 +286,12 @@ function rowsHTML(items, me, pt, pid, fold = false) {
 
 function renderList() {
   const me = mine(), pt = theirs(), pid = partnerId(), f = filters(), on = filtering();
-  if (!state.open) state.open = new Set([openKey(groups().find((g) => g.idx === nextProblem()?.sec) || groups()[0])]); // first visit: the section you're in
   $('list').classList.toggle('solo', !pid);
   for (const o of $('f-status').options) { if (['partner', 'both'].includes(o.value)) o.hidden = o.disabled = !pid; if (o.value === 'noted') o.hidden = o.disabled = !state.marksOn; }
   $('f-status').querySelector('[value="partner"]').textContent = isGroup() ? "A friend solved, I haven't" : "Friend solved, I haven't";
   $('f-status').querySelector('[value="both"]').textContent = isGroup() ? 'Solved by all of us' : 'Solved by both';
   $('list').classList.toggle('group', isGroup());
+  $('v-sheet').classList.toggle('trio', isTrio());
   let shown = 0;
   $('rows').innerHTML = groups().map((g) => {
     const items = on ? g.items.filter((p) => matches(p, f, me, pt)) : g.items;
@@ -341,27 +300,25 @@ function renderList() {
     const open = on || state.open.has(openKey(g));
     return `<section class="coach${open ? ' is-open' : ''}" data-sec="${g.idx}">
       <h2 class="coach-h"><button type="button" class="coach-toggle" aria-expanded="${open}" aria-controls="cb-${g.idx}">${icon('chev', 'chev')}<span class="cname">${esc(g.name)}</span>
-        <span class="tally">${on ? `<span class="t-match">${items.length} shown</span>` : ''}<span class="t-pair"><b class="c-me" data-me></b>${pid && !isGroup() ? '<b class="c-pt" data-pt></b>' : ''}<span class="t-of"><span class="sl">/ </span>${g.items.length}<span class="pw"> problems</span></span></span><span class="strip" aria-hidden="true">${g.items.map((p) => `<i class="d" data-id="${esc(p.id)}"></i>`).join('')}</span></span></button></h2>
+        <span class="tally">${on ? `<span class="t-match">${items.length} shown</span>` : ''}<span class="t-pair"><b class="c-me" data-me></b>${pid && (!isGroup() || isTrio()) ? '<b class="c-pt" data-pt></b>' : ''}${isTrio() ? '<b class="c-pt two" data-p2></b>' : ''}<span class="t-of"><span class="sl">/ </span>${g.items.length}<span class="pw"> problems</span></span></span><span class="strip" aria-hidden="true">${g.items.map((p) => `<i class="d" data-id="${esc(p.id)}"></i>`).join('')}</span></span></button></h2>
       <div class="coach-body" id="cb-${g.idx}"${open ? '' : ' hidden'}>${open ? rowsHTML(items, me, pt, pid, !on) : ''}</div></section>`;
   }).join('') || '<div class="empty"><p class="empty-t">No problems match</p><p>Clear the filters to see the whole sheet.</p><button type="button" class="btn" data-clear>Clear filters</button></div>';
   $('result-count').textContent = on && shown ? `${plural(shown, 'problem matches', 'problems match')}` : '';
   $('f-clear').hidden = !on || !shown;
-  syncToggleAll();
   refreshDots();
   refreshCounts();
   watchFresh();
 }
 function clearFilters(draw = true) {
   $('f-diff').value = $('f-status').value = '';
-  $('f-free').checked = false;
   if (draw) { renderList(); enter($('rows'), { y: 6 }); }
 }
-for (const id of ['f-diff', 'f-status', 'f-free']) $(id).addEventListener('change', () => { renderList(); enter($('rows'), { y: 6 }); });
+for (const id of ['f-diff', 'f-status']) $(id).addEventListener('change', () => { renderList(); enter($('rows'), { y: 6 }); });
 
 export function renderSheet() {
   renderSwitch(); renderDuo(); renderMap();
   shownNext = null; $('next').innerHTML = '';
-  renderNow(); renderToday(); renderList();
+  renderNow(); renderList();
 }
 
 $('list').addEventListener('change', (e) => {
@@ -395,7 +352,10 @@ $('f-clear').addEventListener('click', () => { clearFilters(); $('f-status').foc
 function paintDot(dot, m, n, fresh) {
   dot.classList.toggle('m', m); dot.classList.toggle('p', n > 0); dot.classList.toggle('fresh', fresh);
   dot.classList.toggle('not-all', n > 0 && n < crew().length); // not everyone yet: no ring
-  if (n && isGroup()) dot.style.setProperty('--pc', shade(n)); else dot.style.removeProperty('--pc');
+  if (n && isGroup() && !isTrio()) dot.style.setProperty('--pc', shade(n)); else dot.style.removeProperty('--pc');
+  const tri = n > 0 && isTrio();
+  dot.classList.toggle('tri', tri);
+  if (tri) dot.style.setProperty('--pie', slices(dot.dataset.id, m)); else dot.style.removeProperty('--pie');
 }
 function refreshDots() {
   const me = mine();
@@ -409,7 +369,7 @@ function refreshProblem(id, landed, who) {
     const pt = line.querySelector('.berth.pt');
     if (pt) { pt.title = friendLabel(id); pt.setAttribute('aria-label', pt.title); }
     line.dataset.by = by.join();
-    if (t && isGroup()) line.style.setProperty('--pc', shade(by.length)); else line.style.removeProperty('--pc');
+    if (t && isGroup()) line.style.setProperty('--pc', ptFill(id, by.length)); else line.style.removeProperty('--pc');
     for (const el of line.querySelectorAll('[data-in]')) el.classList.toggle('on', by.includes(el.dataset.in));
     if (landed && !reduced()) (who === 'me' ? line.querySelector('.box') : pt?.firstElementChild)?.animate([{ transform: 'scale(.7)' }, { transform: 'none' }], { duration: 420, easing: SPRING });
   }
@@ -448,7 +408,8 @@ function refreshCounts(roll = false) {
     if (!sec) continue;
     setNum(sec.querySelector('[data-me]'), a, roll);
     setNum(sec.querySelector('[data-pt]'), b, roll);
-    sec.querySelector('.t-pair').classList.toggle('zero', !a && (!b || isGroup()));
+    setNum(sec.querySelector('[data-p2]'), bs[1] || 0, roll);
+    sec.querySelector('.t-pair').classList.toggle('zero', !a && (isTrio() ? !b && !bs[1] : !b || isGroup()));
     sec.classList.toggle('done-me', a === n);
     sec.querySelector('.coach-toggle').setAttribute('aria-label', text);
   }
@@ -464,7 +425,6 @@ on('ticks', ({ ids, landed, who, local }) => {
   for (const id of ids) refreshProblem(id, landed.has(id), who);
   refreshCounts(true);
   renderNow({ animate: true });
-  renderToday();
   refreshAsk();
   watchFresh();
   if (local && landed.size) { const p = currentSheet().items.find((x) => landed.has(x.id)); if (p && groups().find((g) => g.idx === p.sec).items.every((x) => mine().has(x.id))) celebrate(p.sec); }
@@ -482,7 +442,7 @@ export function syncSheet() {
   if (menu !== menuOrder() && document.activeElement !== $('compare')) renderDuo();
   const me = mine();
   for (const line of $('rows').querySelectorAll('.line')) if (line.classList.contains('mine') !== me.has(line.dataset.id) || line.dataset.by !== solvers(line.dataset.id).join()) refreshProblem(line.dataset.id);
-  refreshDots(); refreshCounts(); renderNow(); renderToday();
+  refreshDots(); refreshCounts(); renderNow();
 }
 
 phoneMQ.addEventListener('change', () => { if (state.me && state.data && state.crew.length > 4) emit('all'); }); // a phone fits fewer friends

@@ -1,6 +1,6 @@
 // Friends, Discover and Settings. app.js decides which page is open and calls open() here.
 // Pages live at #friends, #discover and #settings; an invite link is #add=<username>.
-import { sb, state, store, $, esc, plural, toast, setBusy, friends, byActivity, crew, isGroup, fnCall, caught, emit, openDialog, solvedAt } from './core.js';
+import { sb, state, store, $, esc, plural, toast, setBusy, friends, byActivity, crew, isGroup, hue, fnCall, caught, emit, openDialog, solvedAt } from './core.js';
 import { loadPeople, loadProgress, loadLinks, putOnSheet, subscribe, saveCopy } from './data.js';
 import { SITES, linkRow } from './links.js';
 
@@ -18,8 +18,10 @@ export function initSocial() {
   };
   const kind = (k) => state.people.filter((p) => p.kind === k);
   const byId = (id) => state.people.find((p) => p.id === id) || found.rows.find((p) => p.id === id);
+  let edits = 0; // requests, removals and blocks made here: a list asked for before one of them is out of date
   async function rpc(name, args) {
     const { data, error } = await sb.rpc(name, args);
+    if (name !== 'discover') edits++;
     if (error) throw new Error(/fetch|network/i.test(error.message) ? "Couldn't reach the server. Check your connection and try again." : error.message);
     return data;
   }
@@ -31,9 +33,10 @@ export function initSocial() {
     if (name !== 'friends' && name !== 'discover') return;
     if (!changed) return;
     wanted = '';
+    if (found.q) found = { q: '', page: 0, rows: [], more: false, busy: false };
     renderPeople();
     loadPeople().then(() => { if (pane === 'friends') renderLists(); }).catch(() => {});
-    if (pane === 'discover') search('', true);
+    search('', true); // from Friends too: Discover is one tap away, so its list is ready by then
   }
   function invited(username) { invite = username.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20); }
 
@@ -76,7 +79,7 @@ export function initSocial() {
     el.innerHTML = [
       block('Requests', kind('received').map((p) => row(p, '', btn('accept', p, 'Accept', 'primary') + btn('remove', p, 'Decline') + more(p)))),
       block(`Your friends <span class="n">${f.length} of 50</span>`, f.map((p) => row(p, `${p.solved} solved${p.today ? `, ${p.today} today` : ''}`,
-        (crew().includes(p.id) ? '<span class="on-sheet"><i aria-hidden="true"></i>On your sheet</span>' : btn('compare', p, isGroup() ? 'Add to sheet' : 'Compare')) + more(p))), f.length >= 10 ? `<div class="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="find-friend" type="search" placeholder="Find a friend" aria-label="Find a friend" aria-describedby="find-none" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" value="${esc(wanted)}"></div><p id="find-none" class="note" role="status"></p>` : ''),
+        (crew().includes(p.id) ? `<span class="on-sheet${hue(p.id)}"><i aria-hidden="true"></i>On your sheet</span>` : btn('compare', p, isGroup() ? 'Add to sheet' : 'Compare')) + more(p))), f.length >= 10 ? `<div class="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="find-friend" type="search" placeholder="Find a friend" aria-label="Find a friend" aria-describedby="find-none" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" value="${esc(wanted)}"></div><p id="find-none" class="note" role="status"></p>` : ''),
       f.length ? '' : `<div class="empty"><p class="empty-t">No friends yet</p><p>Add someone by username, send them your invite link, or look in Discover. You'll see each other's solved problems once they accept.</p><a class="btn" href="#discover">Open Discover</a></div>`,
       block('Waiting for an answer', kind('sent').map((p) => row(p, '', btn('remove', p, 'Cancel request')))),
       block('Blocked', kind('blocked').map((p) => row(p, '', btn('unblock', p, 'Unblock'))), '<p class="note">They can\'t find you or send you requests.</p>'),
@@ -119,19 +122,28 @@ export function initSocial() {
   }
   let turn = 0;
   async function search(q, fresh) {
+    if (fresh && found.busy && found.q === q && !found.rows.length) return; // already on its way
     const mine = ++turn; // an older, slower answer must not replace a newer one
-    found = fresh ? { q, page: 0, rows: [], more: false, busy: true } : { ...found, page: found.page + 1, busy: true };
-    if (fresh) renderResults();
+    const old = fresh && found.q === q && found.rows.length && !found.busy ? found : null; // seen before: keep showing it while it refreshes
+    const from = edits;
+    if (!old) found = fresh ? { q, page: 0, rows: [], more: false, busy: true } : { ...found, page: found.page + 1, busy: true };
+    if (fresh && !old) renderResults();
     try {
-      const data = await rpc('discover', { p_search: q, p_page: found.page });
+      const data = await rpc('discover', { p_search: q, p_page: old ? 0 : found.page });
       if (mine !== turn) return;
+      if (old) {
+        const rows = data.slice(0, 20);
+        if (from !== edits || JSON.stringify(rows) === JSON.stringify(old.rows.slice(0, 20))) return;
+        found = { q, page: 0, rows, more: data.length > 20, busy: false };
+        return renderResults();
+      }
       const seen = new Set(found.rows.map((p) => p.id));
       found.rows = found.rows.concat(data.slice(0, 20).filter((p) => !seen.has(p.id)));
       found.more = data.length > 20;
       found.error = null;
     } catch (err) {
       caught('discover', err);
-      if (mine !== turn) return;
+      if (mine !== turn || old) return;
       if (fresh) found.error = err.message; else { found.page--; toast(err.message); }
     }
     found.busy = false;
@@ -279,6 +291,7 @@ export function initSocial() {
         row2('Show me in Discover', 'Anyone signed in can then see your name, username and total solved. Only friends see which problems.',
           `<label class="switch-row"><input id="s-listed" type="checkbox" role="switch"${state.profile.discoverable ? ' checked' : ''}><span class="knob" aria-hidden="true"></span><span class="sr">Show me in Discover</span></label>`)),
       part('App',
+        row2('How it works', 'Auto-tick, friends, Revisit and who sees what, explained.', '<a class="btn" href="how.html">Open the guide</a>'),
         row2('Theme', '', `<div class="seg-row">${['system', 'light', 'dark'].map((t) => `<label><input type="radio" name="theme" value="${t}"${t === theme ? ' checked' : ''}><span>${t[0].toUpperCase()}${t.slice(1)}</span></label>`).join('')}</div>`),
         row2('Install', '<span data-install-how></span>', '<button class="btn" type="button" data-install hidden>Install the app</button>'),
         `<div class="keys">${row2('Keyboard shortcuts', '', `<dl>${KEYS.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`)}</div>`),

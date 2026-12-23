@@ -77,7 +77,7 @@
   <main id="home" class="home hidden">
     <header class="home-top">
       <div class="wordmark"><svg class="wm-mark" aria-hidden="true"><use href="#i-mark"/></svg><span class="wm-text">DSA Mates</span></div>
-      <a class="btn" href="#signin">Sign in</a>
+      <div class="home-links"><a class="btn quiet" href="how.html">How it works</a><a class="btn" href="#signin">Sign in</a></div>
     </header>
     <section class="home-hero">
       <h1>Finish Striver's A2Z with a friend</h1>
@@ -107,7 +107,7 @@
       <div class="home-pair"><h2>Only friends see what you solved</h2><p>You accept each friend yourself. Discover shows others only your name, username and total solved, and you can turn that off. There is no leaderboard.</p></div>
       <div class="home-pair"><h2>Works as an app</h2><div><p data-install-how></p><button class="btn" type="button" data-install hidden>Install the app</button></div></div>
     </section>
-    <footer class="foot">DSA Mates is not affiliated with Striver, takeuforward, NeetCode, LeetCode or GeeksforGeeks. <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></footer>
+    <footer class="foot">DSA Mates is not affiliated with Striver, takeuforward, NeetCode, LeetCode or GeeksforGeeks. <a href="how.html">How it works</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></footer>
   </main>
 
   <!-- Sign in / create account -->
@@ -191,18 +191,15 @@
           <div class="mug-grid" id="map" role="group" aria-label="Every problem on this sheet, one dot each. Pick a section to jump to it."></div>
           <p class="mug-legend" id="legend" aria-hidden="true"></p>
         </div>
-        <div class="today" id="today"></div>
       </section>
       <section class="filters" role="group" aria-label="Find and filter problems">
         <button class="find" type="button" data-search aria-label="Search problems"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span>Search problems</span><kbd class="kbd" aria-hidden="true">/</kbd></button>
         <span class="select"><select id="f-diff" aria-label="Difficulty"><option value="">Any difficulty</option><option>Easy</option><option>Medium</option><option>Hard</option></select><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></span>
         <span class="select"><select id="f-status" aria-label="Status"><option value="">All problems</option><option value="todo">Not solved by me</option><option value="mine">Solved by me</option><option value="partner">Friend solved, I haven't</option><option value="both">Solved by both</option><option value="noted">With a note or Revisit</option></select><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></span>
-        <label class="toggle"><input id="f-free" type="checkbox"><span>Free links only</span></label>
-        <button id="toggle-all" class="btn" type="button">Expand all</button>
       </section>
       <p class="result-count"><span id="result-count" role="status"></span><button id="f-clear" class="link" type="button" hidden>Clear filters</button></p>
       <section class="list" id="list" aria-label="Problems" tabindex="-1"><div id="rows"></div></section>
-      <footer class="foot">Problems open on LeetCode, or where marked on takeuforward <span class="tag">TUF</span>, GeeksforGeeks <span class="tag">GfG</span> or Code360 <span class="tag">C360</span>. <span class="tag">TUF+</span> needs a subscription. DSA Mates is not affiliated with any of these sites, Striver or NeetCode. <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></footer>
+      <footer class="foot">Problems open on LeetCode, or where marked on takeuforward <span class="tag">TUF</span>, GeeksforGeeks <span class="tag">GfG</span> or Code360 <span class="tag">C360</span>. <span class="tag">TUF+</span> needs a subscription. DSA Mates is not affiliated with any of these sites, Striver or NeetCode. <a href="how.html">How it works</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></footer>
     </main>
 
     <main id="v-progress" class="page sub" tabindex="-1" hidden></main>
@@ -210,7 +207,7 @@
     <main id="v-settings" class="page sub" tabindex="-1" hidden>
       <h1>Settings</h1>
       <div id="settings-body"></div>
-      <p class="foot">DSA Mates is not affiliated with Striver, takeuforward, NeetCode, LeetCode or GeeksforGeeks. <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></p>
+      <p class="foot">DSA Mates is not affiliated with Striver, takeuforward, NeetCode, LeetCode or GeeksforGeeks. <a href="how.html">How it works</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></p>
     </main>
 
     <!-- phone: Up next stays one tap away once the page scrolls -->

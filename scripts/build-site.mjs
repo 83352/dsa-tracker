@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 
-const PAGES = ['index.html', 'privacy.html', 'terms.html'];
+const PAGES = ['index.html', 'how.html', 'privacy.html', 'terms.html'];
 const CODE = ['app.js', 'config.js', 'core.js', 'data.js', 'sheet.js', 'details.js', 'palette.js', 'progress.js', 'links.js', 'social.js', 'home.js', 'nudge.js', 'theme.js', 'boot.js', 'steps.js', 'style.css'];
 const REST = ['manifest.json', 'data/problems.json', 'fonts', 'icons', 'vendor'];
 

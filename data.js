@@ -1,7 +1,7 @@
 // Everything the app loads and saves. Two rules:
 //   1. The screen never waits for the network. The last known state is kept on this device and shown first.
 //   2. A tick is never lost. It goes into a queue on this device and leaves the queue only once the server has it.
-import { sb, state, store, emit, toast, report, caught, friends, crew, crewMax, CREW_MAX, isGroup, mine, doneSet, atKey, solvedAt, nameOf, currentSheet, startOfDay, dateKey, addDays } from './core.js';
+import { sb, state, store, emit, toast, report, caught, friends, crew, crewMax, CREW_MAX, isGroup, hue, mine, doneSet, atKey, solvedAt, nameOf, currentSheet, startOfDay, dateKey, addDays } from './core.js';
 
 const DIFF = { E: 'Easy', M: 'Medium', H: 'Hard' };
 const TIER = { B: 'Basic', C: 'Core', P: 'Pro' };
@@ -174,7 +174,7 @@ function onTicks(uid, { add = [], del = [] }) {
   saveCopy();
   emit('ticks', { ids: [...news, ...gone], landed: new Set(news), who: me ? 'me' : 'pt' });
   const known = news.map((id) => state.byId.get(id)).filter(Boolean);
-  if (!me && known.length) toast(`${nameOf(uid)} solved ${known.length === 1 ? known[0].title : `${known.length} problems`}`, { ms: 3600, who: 'pt' });
+  if (!me && known.length) toast(`${nameOf(uid)} solved ${known.length === 1 ? known[0].title : `${known.length} problems`}`, { ms: 3600, who: `pt${hue(uid)}` });
 }
 
 // ---------- ticking ----------

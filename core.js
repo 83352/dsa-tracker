@@ -52,7 +52,7 @@ export const state = {
   marksOn: false,        // the marks table exists on this server
   links: { leetcode: new Map(), gfg: new Map() }, // site -> user_id -> { username, checked_at } (auto-tick)
   sheet: store.text('sheet') || 'a2z',
-  open: store.get('open') && new Set(store.get('open')), // sections unfolded on the sheet, as `sheet::section` (null = never chosen)
+  open: new Set(), // sections unfolded on the sheet, as `sheet::section`; every visit starts folded
   skipped: new Set(),    // Up next suggestions turned down this visit
   fresh: new Set(),      // friend's ticks that arrived live and haven't been seen yet
   online: navigator.onLine,
@@ -71,7 +71,15 @@ export const crewMax = () => (phoneMQ.matches ? 4 : CREW_MAX); // as many initia
 export const crew = () => state.crew.slice(0, crewMax());
 export const partnerId = () => state.crew[0] || null; // the friend, when there is just one
 export const isGroup = () => crew().length > 1;
+// Two friends each have a colour: pink, then blue. With more, pink says how many of them solved it.
+export const isTrio = () => crew().length === 2;
+export const hue = (uid) => (isTrio() && uid === crew()[1] ? ' two' : '');
 export const solvers = (id) => crew().filter((uid) => doneSet(uid).has(id));
+// The friends' part of a dot, or with `me` the whole dot: one colour each, in equal slices. For two friends only.
+export function slices(id, me = false) {
+  const c = [me && 'var(--me)', ...crew().map((uid, i) => doneSet(uid).has(id) && ['var(--pt)', 'var(--p2)'][i])].filter(Boolean);
+  return c.length === 3 ? `conic-gradient(${c[1]} 33.4%, ${c[2]} 0 66.7%, ${c[0]} 0)` : c.length === 2 ? `linear-gradient(90deg, ${c[0]} 50%, ${c[1]} 0)` : c[0] || '';
+}
 export const theirs = () => { const sets = crew().map(doneSet); return { has: (id) => sets.some((s) => s.has(id)) }; }; // solved by any friend on the sheet
 export const friends = () => state.people.filter((p) => p.kind === 'friend');
 // Whoever solved something today comes first, then whoever has solved the most.

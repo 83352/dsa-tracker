@@ -184,7 +184,7 @@ A tinted-neutral ground with three powder colours, each with exactly one meaning
 ### Named Rules
 **The Three Powders Rule.** Green means you, pink means your friend, turmeric means Up next. No other meaning may use these hues, and nothing else is coloured. Difficulty, tiers, TUF badges and errors are neutral ink, not colour.
 
-**One Pink Rule.** Friends share one colour, never one each. With one friend on the sheet, pink is that friend. With several (up to 6, 4 on phones), pink says how many solved it, from 40% to full, and the ring waits for everyone; who solved it is told by initials in each row. On Friends, Discover and Settings people are listed in plain ink; the pink dot marks whoever is on your sheet.
+**One Pink Rule.** With one friend on the sheet, pink is that friend. With exactly two, the second gets blue (`--p2` #2563d6; dark #5b9dff) and a dot is cut into equal slices, one per person who solved it (Teja's call, 2026-12-23); blue has no other use. With three or more (up to 6, 4 on phones), friends share pink: pink says how many solved it, from 40% to full, and the ring waits for everyone; who solved it is told by initials in each row. On Friends, Discover and Settings people are listed in plain ink; the pink dot marks whoever is on your sheet.
 
 **The Loop Is Ink Rule.** The "both solved" loop and the finished-section loop are drawn in the ink colour (rice-flour white in dark), never in green or pink, so the loop reads as shared and not as either person's.
 
@@ -209,7 +209,7 @@ Body copy measure stays short (help text caps at 46ch, waiting text at 22ch).
 
 Page max width 1200px plus 40px gutters (20px on phones), 64px top bar (56px on phones). Spacing is a 4px scale (4 to 64).
 
-**Sheet page:** top bar with the sheet switch on the left and Progress, Friends, Settings and search on the right. Then a hero of two columns (440px and the rest): both people's counts above Up next, beside the dot map with its legend. Under it, what each of you solved today; the search box and filters; then every section as a row (name, tallies, its own strip of dots) that folds open in place under a sticky heading. Other pages are one 760px column. Up to 1080px the hero is one column.
+**Sheet page:** top bar with the sheet switch on the left and Progress, Friends, Settings and search on the right. Then a hero of two columns (440px and the rest): both people's counts above Up next, beside the dot map with its legend. Under it, the search box and filters; then every section as a row (name, tallies, its own strip of dots) that folds open in place under a sticky heading. Other pages are one 760px column. Up to 1080px the hero is one column.
 
 **Phones (up to 760px):** the switch and search fill the top bar, the map becomes a sideways strip, filters sit two to a row. Pages move to a bar at the bottom; the Up next bar sits on top of it once Up next scrolls away. Rows become two lines and the whole row opens the problem. Dialogs rise from the bottom and drag down to close; search fills the screen.
 

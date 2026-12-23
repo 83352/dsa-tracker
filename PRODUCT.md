@@ -24,7 +24,7 @@ It is a side-by-side ledger, not a social leaderboard: every row shows you and o
 
 - Used daily alongside LeetCode, GeeksforGeeks and takeuforward.org; each row links out (TUF-only problems are marked TUF; problems that are paid-only on LeetCode or TUF+ only open a free copy on GeeksforGeeks or Code360, marked GfG / C360; the 6 with no free copy are marked TUF+).
 - Ticks are optimistic and sync through Supabase realtime; the tab catches up when it regains focus.
-- Sections (A2Z steps or NeetCode topics) fold open in place, any number at once; the dot map jumps to one. What's open persists per device.
+- Sections (A2Z steps or NeetCode topics) fold open in place, any number at once; the dot map jumps to one. Every visit starts folded.
 - Notes and Revisit dates are private to each person. The sheet works offline and sends changes later.
 - Auto-tick: each person can link their LeetCode and GeeksforGeeks usernames; accepted submissions tick matching problems (every 15 min, and when the app opens or regains focus). Manual unticks stick; problems that open on TUF or Code360 are never auto-ticked; for those, the app asks "Did you solve it?" when you come back.
 - Installable app (PWA) at https://dsamates.vercel.app (the private version ran at dsa.tejam.tech); used from the home screen on phones.
@@ -33,7 +33,7 @@ It is a side-by-side ledger, not a social leaderboard: every row shows you and o
 
 - Username + password sign-in; optional recovery email; sign-up through the `signup` Edge Function with a human check and an account cap (25 in beta, then 1,000).
 - Up to 50 friends. Progress is visible to accepted friends only. Discover lists new accounts by default (changed from opt-in 2026-12-23, Teja's call), shows only name, username and total solved, and can be turned off in Settings; sign-up says so. Block and report exist everywhere a stranger can appear.
-- Search across problems, friends and pages. Filters: difficulty, status (todo / mine / friend-not-me / both / with a note), free links only.
+- Search across problems, friends and pages. Filters: difficulty, status (todo / mine / friend-not-me / both / with a note).
 - Progress page: Revisit list, dot calendar, day-by-day list, finish estimate from your own pace.
 - Plain static HTML/CSS/ES modules, no build step, no heavy dependencies; supabase-js self-hosted in `vendor/` (some networks block jsdelivr). `config.js` and `data/problems.json` are not edited by hand.
 - Filtering can put ~450 rows on screen at once; must stay smooth.
@@ -42,7 +42,7 @@ It is a side-by-side ledger, not a social leaderboard: every row shows you and o
 ## Brand Commitments
 
 - Name: "DSA Mates" (was "DSA Tracker").
-- Green = me, pink = the friend being compared. Up to 6 friends at once (4 on phones): pink then gets brighter with how many solved it, and rows show their initials.
+- Green = me, pink = the friend being compared. Up to 6 friends at once (4 on phones): a second friend is blue; with three or more, pink gets brighter with how many solved it, and rows show their initials.
 - Dark and light themes (follows the system unless changed in Settings).
 
 ## Evidence on Hand

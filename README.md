@@ -17,7 +17,7 @@ Tick your own solves, add friends, and see theirs appear live.
 
 <br>
 
-<img src="docs/screenshots/sheet-light.png" alt="The sheet: both people's counts and the next problem beside the dot map, today's solves, then every section as a list that unfolds" width="900">
+<img src="docs/screenshots/sheet-light.png" alt="The sheet: both people's counts and the next problem beside the dot map, then every section as a list that unfolds" width="900">
 
 </div>
 
@@ -37,14 +37,14 @@ Both sheets in one place: all **453** problems of Striver's A2Z and the **250** 
 - **Progress.** A calendar of the last weeks for you and your friend, what you solved each day, and roughly when you'd finish.
 
 **With friends**
-- **Side by side.** Green is you, pink is the friend you pick. Compare several at once (up to 6 on a computer, 4 on a phone): the brighter the pink, the more of them solved it, and each row shows who. Their ticks appear live. A line under the map shows which other friends solved something today.
+- **Side by side.** Green is you, pink is the friend you pick. Compare several at once (up to 6 on a computer, 4 on a phone). Two friends get pink and blue; with more, the brighter the pink, the more of them solved it, and each row shows who. Their ticks appear live.
 - **Private by default.** Add up to 50 friends by username or invite link. Only friends you accept see which problems you solved; notes are never shared. *Discover* shows others your name, username and total solved; you can turn it off.
 
 **Anywhere**
 - **Works offline.** The sheet opens from a saved copy, and ticks made offline are sent when the connection returns.
 - **Installable**, with light, dark or system theme.
 
-Problems open on LeetCode. A2Z problems with no LeetCode version open on GeeksforGeeks (**GfG**) where it has the same problem, because GfG solves can tick themselves; the 17 it lacks open on takeuforward (**TUF**). Problems that are paid-only on LeetCode, or that need TUF+ to submit on takeuforward, open a free copy instead: on GeeksforGeeks (**GfG**) or Code360 (**C360**). Six have no free copy anywhere and are marked **TUF+** (they need a TUF+ subscription); *Free links only* hides them.
+Problems open on LeetCode. A2Z problems with no LeetCode version open on GeeksforGeeks (**GfG**) where it has the same problem, because GfG solves can tick themselves; the 17 it lacks open on takeuforward (**TUF**). Problems that are paid-only on LeetCode, or that need TUF+ to submit on takeuforward, open a free copy instead: on GeeksforGeeks (**GfG**) or Code360 (**C360**). Six have no free copy anywhere and are marked **TUF+** (they need a TUF+ subscription).
 
 <table>
   <tr>

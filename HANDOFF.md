@@ -7,7 +7,7 @@
 - LeetCode/GfG background sync confirmed running on the live database.
 
 ## V2 in short
-**Sheet (published 2026-12-23):** it has the earlier layout back, because Teja preferred it: big counts and Up next beside the dot map, today, filters, sections that fold open. All V2 features stay. Checked in Chrome with example data at 320 to 1536 px, dark and light, no console errors.
+**Sheet (published 2026-12-23):** it has the earlier layout back, because Teja preferred it: big counts and Up next beside the dot map, filters, sections that fold open. All V2 features stay. Checked in Chrome with example data at 320 to 1536 px, dark and light, no console errors.
 Also in V2: search (/ or Ctrl K), offline use with a send queue, notes + Revisit, Progress page, undo/skip, theme choice, phone tab bar, home page, link preview image, installable.
 
 ## Tested
@@ -26,7 +26,7 @@ Also in V2: search (/ or Ctrl K), offline use with a send queue, notes + Revisit
 
 **Security review done by hand 2026-12-23** (RLS, functions, live grants, escaping): fixed the old live feed and a leftover TRUNCATE grant in `20261225_old_site_gone.sql`. First real Turnstile test = the first new account; if it fails, check `TURNSTILE_SECRET`.
 **Published 2026-12-23:** Show/Hide password (`#auth-show`); red Sign out (`.btn.danger`); optional email on sign-up (`sendCode` in app.js, code entered in Settings); **error log**: `steps.js` (app) and `record()` in `kit.ts` (server) -> function `log` -> table `error_log`, view `private.bugs`. All tests pass. Stage checks: `docs/BUGS.md`.
-**Published 2026-12-23:** `nudge.js`: prompts to install (phones/tablets) and add LeetCode/GfG usernames, one at a time, 'Not now' = 14 days, twice at most.
+**Published 2026-12-23:** `nudge.js`: prompts to install (phones/tablets) and add LeetCode/GfG usernames, one at a time, 'Not now' = 14 days, twice at most. **Published 2026-12-23:** `how.html` guide, Discover preloaded and kept on screen, Today lists removed, sections start folded, Expand all / Free links only removed, second friend is blue (`isTrio()`).
 ## Next steps
 1. Confirm the first new sign-up works; Teja deletes the `dsa` DNS record of tejam.tech.
 2. Password reset by email (Teja asked for it): code is built and live, waiting for Teja's Resend account, `tejam.tech` DNS records and `RESEND_API_KEY` in Supabase (sender `dsamates@tejam.tech`); merge `public` into `main` (with a yes); cap 1,000 after about a week.

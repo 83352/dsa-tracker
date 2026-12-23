@@ -1,5 +1,5 @@
 // One problem, up close: who solved it and when, when it should come back, and a private note.
-import { $, esc, icon, state, mine, crew, doneSet, nameOf, solvedAt, siteOf, openAttrs, NEW_TAB, dayName, onDay, openDialog } from './core.js';
+import { $, esc, icon, state, mine, crew, hue, doneSet, nameOf, solvedAt, siteOf, openAttrs, NEW_TAB, dayName, onDay, openDialog } from './core.js';
 import { tick, markOf, setMark, revisitIn, STEPS } from './data.js';
 
 export function openDetails(id) {
@@ -8,7 +8,7 @@ export function openDetails(id) {
   const m = markOf(id);
   const when = (uid) => { const t = solvedAt(uid, id); return t ? ` ${onDay(t)}` : ''; };
   const facts = () => `<p><i class="d ${mine().has(id) ? 'm' : ''}" aria-hidden="true"></i>${mine().has(id) ? `You solved this${when(state.me.id)}` : "You haven't solved this yet"}</p>
-    ${crew().map((uid) => `<p><i class="d ${doneSet(uid).has(id) ? 'p' : ''}" aria-hidden="true"></i>${esc(nameOf(uid))} ${doneSet(uid).has(id) ? `solved this${when(uid)}` : "hasn't solved this yet"}</p>`).join('')}`;
+    ${crew().map((uid) => `<p class="${hue(uid)}"><i class="d ${doneSet(uid).has(id) ? 'p' : ''}" aria-hidden="true"></i>${esc(nameOf(uid))} ${doneSet(uid).has(id) ? `solved this${when(uid)}` : "hasn't solved this yet"}</p>`).join('')}`;
   const dlg = openDialog(`<h2 id="sheet-t" tabindex="-1" autofocus>${esc(p.title)}<span>${[p.section, p.diff || p.tier].filter(Boolean).map(esc).join(' · ')}</span></h2>
     <div class="facts" id="d-facts">${facts()}</div>
     ${state.marksOn ? `<fieldset class="choice"><legend>Revisit</legend><div class="seg-row" id="d-when"></div><p class="hint" id="d-next" role="status"></p></fieldset>

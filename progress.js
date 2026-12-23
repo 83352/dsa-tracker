@@ -1,5 +1,5 @@
 // Progress: when each of you solved things. Days, not scores.
-import { $, esc, icon, plural, state, on, doneSet, crew, nameOf, solvedAt, currentSheet, startOfDay, dayName, addDays, dateKey, openAttrs, NEW_TAB, toast } from './core.js';
+import { $, esc, icon, plural, state, on, doneSet, crew, hue, nameOf, solvedAt, currentSheet, startOfDay, dayName, addDays, dateKey, openAttrs, NEW_TAB, toast } from './core.js';
 import { dueList, remembered, revisitIn } from './data.js';
 import { openDetails } from './details.js';
 
@@ -69,6 +69,7 @@ export function renderProgress() {
   const order = [...map.keys()].sort((a, b) => b - a);
   const due = state.marksOn ? dueList() : [];
   const soon = state.marksOn ? [...state.marks].filter(([id, m]) => m.revisit_on > dateKey() && state.byId.has(id)).sort((a, b) => a[1].revisit_on.localeCompare(b[1].revisit_on)) : [];
+  view.classList.toggle('two', !!hue(pid)); // the colour this friend has on the sheet
   view.innerHTML = `<div class="sub-head"><h1>Progress</h1>${crew().length > 1 ? `<span class="select"><select id="p-friend" aria-label="Friend on this page">${crew().map((id) => `<option value="${id}"${id === pid ? ' selected' : ''}>${esc(nameOf(id))}</option>`).join('')}</select>${icon('down')}</span>` : ''}</div>
     ${due.length || soon.length ? `<section class="block"><h2>Revisit</h2>${due.length ? `<ul class="plist">${due.map((p) => `<li class="prow" data-id="${esc(p.id)}"><span class="who"><a class="plain" ${openAttrs(p)}><b>${esc(p.title)}</b>${NEW_TAB}</a><span>${esc(p.section)}</span></span><span class="pacts"><button class="btn" type="button" data-rev="still">I remember it</button><button class="btn quiet" type="button" data-rev="again">Not really</button></span></li>`).join('')}</ul>` : ''}
       ${soon.length ? `<p class="note">Coming up: ${soon.slice(0, 5).map(([id, m]) => `<button class="link" type="button" data-details="${esc(id)}">${esc(state.byId.get(id).title)}</button> ${dayName(Date.parse(`${m.revisit_on}T00:00`))}`).join(', ')}${soon.length > 5 ? `, and ${soon.length - 5} more` : ''}.</p>` : ''}</section>` : ''}

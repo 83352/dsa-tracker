@@ -1,5 +1,5 @@
 // Search: every problem on both sheets, your friends and the app's pages, from one box (Ctrl K or /).
-import { $, esc, icon, state, mine, theirs, crew, isGroup, friends, problemUrl } from './core.js';
+import { $, esc, icon, state, doneSet, mine, theirs, crew, isGroup, isTrio, slices, friends, problemUrl } from './core.js';
 import { nextProblem, dueList, putOnSheet } from './data.js';
 import { goTo } from './sheet.js';
 
@@ -8,9 +8,9 @@ const input = $('pal-in');
 let items = [];
 let at = 0;
 
-const PAGES = [['Sheet', '', 'grid'], ['Progress', '#progress', 'progress'], ['Friends', '#friends', 'people'], ['Discover people', '#discover', 'search'], ['Settings', '#settings', 'me']];
+const PAGES = [['Sheet', '', 'grid'], ['Progress', '#progress', 'progress'], ['Friends', '#friends', 'people'], ['Discover people', '#discover', 'search'], ['Settings', '#settings', 'me'], ['How it works', 'how.html', 'note']];
 const problem = (p, tag = '') => ({ kind: 'p', p, tag, run: () => goTo(p.id) });
-const page = ([name, hash, ic]) => ({ kind: 'page', name, ic, run: () => { location.hash = hash; } });
+const page = ([name, hash, ic]) => ({ kind: 'page', name, ic, run: () => { if (hash.endsWith('.html')) location.href = hash; else location.hash = hash; } });
 
 // Does any word in the text begin with w?
 const START = (text, w) => ` ${text.replace(/[^a-z0-9+]+/g, ' ')}`.includes(` ${w}`);
@@ -41,7 +41,7 @@ function paint() {
   at = 0;
   const me = mine(), pt = theirs();
   $('pal-list').innerHTML = items.map((it, i) => `<li role="option" id="pal-${i}" data-i="${i}" aria-selected="${i === 0}">${it.kind === 'p'
-    ? `<i class="d${me.has(it.p.id) ? ' m' : ''}${pt.has(it.p.id) ? ' p' : ''}" aria-hidden="true"></i><span class="pal-t">${esc(it.p.title)}</span><span class="pal-s">${esc(it.tag || it.p.section)}</span>`
+    ? `<i class="d${me.has(it.p.id) ? ' m' : ''}${pt.has(it.p.id) ? ' p' : ''}${isTrio() && pt.has(it.p.id) ? `${crew().every((uid) => doneSet(uid).has(it.p.id)) ? '' : ' not-all'} tri" style="--pie:${slices(it.p.id, me.has(it.p.id))}` : ''}" aria-hidden="true"></i><span class="pal-t">${esc(it.p.title)}</span><span class="pal-s">${esc(it.tag || it.p.section)}</span>`
     : `${icon(it.ic)}<span class="pal-t">${esc(it.name)}</span>`}</li>`).join('') || '<li class="pal-none">Nothing matches. Try part of the title, or a topic like “graph”.</li>';
   input.setAttribute('aria-activedescendant', items.length ? 'pal-0' : '');
   $('pal-list').scrollTop = 0;
