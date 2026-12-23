@@ -42,7 +42,7 @@ It is a side-by-side ledger, not a social leaderboard: every row shows you and o
 ## Brand Commitments
 
 - Name: "DSA Mates" (was "DSA Tracker").
-- Blue = me, coral = the friend being compared.
+- Blue = me, coral = the friend being compared. Up to 6 friends at once (4 on phones): coral then gets brighter with how many solved it, and rows show their initials.
 - Dark and light themes (follows the system unless changed in Settings).
 
 ## Evidence on Hand

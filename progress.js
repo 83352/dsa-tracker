@@ -1,16 +1,18 @@
 // Progress: when each of you solved things. Days, not scores.
-import { $, esc, icon, plural, state, on, doneSet, partnerId, nameOf, solvedAt, currentSheet, startOfDay, dayName, addDays, dateKey, openAttrs, NEW_TAB, toast } from './core.js';
+import { $, esc, icon, plural, state, on, doneSet, crew, nameOf, solvedAt, currentSheet, startOfDay, dayName, addDays, dateKey, openAttrs, NEW_TAB, toast } from './core.js';
 import { dueList, remembered, revisitIn } from './data.js';
 import { openDetails } from './details.js';
 
 const WEEKS = 18;
 const view = $('v-progress');
+let picked = null; // with several friends on the sheet, this page shows one of them at a time
+const friendHere = () => (crew().includes(picked) ? picked : crew()[0] || null);
 let days = 7; // how many active days the list shows
 
 // day start -> [{ p, m, t }]: what each of us solved that day
 function byDay() {
   const map = new Map();
-  for (const [uid, who] of [[state.me.id, 'm'], [partnerId(), 't']]) {
+  for (const [uid, who] of [[state.me.id, 'm'], [friendHere(), 't']]) {
     if (!uid) continue;
     for (const id of doneSet(uid)) {
       const at = solvedAt(uid, id);
@@ -51,7 +53,7 @@ function finish(map) {
 
 export function renderProgress() {
   const map = byDay();
-  const pid = partnerId();
+  const pid = friendHere();
   const today = startOfDay();
   const monday = addDays(-((new Date(today).getDay() + 6) % 7), today); // weeks start on Monday
   const start = addDays(-(WEEKS - 1) * 7, monday);
@@ -67,7 +69,7 @@ export function renderProgress() {
   const order = [...map.keys()].sort((a, b) => b - a);
   const due = state.marksOn ? dueList() : [];
   const soon = state.marksOn ? [...state.marks].filter(([id, m]) => m.revisit_on > dateKey() && state.byId.has(id)).sort((a, b) => a[1].revisit_on.localeCompare(b[1].revisit_on)) : [];
-  view.innerHTML = `<h1>Progress</h1>
+  view.innerHTML = `<div class="sub-head"><h1>Progress</h1>${crew().length > 1 ? `<span class="select"><select id="p-friend" aria-label="Friend on this page">${crew().map((id) => `<option value="${id}"${id === pid ? ' selected' : ''}>${esc(nameOf(id))}</option>`).join('')}</select>${icon('down')}</span>` : ''}</div>
     ${due.length || soon.length ? `<section class="block"><h2>Revisit</h2>${due.length ? `<ul class="plist">${due.map((p) => `<li class="prow" data-id="${esc(p.id)}"><span class="who"><a class="plain" ${openAttrs(p)}><b>${esc(p.title)}</b>${NEW_TAB}</a><span>${esc(p.section)}</span></span><span class="pacts"><button class="btn" type="button" data-rev="still">I remember it</button><button class="btn quiet" type="button" data-rev="again">Not really</button></span></li>`).join('')}</ul>` : ''}
       ${soon.length ? `<p class="note">Coming up: ${soon.slice(0, 5).map(([id, m]) => `<button class="link" type="button" data-details="${esc(id)}">${esc(state.byId.get(id).title)}</button> ${dayName(Date.parse(`${m.revisit_on}T00:00`))}`).join(', ')}${soon.length > 5 ? `, and ${soon.length - 5} more` : ''}.</p>` : ''}</section>` : ''}
     <section class="block" aria-label="The last ${WEEKS} weeks"><div class="cal" style="--weeks:${WEEKS}"><div class="cal-m" aria-hidden="true">${months}</div>
@@ -83,9 +85,10 @@ function dayHTML(map, day, all = false) {
   const rows = [...map.get(day).values()].sort((a, b) => b.last - a.last);
   const shown = all ? rows : rows.slice(0, 8);
   const name = dayName(day);
-  return `<div class="dayrow" data-row="${day}"><h3>${name[0].toUpperCase()}${name.slice(1)}</h3><ul>${shown.map((r) => `<li><i class="d${r.m ? ' m' : ''}${r.t ? ' p' : ''}" aria-hidden="true"></i><button class="link" type="button" data-details="${esc(r.p.id)}">${esc(r.p.title)}</button><span class="sr">, ${r.m && r.t ? 'both of you' : r.m ? 'you' : esc(nameOf(partnerId()))}</span></li>`).join('')}
+  return `<div class="dayrow" data-row="${day}"><h3>${name[0].toUpperCase()}${name.slice(1)}</h3><ul>${shown.map((r) => `<li><i class="d${r.m ? ' m' : ''}${r.t ? ' p' : ''}" aria-hidden="true"></i><button class="link" type="button" data-details="${esc(r.p.id)}">${esc(r.p.title)}</button><span class="sr">, ${r.m && r.t ? 'both of you' : r.m ? 'you' : esc(nameOf(friendHere()))}</span></li>`).join('')}
     ${rows.length > shown.length ? `<li><button class="link" type="button" data-all="${day}">${rows.length - shown.length} more</button></li>` : ''}</ul></div>`;
 }
+view.addEventListener('change', (e) => { if (e.target.id === 'p-friend') { picked = e.target.value; renderProgress(); $('p-friend').focus(); } });
 view.addEventListener('click', (e) => {
   const d = e.target.closest('[data-details]');
   if (d) return openDetails(d.dataset.details);

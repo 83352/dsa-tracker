@@ -37,7 +37,7 @@ Both sheets in one place: all **453** problems of Striver's A2Z and the **250** 
 - **Progress.** A calendar of the last weeks for you and your friend, what you solved each day, and roughly when you'd finish.
 
 **With friends**
-- **Side by side.** Blue is you, coral is the friend you pick. Their ticks appear live. A line under the map shows which other friends solved something today.
+- **Side by side.** Blue is you, coral is the friend you pick. Compare several at once (up to 6 on a computer, 4 on a phone): the brighter the coral, the more of them solved it, and each row shows who. Their ticks appear live. A line under the map shows which other friends solved something today.
 - **Private by default.** Add up to 50 friends by username or invite link. Only friends you accept see which problems you solved; notes are never shared. *Discover* lists only people who turn it on.
 
 **Anywhere**

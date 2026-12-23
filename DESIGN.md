@@ -184,7 +184,7 @@ A tinted-neutral ground with three powder colours, each with exactly one meaning
 ### Named Rules
 **The Three Powders Rule.** Blue means you, coral means your friend, turmeric means Up next. No other meaning may use these hues, and nothing else is coloured. Difficulty, tiers, TUF badges and errors are neutral ink, not colour.
 
-**One Coral Rule.** Only one friend is ever coral: the one chosen in the picker next to their name. On Friends, Discover and Settings people are listed in plain ink; the coral dot appears once, on the friend who is on your sheet.
+**One Coral Rule.** Friends share one colour, never one each. With one friend on the sheet, coral is that friend. With several (up to 6, 4 on phones), coral says how many solved it, from 40% to full, and the ring waits for everyone; who solved it is told by initials in each row. On Friends, Discover and Settings people are listed in plain ink; the coral dot marks whoever is on your sheet.
 
 **The Told Apart Rule.** Blue and coral replaced green and pink on 2026-12-23 at Teja's request. The old pair looked almost the same with red-green colour blindness (OKLab distance 3 to 5); this pair stays at 22 or more under all three kinds. Check any future person colour the same way.
 

@@ -23,7 +23,7 @@ export const state = {
   me: null,              // auth user
   profile: null,         // my row: { id, username, display_name, discoverable }
   people: [],            // everyone I'm connected to: { id, username, display_name, kind, solved, today } (kind: friend | received | sent | blocked)
-  compare: null,         // the friend shown in coral on the sheet
+  crew: [],              // ids of the friends on the sheet, in the order they were picked
   profiles: new Map(),   // id -> display_name (me and my friends)
   done: new Map(),       // user_id -> Set(problem_id)
   at: new Map(),         // `${user_id}|${problem_id}` -> time solved (ms)
@@ -45,12 +45,25 @@ export const emit = (name, detail) => { for (const fn of listeners.get(name) || 
 // ---------- facts about people and problems ----------
 export const doneSet = (uid) => state.done.get(uid) || state.done.set(uid, new Set()).get(uid);
 export const mine = () => doneSet(state.me.id);
-export const partnerId = () => state.compare; // the one friend the sheet compares you with
-export const theirs = () => (state.compare ? doneSet(state.compare) : new Set());
+export const CREW_MAX = 6;
+export const crewMax = () => (phoneMQ.matches ? 4 : CREW_MAX); // as many initials as fit in a row
+export const crew = () => state.crew.slice(0, crewMax());
+export const partnerId = () => state.crew[0] || null; // the friend, when there is just one
+export const isGroup = () => crew().length > 1;
+export const solvers = (id) => crew().filter((uid) => doneSet(uid).has(id));
+export const theirs = () => { const sets = crew().map(doneSet); return { has: (id) => sets.some((s) => s.has(id)) }; }; // solved by any friend on the sheet
 export const friends = () => state.people.filter((p) => p.kind === 'friend');
 // Whoever solved something today comes first, then whoever has solved the most.
 export const byActivity = (list) => list.slice().sort((a, b) => b.today - a.today || b.solved - a.solved || a.display_name.localeCompare(b.display_name));
 export const nameOf = (id) => state.profiles.get(id) || 'Friend';
+export const listNames = (names) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0] || '');
+// One letter each; two when a letter is taken twice, a number when even that is the same.
+export function initials(ids) {
+  const of = (id, n) => { const [a, b] = nameOf(id).trim().split(/\s+/).map((w) => [...w]); return (n === 1 ? a[0] : a[0] + ((b ? b[0] : a[1]) || '')).toUpperCase(); };
+  const one = ids.map((id) => of(id, 1));
+  const two = ids.map((id, i) => (one.filter((x) => x === one[i]).length > 1 ? of(id, 2) : one[i]));
+  return new Map(ids.map((id, i) => [id, two.filter((x) => x === two[i]).length > 1 ? one[i] + (two.slice(0, i).filter((x) => x === two[i]).length + 1) : two[i]]));
+}
 export const atKey = (uid, pid) => `${uid}|${pid}`;
 export const solvedAt = (uid, pid) => state.at.get(atKey(uid, pid)) || 0;
 export const currentSheet = () => state.data.sheets.find((s) => s.key === state.sheet) || state.data.sheets[0];

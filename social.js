@@ -1,7 +1,7 @@
 // Friends, Discover and Settings. app.js decides which page is open and calls open() here.
 // Pages live at #friends, #discover and #settings; an invite link is #add=<username>.
-import { sb, state, store, $, esc, plural, toast, setBusy, friends, byActivity, fnCall, emit, openDialog, solvedAt } from './core.js';
-import { loadPeople, loadProgress, loadLinks, compareWith, subscribe, saveCopy } from './data.js';
+import { sb, state, store, $, esc, plural, toast, setBusy, friends, byActivity, crew, isGroup, fnCall, emit, openDialog, solvedAt } from './core.js';
+import { loadPeople, loadProgress, loadLinks, putOnSheet, subscribe, saveCopy } from './data.js';
 import { SITES, linkRow } from './links.js';
 
 export function initSocial() {
@@ -76,7 +76,7 @@ export function initSocial() {
     el.innerHTML = [
       block('Requests', kind('received').map((p) => row(p, '', btn('accept', p, 'Accept', 'primary') + btn('remove', p, 'Decline') + more(p)))),
       block(`Your friends <span class="n">${f.length} of 50</span>`, f.map((p) => row(p, `${p.solved} solved${p.today ? `, ${p.today} today` : ''}`,
-        (p.id === state.compare ? '<span class="on-sheet"><i aria-hidden="true"></i>On your sheet</span>' : btn('compare', p, 'Compare')) + more(p))), f.length >= 10 ? `<div class="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="find-friend" type="search" placeholder="Find a friend" aria-label="Find a friend" aria-describedby="find-none" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" value="${esc(wanted)}"></div><p id="find-none" class="note" role="status"></p>` : ''),
+        (crew().includes(p.id) ? '<span class="on-sheet"><i aria-hidden="true"></i>On your sheet</span>' : btn('compare', p, isGroup() ? 'Add to sheet' : 'Compare')) + more(p))), f.length >= 10 ? `<div class="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="find-friend" type="search" placeholder="Find a friend" aria-label="Find a friend" aria-describedby="find-none" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" value="${esc(wanted)}"></div><p id="find-none" class="note" role="status"></p>` : ''),
       f.length ? '' : `<div class="empty"><p class="empty-t">No friends yet</p><p>Add someone by username, send them your invite link, or look in Discover. You'll see each other's solved problems once they accept.</p><a class="btn" href="#discover">Open Discover</a></div>`,
       block('Waiting for an answer', kind('sent').map((p) => row(p, '', btn('remove', p, 'Cancel request')))),
       block('Blocked', kind('blocked').map((p) => row(p, '', btn('unblock', p, 'Unblock'))), '<p class="note">They can\'t find you or send you requests.</p>'),
@@ -147,9 +147,9 @@ export function initSocial() {
   // ---------- actions ----------
   // After any change: reload who I know, and redraw the sheet too when the friend shown on it changed.
   async function sync() {
-    const before = state.compare;
+    const before = state.crew.join();
     await loadPeople();
-    if (before !== state.compare) { await Promise.all([loadProgress(), loadLinks()]); subscribe(); }
+    if (before !== state.crew.join()) { await Promise.all([loadProgress(), loadLinks()]); subscribe(); }
     saveCopy();
     emit('all');
     renderLists();
@@ -193,7 +193,7 @@ export function initSocial() {
     }
     if (what === 'compare') {
       setBusy(el, true, 'Loading…');
-      if (await compareWith(id)) toast(`${p.display_name} is now on your sheet.`, { ms: 2600, who: 'pt' });
+      if (await putOnSheet(id)) toast(`${p.display_name} is now on your sheet.`, { ms: 2600, who: 'pt' });
       renderLists();
       return;
     }

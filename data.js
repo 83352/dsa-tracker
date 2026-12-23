@@ -1,12 +1,12 @@
 // Everything the app loads and saves. Two rules:
 //   1. The screen never waits for the network. The last known state is kept on this device and shown first.
 //   2. A tick is never lost. It goes into a queue on this device and leaves the queue only once the server has it.
-import { sb, state, store, emit, toast, friends, mine, doneSet, atKey, solvedAt, nameOf, currentSheet, startOfDay, dateKey, addDays } from './core.js';
+import { sb, state, store, emit, toast, friends, crew, crewMax, CREW_MAX, isGroup, mine, doneSet, atKey, solvedAt, nameOf, currentSheet, startOfDay, dateKey, addDays } from './core.js';
 
 const DIFF = { E: 'Easy', M: 'Medium', H: 'Hard' };
 const TIER = { B: 'Basic', C: 'Core', P: 'Pro' };
 const key = (name) => `${name}:${state.me.id}`;
-const shownIds = () => [state.me.id, state.compare].filter(Boolean);
+const shownIds = () => [state.me.id, ...state.crew];
 
 // ---------- the problem list ----------
 let dataReady = null;
@@ -37,7 +37,7 @@ export function saveCopy() {
   saving = setTimeout(() => {
     if (!state.me || !state.profile) return;
     store.set(key('copy'), {
-      v: 2, profile: state.profile, people: state.people, compare: state.compare, marksOn: state.marksOn, marks: [...state.marks],
+      v: 2, profile: state.profile, people: state.people, crew: state.crew, marksOn: state.marksOn, marks: [...state.marks],
       done: shownIds().map((uid) => [uid, [...doneSet(uid)].map((id) => [id, solvedAt(uid, id)])]),
       links: Object.entries(state.links).map(([site, m]) => [site, [...m]]),
     });
@@ -46,7 +46,7 @@ export function saveCopy() {
 export function openCopy() {
   const c = store.get(key('copy'));
   if (c?.v !== 2 || !c.profile) return false;
-  setPeople(c.profile, c.people || [], c.compare);
+  setPeople(c.profile, c.people || [], store.get(key('crew')) || c.crew || [c.compare]);
   state.marksOn = !!c.marksOn;
   state.marks = new Map(c.marks || []);
   for (const [site, rows] of c.links || []) if (state.links[site]) state.links[site] = new Map(rows);
@@ -68,7 +68,8 @@ function setPeople(profile, people, wanted) {
   state.people = people;
   state.profiles = new Map([[state.me.id, profile.display_name], ...friends().map((p) => [p.id, p.display_name])]);
   const ids = friends().map((p) => p.id);
-  state.compare = ids.includes(wanted) ? wanted : ids[0] || null;
+  state.crew = wanted.filter((id) => ids.includes(id)).slice(0, CREW_MAX);
+  if (!state.crew.length) state.crew = ids.slice(0, 1);
 }
 // Me, plus everyone I'm connected to (friends with totals, requests, people I blocked).
 export async function loadPeople() {
@@ -78,7 +79,7 @@ export async function loadPeople() {
   ]);
   if (me.error || people.error) throw me.error || people.error;
   if (!me.data) throw new Error("this account isn't fully set up");
-  setPeople(me.data, people.data || [], state.compare || store.text(key('compare')));
+  setPeople(me.data, people.data || [], state.crew.length ? state.crew : store.get(key('crew')) || [store.text(key('compare'))]);
   emit('people');
 }
 // One request per person: a full sheet is 569 rows and Supabase returns at most 1,000 at a time.
@@ -109,21 +110,27 @@ export async function loadLinks() {
   }));
 }
 export async function loadAll() {
-  const guess = state.compare;
+  const guess = state.crew.join();
   // Usually the friend hasn't changed since last time: ask for everything at once instead of one after the other.
   const early = state.profile ? Promise.allSettled([loadProgress(), loadLinks(), loadMarks()]) : null;
   await loadPeople();
   const first = early && await early;
-  if (!first || guess !== state.compare) await Promise.all([loadProgress(), loadLinks(), loadMarks()]);
+  if (!first || guess !== state.crew.join()) await Promise.all([loadProgress(), loadLinks(), loadMarks()]);
   else if (first[0].status === 'rejected') throw first[0].reason;
   saveCopy();
 }
-export async function compareWith(uid) {
-  const before = state.compare;
-  state.compare = uid;
+// Tapping one friend's name: swaps the friend on the sheet, or joins the group when you're comparing several.
+export function putOnSheet(uid) {
+  if (!isGroup()) return setCrew([uid]);
+  if (crew().length >= crewMax()) { toast(`Your sheet shows up to ${crewMax()} friends here. Take someone off with Change friends.`, { ms: 5000 }); return false; }
+  return setCrew([...crew(), uid]);
+}
+export async function setCrew(ids) {
+  const before = state.crew;
+  state.crew = ids.slice(0, CREW_MAX);
   try { await Promise.all([loadProgress(), loadLinks()]); }
-  catch { state.compare = before; toast("Couldn't load that friend. Check your connection and try again."); emit('all'); return false; }
-  store.setText(key('compare'), uid);
+  catch { state.crew = before; toast("Couldn't load your friends' progress. Check your connection and try again."); emit('all'); return false; }
+  store.set(key('crew'), state.crew);
   state.fresh.clear();
   saveCopy();
   emit('all');
@@ -131,7 +138,7 @@ export async function compareWith(uid) {
   return true;
 }
 
-// ---------- live ticks: one private channel for me (my other devices), one for the friend on the sheet ----------
+// ---------- live ticks: one private channel for me (my other devices), one for each friend on the sheet ----------
 let channels = [];
 export function unsubscribe() { channels.forEach((c) => sb.removeChannel(c)); channels = []; }
 export async function subscribe() {

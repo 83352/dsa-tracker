@@ -232,10 +232,10 @@ document.addEventListener('visibilitychange', async () => {
   clearTimeout(napping);
   if (document.visibilityState !== 'visible') { napping = setTimeout(unsubscribe, 30000); return; }
   returning = true;
-  const before = state.compare;
+  const before = state.crew.join();
   try {
     await refresh(false);
-    if (state.online && (!listening() || before !== state.compare)) subscribe().catch(() => {});
+    if (state.online && (!listening() || before !== state.crew.join())) subscribe().catch(() => {});
     flush();
     await Promise.race([syncLinks(), new Promise((r) => setTimeout(r, 2500))]);
   } finally { returning = false; }
@@ -300,7 +300,7 @@ sb.auth.onAuthStateChange((event, session) => {
     document.querySelectorAll('dialog[open]').forEach((d) => d.close());
     state.fresh.clear();
     state.people = [];
-    state.compare = null;
+    state.crew = [];
     unsubscribe();
     hideAsk();
     $('toast').hidden = true;

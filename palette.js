@@ -1,6 +1,6 @@
 // Search: every problem on both sheets, your friends and the app's pages, from one box (Ctrl K or /).
-import { $, esc, icon, state, mine, theirs, partnerId, friends, problemUrl } from './core.js';
-import { nextProblem, dueList, compareWith } from './data.js';
+import { $, esc, icon, state, mine, theirs, crew, isGroup, friends, problemUrl } from './core.js';
+import { nextProblem, dueList, putOnSheet } from './data.js';
 import { goTo } from './sheet.js';
 
 const dlg = $('palette');
@@ -32,7 +32,7 @@ function search(q) {
   const named = (name) => words.every((w) => name.toLowerCase().includes(w));
   return [
     ...PAGES.filter(([n]) => named(n)).map(page),
-    ...friends().filter((f) => named(`${f.display_name} ${f.username}`) && f.id !== state.compare).slice(0, 4).map((f) => ({ kind: 'page', name: `Compare with ${f.display_name}`, ic: 'people', run: () => { location.hash = ''; compareWith(f.id); } })),
+    ...friends().filter((f) => named(`${f.display_name} ${f.username}`) && !crew().includes(f.id)).slice(0, 4).map((f) => ({ kind: 'page', name: isGroup() ? `Add ${f.display_name} to your sheet` : `Compare with ${f.display_name}`, ic: 'people', run: () => { location.hash = ''; putOnSheet(f.id); } })),
     ...out.slice(0, 40).map(([, p]) => problem(p)),
   ];
 }

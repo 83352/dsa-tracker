@@ -1,5 +1,5 @@
 // In-memory stand-in for supabase-js, used only by dev.html (built by test/make-dev.mjs).
-// Lets the UI be exercised without real accounts. window.__partner(id, done) simulates a friend ticking live.
+// Lets the UI be exercised without real accounts. window.__partner(id, done, who) simulates a friend ticking live.
 // URL flags (dev.html?auth&slow ...):
 //   auth    start signed out (any username/password signs in; password "wrong" fails)
 //   solo    no friends or requests yet
@@ -57,6 +57,14 @@ if (flags.has('friends')) {
   names.forEach((n, i) => { if (!i) return; db.profiles.push({ id: `f-${i}`, username: `${n.toLowerCase().replace(/[^a-z]+/g, '_').slice(0, 15)}${i % 3 ? '' : i}`, display_name: n, discoverable: true });
     // most people are quiet on a given day
     for (let k = 0; k < (i * 37) % 11 + 2; k++) db.progress.push({ user_id: `f-${i}`, problem_id: `tuf-pattern-${k + 1}`, done_at: new Date(Date.now() - (i % 6 === 1 && k < 1 + i % 3 ? 60e3 * (k + 1) : (k + 2) * 86400e3)).toISOString() }); });
+}
+if (flags.has('friends') && flags.has('rich')) {
+  // the first few friends are well into the sheet, each at their own pace (for comparing several)
+  const rows = (await (await fetch('data/problems.json')).json()).sheets.find((x) => x.key === 'a2z').rows.map((r) => r[0]);
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (const [i, pace] of [[1, .8], [2, .6], [3, .45], [4, .3], [5, .2], [6, .5]]) rows.forEach((id, k) => {
+    if (rnd() < (k < 14 ? 1 : k < 60 ? pace : k < 100 ? pace * .5 : pace * .08) && !db.progress.some((r) => r.user_id === `f-${i}` && r.problem_id === id)) db.progress.push({ user_id: `f-${i}`, problem_id: id, done_at: new Date(Date.now() - (3 + (k % 50)) * 86400e3).toISOString() });
+  });
 }
 if (flags.has('full')) {
   const sheet = (await (await fetch('data/problems.json')).json()).sheets.find((s) => s.key === 'a2z');
@@ -216,8 +224,8 @@ export function createClient() {
 }
 
 window.__db = db;
-window.__partner = (problem_id, done = true) => {
-  const row = { user_id: PARTNER, problem_id, done_at: new Date().toISOString() };
+window.__partner = (problem_id, done = true, who = PARTNER) => {
+  const row = { user_id: who, problem_id, done_at: new Date().toISOString() };
   if (done) { db.progress.push(row); emit('progress', 'INSERT', row); }
-  else { db.progress = db.progress.filter((r) => !(r.user_id === PARTNER && r.problem_id === problem_id)); emit('progress', 'DELETE', row); }
+  else { db.progress = db.progress.filter((r) => !(r.user_id === who && r.problem_id === problem_id)); emit('progress', 'DELETE', row); }
 };
