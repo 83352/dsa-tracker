@@ -2,7 +2,28 @@
 import { createClient } from './vendor/supabase-js-2.120.0.js'; // self-hosted: some networks block cdn.jsdelivr.net
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 
-export const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+// Every request to the server leaves a step in the error log; answers that shouldn't happen are reported (steps.js).
+const none = () => {};
+export const applog = window.applog || { step: none, report: none, caught: none }; // an ad blocker may stop steps.js
+const { step, report, caught } = applog;
+export { report, caught };
+async function logged(url, opts) {
+  const what = `${opts?.method || 'GET'} ${new URL(url, location.href).pathname.replace(/^\/(rest|functions)\/v1/, '')}`;
+  const t = performance.now();
+  let res;
+  try { res = await fetch(url, opts); } catch (err) { step(`${what} no answer: ${err.message}`); throw err; }
+  step(`${what} ${res.status} ${Math.round(performance.now() - t)}ms`);
+  if (res.status < 400) return res;
+  const why = await res.clone().json().catch(() => ({}));
+  const text = `${res.status} ${why.code || why.error_code || ''} ${why.message || why.msg || why.error || ''}`;
+  // Wrong password, taken name, "sign in first": normal. Sign-up refusals are kept, to see where new people get stuck.
+  if (res.status >= 500) report(what, text);
+  else if (what.endsWith('/signup')) report(what, text, 'warn');
+  else if (what.includes('/auth/') || /\/(account|recover|leetcode)$/.test(what) || ['P0001', '23514'].includes(why.code)) step(`${what} said ${text}`);
+  else report(what, text, 'warn');
+  return res;
+}
+export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { global: { fetch: logged } });
 export const $ = (id) => document.getElementById(id);
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const icon = (name, cls = 'icon') => `<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
@@ -195,7 +216,7 @@ dlg.addEventListener('pointercancel', drop);
 // Calls an Edge Function as the signed-in person (or nobody). Throws with the message to show.
 export async function fnCall(name, body) {
   const { data } = await sb.auth.getSession();
-  const res = await fetch(`${SUPABASE_URL}/functions/v1/${name}`, {
+  const res = await logged(`${SUPABASE_URL}/functions/v1/${name}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, ...(data.session ? { Authorization: `Bearer ${data.session.access_token}` } : {}) },
     body: JSON.stringify(body),

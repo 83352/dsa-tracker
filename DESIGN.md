@@ -277,3 +277,5 @@ Progress page: one dot per day, seven rows, one column per week, in the same gre
 - **Don't** truncate map cluster labels with an ellipsis or let two clusters share the same label; add a short name to `SHORT` instead.
 - **Don't** re-render the whole list on a tick, and don't animate layout properties.
 - **Don't** stage the two rare moments for ordinary events. The loop around a finished section and the live friend tick (pink wash, marker drop, toast) happen only on those events.
+
+**Red (`--danger`)** marks Sign out only. It is not a person's colour and not an error colour.

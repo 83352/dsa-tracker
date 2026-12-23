@@ -154,6 +154,7 @@ window.fetch = async (url, opts) => {
     await wait(400);
     const { action, email, code } = JSON.parse(opts.body);
     const json = (status, body) => new Response(JSON.stringify(body), { status });
+    if (action === 'set' && email.startsWith('nomail')) return json(502, { error: "Couldn't send the email. Check the address and try again." });
     if (action === 'set') { db.recovery_emails = [{ user_id: ME, email: null, pending_email: email }]; return json(200, { ok: true }); }
     if (action === 'verify') {
       if (code !== '123456') return json(400, { error: 'Wrong code.' });

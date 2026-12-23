@@ -12,7 +12,7 @@ const env = { SUPABASE_URL: 'http://fake', SUPABASE_SECRET_KEYS: '{"default":"sb
 function reset() {
   for (const k of ['TURNSTILE_SECRET', 'RESEND_API_KEY']) delete env[k];
   users = [{ id: 'u1', email: 'teja@dsa.tejam.tech', pw: 'pw-teja-1' }];
-  T = { app_config: [{ key: 'signup_cap', value: '5' }, { key: 'sync_secret', value: 'S3' }], profiles: [{ id: 'u1', username: 'teja', display_name: 'Teja' }], recovery_emails: [], progress: [], leetcode_links: [], gfg_links: [] };
+  T = { app_config: [{ key: 'signup_cap', value: '5' }, { key: 'sync_secret', value: 'S3' }], profiles: [{ id: 'u1', username: 'teja', display_name: 'Teja' }], recovery_emails: [], progress: [], leetcode_links: [], gfg_links: [], error_log: [] };
   hits = {}; mails = []; outside = []; links = 0;
 }
 globalThis.__fakeClient = () => {
@@ -26,7 +26,7 @@ globalThis.__fakeClient = () => {
         const pk = t === 'progress' ? (a, b) => a.user_id === b.user_id && a.problem_id === b.problem_id : (a, b) => a.user_id === b.user_id;
         let data = null, error = null;
         if (op === 'select') data = one ? (rows[0] ? { ...rows[0] } : null) : rows.map((r) => ({ ...r }));
-        if (op === 'insert') { if (t === 'profiles' && arg.username.startsWith('admin')) error = { code: '23514' }; else T[t].push(arg); }
+        if (op === 'insert') { if (t === 'profiles' && arg.username.startsWith('admin')) error = { code: '23514' }; else T[t].push(...[].concat(arg)); }
         if (op === 'upsert') { data = []; for (const r of [].concat(arg)) { const had = T[t].find((x) => pk(x, r)); if (!had) { T[t].push({ ...r }); data.push(r); } else if (!opts.ignoreDuplicates) Object.assign(had, r); } }
         if (op === 'update') rows.forEach((r) => Object.assign(r, arg));
         if (op === 'delete') T[t] = T[t].filter((r) => !rows.includes(r));
@@ -67,11 +67,11 @@ const realTimer = globalThis.setTimeout; globalThis.setTimeout = (f, ms, ...a) =
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fn-'));
 const fn = {};
-await Promise.all(['signup', 'account', 'recover', 'leetcode'].map((name) => esbuild.build({
+await Promise.all(['signup', 'account', 'recover', 'leetcode', 'log'].map((name) => esbuild.build({
   entryPoints: [`supabase/functions/${name}/index.ts`], bundle: true, format: 'esm', outfile: path.join(dir, `${name}.mjs`), logLevel: 'error',
   plugins: [{ name: 'fake', setup(b) { b.onResolve({ filter: /^npm:/ }, () => ({ path: 'fake', namespace: 'f' })); b.onLoad({ filter: /.*/, namespace: 'f' }, () => ({ contents: 'export const createClient = () => globalThis.__fakeClient();' })); } }],
 })));
-for (const name of ['signup', 'account', 'recover', 'leetcode']) {
+for (const name of ['signup', 'account', 'recover', 'leetcode', 'log']) {
   globalThis.Deno = { env: { get: (k) => env[k] }, serve: (h) => { fn[name] = h; } };
   await import(`file:///${path.join(dir, `${name}.mjs`).replace(/\\/g, '/')}`);
 }
@@ -150,6 +150,25 @@ ok('stops after three failures in a row', outside.filter((u) => u.includes('leet
 T.leetcode_links = Array.from({ length: 40 }, (_, i) => ({ user_id: `b${i}`, username: `fine${i}`, watermark: null, checked_at: null })); outside = [];
 await call('leetcode', { action: 'sync' }, { headers: { 'x-sync-secret': 'S3' } });
 ok('batch of 25', outside.filter((u) => u.includes('leetcode')).length, 25);
+
+// error log
+reset();
+const ev = (o) => ({ events: [{ place: 'app.js', message: 'boom', ...o }] });
+ok('signed-out report is stored', [(await call('log', ev())).s, T.error_log.length, T.error_log[0].side, T.error_log[0].user_id], [200, 1, 'app', null]);
+await call('log', ev({ side: 'server', user_id: 'u9', message: 'bad for a.b@c.com at https://x.com/y?name=zed#reset=abc eyJhbGci.abc.def sb_secret_abcdefgh "Ravi"', trail: ['open /#add=someone', 7, 'reset=QQQ'] }), { as: 'u1' });
+const got = T.error_log[1];
+ok('sender cannot fake who or where', [got.side, got.user_id], ['app', 'u1']);
+ok('private things are taken out', /a\.b|c\.com|zed|abc|Ravi|someone|QQQ/.test(JSON.stringify(got)), false);
+await call('log', { events: Array.from({ length: 50 }, () => ({ message: 'x'.repeat(9000), stack: 'y'.repeat(9000) })) });
+ok('ten at a time, cut to size', [T.error_log.length, T.error_log.at(-1).message.length, T.error_log.at(-1).stack.length], [12, 500, 3000]);
+ok('junk is ignored', [(await call('log', { events: [null, 4, {}, { message: {} }] })).s, (await call('log', {})).s, T.error_log.length], [200, 200, 12]);
+for (let i = 0; i < 130; i++) await call('log', ev());
+ok('120 reports an hour from one address', T.error_log.length <= 12 + 120, true);
+reset(); env.TURNSTILE_SECRET = '';
+await call('signup', { username: 'newbie', password: 'long-enough' });
+ok('server failures are logged without the form', [T.error_log.length, T.error_log[0].side, JSON.stringify(T.error_log).includes('long-enough')], [1, 'server', false]);
+await call('signup', { username: 'a b', password: 'long-enough' });
+ok('ordinary refusals are not', T.error_log.length, 1);
 
 fs.rmSync(dir, { recursive: true, force: true });
 console.log(bad ? `\n${bad} FAILED` : '\nall passed');

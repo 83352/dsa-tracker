@@ -1,6 +1,6 @@
 // Friends, Discover and Settings. app.js decides which page is open and calls open() here.
 // Pages live at #friends, #discover and #settings; an invite link is #add=<username>.
-import { sb, state, store, $, esc, plural, toast, setBusy, friends, byActivity, crew, isGroup, fnCall, emit, openDialog, solvedAt } from './core.js';
+import { sb, state, store, $, esc, plural, toast, setBusy, friends, byActivity, crew, isGroup, fnCall, caught, emit, openDialog, solvedAt } from './core.js';
 import { loadPeople, loadProgress, loadLinks, putOnSheet, subscribe, saveCopy } from './data.js';
 import { SITES, linkRow } from './links.js';
 
@@ -130,6 +130,7 @@ export function initSocial() {
       found.more = data.length > 20;
       found.error = null;
     } catch (err) {
+      caught('discover', err);
       if (mine !== turn) return;
       if (fresh) found.error = err.message; else { found.page--; toast(err.message); }
     }
@@ -175,7 +176,7 @@ export function initSocial() {
       const r = await add(name);
       say(r.text);
       if (r.ok) { input.value = ''; invite = ''; }
-    } catch (err) { say(err.message); }
+    } catch (err) { caught('add friend', err); say(err.message); }
     setBusy(b, false, 'Send request');
     input.focus();
   });
@@ -215,7 +216,7 @@ export function initSocial() {
       }
       if (what === 'block') { await rpc('block_user', { p_user: id }); found.rows = found.rows.filter((x) => x.id !== id); await sync(); toast(`${p.display_name} blocked.`); }
       if (what === 'unblock') { await rpc('unblock_user', { p_user: id }); await sync(); toast(`${p.display_name} unblocked.`); }
-    } catch (err) { toast(err.message, { ms: 5000 }); }
+    } catch (err) { caught('friend action', err); toast(err.message, { ms: 5000 }); }
     if (el?.isConnected) setBusy(el, false);
     if (pane === 'discover') renderResults();
     if (!view.hidden && !view.contains(document.activeElement)) view.focus({ preventScroll: true }); // the button that was pressed is gone
@@ -254,7 +255,7 @@ export function initSocial() {
       const b = dlg.querySelector('[type="submit"]');
       setBusy(b, true, 'Sending…');
       try { const r = await rpc('report_user', { p_user: p.id, p_reason: why }); dlg.close(); toast(r === 'ok' ? 'Report sent. You can block them too.' : "That's 10 reports today. Try again tomorrow."); }
-      catch (err) { setBusy(b, false, 'Send report'); $('why-msg').textContent = err.message; }
+      catch (err) { caught('report a person', err); setBusy(b, false, 'Send report'); $('why-msg').textContent = err.message; }
     };
     $('why').focus();
   }
@@ -286,7 +287,7 @@ export function initSocial() {
         row2('Password', 'At least 8 characters.',
           '<form id="s-pass" class="stack" novalidate><input id="s-pass1" type="password" aria-label="New password" placeholder="New password" autocomplete="new-password"><input id="s-pass2" type="password" aria-label="Confirm new password" placeholder="Confirm new password" autocomplete="new-password"><button class="btn" type="submit">Change password</button><p class="note" role="alert"></p></form>'),
         row2('Your data', 'Your ticks with their dates, and your notes, as a JSON file.', '<button class="btn" type="button" data-export>Download</button>'),
-        row2('Sign out', 'On this device only.', '<button class="btn" type="button" data-signout>Sign out</button>'),
+        row2('Sign out', 'On this device only.', '<button class="btn danger" type="button" data-signout>Sign out</button>'),
         row2('Delete account', 'Removes your ticks, notes, friends and everything else we store about you.', '<button class="btn" type="button" data-delete>Delete my account…</button>')),
     ].join('');
     emit('install');
@@ -319,7 +320,7 @@ export function initSocial() {
     if (what === 'edit') { renderMail({}, true); $('s-mail').querySelector('input').focus(); }
     if (what === 'remove') {
       setBusy(e.target, true);
-      try { await fnCall('recover', { action: 'remove' }); renderMail({}); toast('Recovery email removed.'); } catch (err) { setBusy(e.target, false); toast(err.message, { ms: 5000 }); }
+      try { await fnCall('recover', { action: 'remove' }); renderMail({}); toast('Recovery email removed.'); } catch (err) { caught('remove email', err); setBusy(e.target, false); toast(err.message, { ms: 5000 }); }
     }
   });
   $('settings-body').addEventListener('change', async (e) => {
@@ -327,7 +328,7 @@ export function initSocial() {
     if (e.target.id !== 's-listed') return;
     const on = e.target.checked;
     try { await setListed(on); toast(on ? "You're listed in Discover." : "You're no longer listed."); }
-    catch { e.target.checked = !on; toast("Couldn't save that. Check your connection and try again."); }
+    catch (err) { caught('discover switch', err); e.target.checked = !on; toast("Couldn't save that. Check your connection and try again."); }
   });
   $('settings-body').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -338,7 +339,7 @@ export function initSocial() {
     const input = form.querySelector('input');
     const label = b.textContent;
     say('');
-    const run = async (busy, job) => { setBusy(b, true, busy); try { await job(); } catch (err) { say(err.message); } if (b.isConnected) setBusy(b, false, label); };
+    const run = async (busy, job) => { setBusy(b, true, busy); try { await job(); } catch (err) { caught('settings form', err); say(err.message); } if (b.isConnected) setBusy(b, false, label); };
     if (form.id === 's-name') {
       const name = input.value.trim();
       if (!name) { say('Enter a name.'); return input.focus(); }
@@ -389,7 +390,7 @@ export function initSocial() {
         history.replaceState(null, '', location.pathname + location.search);
         await sb.auth.signOut({ scope: 'local' });
         toast('Your account is deleted.');
-      } catch (err) { setBusy(b, false, 'Delete account'); $('del-msg').textContent = err.message; $('del-pass').focus(); }
+      } catch (err) { caught('delete account', err); setBusy(b, false, 'Delete account'); $('del-msg').textContent = err.message; $('del-pass').focus(); }
     };
   };
 

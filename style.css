@@ -31,6 +31,7 @@
   --me-soft: rgba(23, 138, 78, .10);
   --pt: #c92d6c;        /* rani pink: your friend */
   --pt-ink: #b0245c;
+  --danger: #b3261e;    /* sign out only */
   --pt-soft: rgba(201, 45, 108, .09);
   --next: #e2a015;      /* turmeric: Up next, nothing else */
   --next-ink: #8a5a00;
@@ -85,6 +86,7 @@
   --me-soft: rgba(56, 191, 120, .12);
   --pt: #ee6aa0;
   --pt-ink: #f48ab5;
+  --danger: #ff8078;
   --pt-soft: rgba(238, 106, 160, .12);
   --next: #f0b230;
   --next-ink: #f5c15a;
@@ -140,12 +142,14 @@ input { caret-color: var(--ink); }
 .btn.primary { background: var(--ink); border-color: var(--ink); color: var(--ground); }
 .btn.next { background: var(--next); border-color: var(--next); color: var(--on-next); }
 .btn.quiet { background: transparent; border-color: transparent; color: var(--ink-2); }
+.btn.danger { background: color-mix(in srgb, var(--danger) 10%, var(--raised)); border-color: var(--danger); color: var(--danger); }
 .btn.wide { width: 100%; min-height: 48px; font-size: var(--t-md); }
 .btn[aria-busy="true"] { opacity: .7; }
 @media (hover: hover) {
   .btn:hover:not(:disabled) { border-color: var(--ink-3); }
   .btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 88%, var(--ground)); }
   .btn.next:hover:not(:disabled) { background: color-mix(in srgb, var(--next) 90%, var(--ink)); border-color: transparent; }
+  .btn.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 18%, var(--raised)); border-color: var(--danger); }
   .btn.quiet:hover:not(:disabled) { color: var(--ink); background: var(--sunk); border-color: transparent; }
 }
 .link {
@@ -188,6 +192,9 @@ form { display: grid; gap: var(--s4); }
 .field input:focus:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 12%, transparent); }
 .field input[aria-invalid="true"][aria-invalid="true"] { border-color: var(--pt-ink); }
 .hint { font-size: var(--t-xs); color: var(--ink-2); }
+.pw { display: grid; align-items: center; } .pw > * { grid-area: 1 / 1; } .pw input { width: 100%; padding-right: 72px; }
+.pw input::-ms-reveal { display: none; } /* Edge adds its own eye */
+.pw button { border: 0; background: none; font-family: inherit; cursor: pointer; justify-self: end; min-width: 60px; min-height: 44px; margin-right: 2px; font-size: var(--t-sm); font-weight: 600; color: var(--ink-2); border-radius: var(--r-control); } .pw button:hover { color: var(--ink); }
 .form-msg { font-size: var(--t-sm); color: var(--ink); min-height: 0; }
 .form-msg:not(:empty) { padding: 10px 12px; border-radius: var(--r-control); background: var(--sunk); }
 .alt { font-size: var(--t-sm); color: var(--ink-2); text-align: center; margin-top: var(--s2); }
@@ -627,6 +634,7 @@ form { display: grid; gap: var(--s4); }
   background: var(--ink); color: var(--ground); font-size: var(--t-sm); font-weight: 500; box-shadow: var(--shadow-lg);
   display: flex; align-items: center; gap: 10px;
 }
+.toast button { border: 0; background: none; min-height: 44px; margin: -12px -6px -12px 0; padding: 0 6px; font-weight: 700; white-space: nowrap; text-decoration: underline; text-underline-offset: 3px; }
 .toast .td { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 .toast .td.pt { background: var(--pt); } .toast .td.me { background: var(--me); }
 body.has-nextbar .toast { bottom: calc(96px + env(safe-area-inset-bottom)); }

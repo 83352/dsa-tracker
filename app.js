@@ -1,7 +1,7 @@
 // DSA Mates: signing in, starting up and moving between pages. The pages themselves are in sheet.js, progress.js,
 // social.js (Friends, Discover, Settings) and home.js; data.js loads and saves.
 import { TURNSTILE_KEY } from './config.js';
-import { sb, $, state, on, emit, reduced, OUT, enter, toast, setBusy, fnCall } from './core.js';
+import { sb, $, state, on, emit, reduced, OUT, enter, toast, setBusy, fnCall, applog, report, caught } from './core.js';
 import { loadData, loadAll, openCopy, forgetCopy, subscribe, unsubscribe, listening, flush, waiting } from './data.js';
 import { syncSheet, renderSheet, placeNextbar, showAsk, hideAsk } from './sheet.js';
 import { renderProgress } from './progress.js';
@@ -39,12 +39,14 @@ function setAuthMode(to) {
   $('user-row').classList.toggle('hidden', to === 'reset');
   $('pass-row').classList.toggle('hidden', to === 'forgot');
   $('confirm-row').classList.toggle('hidden', !fresh);
+  $('mail-row').classList.toggle('hidden', to !== 'up');
   $('user-hint').classList.toggle('hidden', to !== 'up');
   $('pass-hint').classList.toggle('hidden', !fresh);
   $('forgot-note').classList.toggle('hidden', to !== 'forgot');
   $('auth-forgot').classList.toggle('hidden', to !== 'in');
   $('auth-legal').classList.toggle('hidden', to !== 'up');
   $('auth-pass2').required = fresh;
+  showPass(false);
   $('auth-pass').autocomplete = fresh ? 'new-password' : 'current-password';
   $('auth-title').textContent = m.title;
   $('auth-submit').textContent = m.button;
@@ -70,9 +72,9 @@ const captcha = {
     }).then(() => {
       this.id = window.turnstile.render('#captcha', {
         sitekey: TURNSTILE_KEY, size: 'flexible',
-        callback: (t) => { this.token = t; }, 'expired-callback': () => { this.token = ''; }, 'error-callback': () => { this.token = ''; },
+        callback: (t) => { this.token = t; }, 'expired-callback': () => { this.token = ''; }, 'error-callback': (code) => { this.token = ''; report('bot check', `error ${code}`, 'warn'); },
       });
-    }).catch(() => { this.loading = null; authMsg("The “are you human” check didn't load. Check your connection or ad blocker, then try again."); });
+    }).catch((err) => { report('bot check', err?.message || 'script did not load', 'warn'); this.loading = null; authMsg("The “are you human” check didn't load. Check your connection or ad blocker, then try again."); });
   },
   reset() { this.token = ''; if (this.id !== null) window.turnstile?.reset(this.id); },
 };
@@ -84,10 +86,29 @@ $('auth-toggle').onclick = () => {
   if (leaving && state.me) boot(); // opened a reset link while still signed in
 };
 
+// Show or hide what's typed, in both password boxes at once.
+function showPass(on) {
+  for (const id of ['auth-pass', 'auth-pass2']) $(id).type = on ? 'text' : 'password';
+  $('auth-show').textContent = on ? 'Hide' : 'Show';
+  $('auth-show').setAttribute('aria-label', on ? 'Hide password' : 'Show password');
+}
+$('auth-show').onclick = () => showPass($('auth-pass').type === 'password');
+
 function authMsg(text, field) {
   $('auth-msg').textContent = text;
-  for (const id of ['auth-user', 'auth-pass', 'auth-pass2']) $(id).removeAttribute('aria-invalid');
+  for (const id of ['auth-user', 'auth-pass', 'auth-pass2', 'auth-mail']) $(id).removeAttribute('aria-invalid');
   if (field) { $(field).setAttribute('aria-invalid', 'true'); $(field).focus(); }
+}
+
+// The email given at sign-up only counts once its code is entered, in Settings.
+async function sendCode(email) {
+  const who = state.me?.id;
+  const go = () => { if (page !== 'settings') history.pushState(null, '', '#settings'); route(); $('s-mail')?.scrollIntoView({ block: 'center' }); };
+  let msg = `We sent a code to ${email}.`, label = 'Enter code';
+  try { await fnCall('recover', { action: 'set', email }); }
+  catch (err) { caught('sign-up email', err); msg = `Your account is ready, but your email wasn't added. ${err.message}`; label = 'Settings'; }
+  if (!state.me || (who && who !== state.me.id)) return;
+  toast(msg, { ms: 15000, action: { label, run: go } });
 }
 
 $('auth-form').onsubmit = async (e) => {
@@ -100,6 +121,9 @@ $('auth-form').onsubmit = async (e) => {
   if (mode !== 'forgot' && !password) return authMsg('Enter your password.', 'auth-pass');
   if (fresh && password.length < 8) return authMsg('Use at least 8 characters.', 'auth-pass');
   if (fresh && password !== $('auth-pass2').value) return authMsg("Passwords don't match.", 'auth-pass2');
+  const mail = mode === 'up' ? $('auth-mail').value.trim() : '';
+  if (mail && !/^[^\s@<>",;]+@[^\s@<>",;]+\.[a-z]{2,}$/i.test(mail)) return authMsg("That doesn't look like an email address.", 'auth-mail');
+  if (mode === 'up' && TURNSTILE_KEY && !captcha.token) report('bot check', 'form sent before it finished', 'warn');
   if (mode === 'up' && TURNSTILE_KEY && !captcha.token) return authMsg('Finish the “are you human” check first.');
   const btn = $('auth-submit');
   const m = MODES[mode];
@@ -125,7 +149,7 @@ $('auth-form').onsubmit = async (e) => {
     }
     if (mode === 'up') {
       try { await fnCall('signup', { username: user, password, captcha: captcha.token }); }
-      catch (err) { captcha.reset(); done(); return authMsg(err.message, err.field === 'password' ? 'auth-pass' : 'auth-user'); }
+      catch (err) { caught('sign up', err); captcha.reset(); done(); return authMsg(err.message, err.field === 'password' ? 'auth-pass' : 'auth-user'); }
     }
     const { error } = await sb.auth.signInWithPassword({ email: toEmail(user), password });
     if (error) {
@@ -133,7 +157,9 @@ $('auth-form').onsubmit = async (e) => {
       return authMsg(error.message === 'Invalid login credentials' ? 'Wrong username or password.' : error.message, 'auth-pass');
     }
     // success: the auth listener switches views; keep the button busy until then
+    if (mail) sendCode(mail);
   } catch (err) {
+    caught(`sign-in form (${mode})`, err);
     done();
     authMsg(err?.message || "Couldn't reach the server. Check your connection and try again.");
   }
@@ -155,6 +181,7 @@ function route() {
   const changed = next !== page;
   const first = page === null;
   page = next;
+  if (changed) applog.step(`page ${page || 'sheet'}`);
   for (const id of new Set(Object.values(PAGES))) $(id).hidden = id !== PAGES[page];
   for (const a of document.querySelectorAll('[data-page]')) (a.dataset.page === page || (page === 'discover' && a.dataset.page === 'friends')) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   document.title = page ? `${page[0].toUpperCase()}${page.slice(1)} · DSA Mates` : 'DSA Mates';
@@ -210,7 +237,7 @@ async function boot() {
 function open() { page = null; show('app'); syncSheet(); route(); }
 // needed = there's nothing on screen yet, so a failure has to be shown
 async function refresh(needed) {
-  try { await within(loadAll(), 'The server'); state.online = true; } catch (err) { if (needed) throw err; state.online = false; }
+  try { await within(loadAll(), 'The server'); state.online = true; } catch (err) { caught('refresh', err); if (needed) throw err; state.online = false; }
   emit('net');
   if (needed || !state.me) return;
   syncSheet();
@@ -219,6 +246,7 @@ async function refresh(needed) {
 }
 const within = (promise, what, ms = 12000) => Promise.race([promise, new Promise((_, no) => setTimeout(() => no(new Error(`${what} took too long to answer`)), ms))]);
 function failBoot(err) {
+  report('could not load', err);
   const why = err?.message ? `${err.message[0].toUpperCase()}${err.message.slice(1).replace(/\.$/, '')}. ` : '';
   $('fail-msg').textContent = `${why}Check your connection, then try again.`;
   show('fail');
@@ -287,6 +315,7 @@ function storedUser() {
   try { return JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => /^sb-.+-auth-token$/.test(k)))).user || null; } catch { return null; }
 }
 sb.auth.onAuthStateChange((event, session) => {
+  applog.token = session?.access_token || '';
   if (!session && event === 'INITIAL_SESSION' && !resetToken) { const user = storedUser(); if (user) session = { user }; }
   const uid = session?.user?.id || null;
   if (uid === booted) return;
@@ -321,7 +350,7 @@ sb.auth.onAuthStateChange((event, session) => {
 
 // Installable app: the service worker caches the site so it opens from the home screen, even offline.
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch((err) => report('service worker', err, 'warn')));
 }
 
 // Visit counts (Vercel Web Analytics, no cookies). One per opening, and only the bare address is sent:

@@ -3,7 +3,7 @@
 ## State
 - **V2 is live since 2026-12-23** at https://dsamates.vercel.app (branch `public`; `v2` is the same). What and why: `docs/V2.md`.
 - `20261223_marks.sql` is applied to the live database; checked there that a friend can't read notes and still sees ticks.
-- **Sign-up opened 2026-12-23, cap 25** (`app_config.signup_cap`). Old site dsa.tejam.tech retired the same day: container `dsa-tracker` stopped (files kept in `~/dsa-tracker`), Traefik backup `dynamic_config.yml.before-dsa-retire-20261223121059`, old live feed dropped, functions redeployed without the old address.
+- **Sign-up opened 2026-12-23, cap 100** (`app_config.signup_cap`). Old site dsa.tejam.tech retired the same day: container `dsa-tracker` stopped (files kept in `~/dsa-tracker`), Traefik backup `dynamic_config.yml.before-dsa-retire-20261223121059`, old live feed dropped, functions redeployed without the old address.
 - LeetCode/GfG background sync confirmed running on the live database.
 
 ## V2 in short
@@ -25,10 +25,10 @@ Also in V2: search (/ or Ctrl K), offline use with a send queue, notes + Revisit
 **Counts and the live tick are confirmed by Teja on the new site.** SSH to the server works only with the Windows `ssh.exe`.
 
 **Security review done by hand 2026-12-23** (RLS, functions, live grants, escaping): fixed the old live feed and a leftover TRUNCATE grant in `20261225_old_site_gone.sql`. First real Turnstile test = the first new account; if it fails, check `TURNSTILE_SECRET`.
-
+**Published 2026-12-23:** Show/Hide password (`#auth-show`); red Sign out (`.btn.danger`); optional email on sign-up (`sendCode` in app.js, code entered in Settings); **error log**: `steps.js` (app) and `record()` in `kit.ts` (server) -> function `log` -> table `error_log`, view `private.bugs`. All tests pass. Stage checks: `docs/BUGS.md`.
 ## Next steps
 1. Confirm the first new sign-up works; Teja deletes the `dsa` DNS record of tejam.tech.
-2. Resend for password reset emails; merge `public` into `main` (with a yes); cap 1,000 after about a week.
+2. Password reset by email (Teja asked for it): code is built and live, waiting for Teja's Resend account, `tejam.tech` DNS records and `RESEND_API_KEY` in Supabase (sender `dsamates@tejam.tech`); merge `public` into `main` (with a yes); cap 1,000 after about a week.
 
 ## Watch out
 - **Don't push `main` before that merge:** Vercel treats it as production.

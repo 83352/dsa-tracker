@@ -18,6 +18,27 @@ export type Reply = (status: number, body: unknown) => Response;
 export type Ctx = { req: Request; body: Record<string, unknown>; reply: Reply; admin: SupabaseClient };
 export class Refused extends Error { constructor(public status: number, message: string) { super(message); } }
 
+// ---------- error log ----------
+// Takes out anything that could identify or let in a person before it is stored.
+export const scrub = (v: unknown, max: number) => String(v ?? '')
+  .replace(/[^\s@<>"',;:(]+@[^\s@<>"',;)]+\.[a-z]{2,}/gi, '[email]')
+  .replace(/eyJ[\w-]+(\.[\w-]+)*/g, '[token]').replace(/\b(sb|re)_[\w-]{8,}/g, '[key]')
+  .replace(/\b(reset|token|password|access_token|refresh_token|code|add)=[^\s&"']+/gi, '$1=[hidden]')
+  .replace(/(https?:\/\/[^\s?#"')]+)\?(?!v=)[^\s"')]*/g, '$1').replace(/[“"][^”"]{1,80}[”"]/g, '“…”')
+  .replace(/\0/g, '').slice(0, max);
+type Entry = { side: 'app' | 'server'; level?: unknown; place?: unknown; message?: unknown; stack?: unknown; trail?: unknown; page?: unknown; version?: unknown; browser?: unknown; user_id?: string | null };
+// Never throws: a broken log must not break the thing being logged.
+export async function record(admin: SupabaseClient, entries: Entry[]) {
+  try {
+    const { error } = await admin.from('error_log').insert(entries.map((e) => ({
+      side: e.side, level: e.level === 'warn' ? 'warn' : 'error', place: scrub(e.place, 120) || 'unknown', message: scrub(e.message, 500) || 'no message',
+      stack: scrub(e.stack, 3000) || null, trail: Array.isArray(e.trail) ? e.trail.slice(-25).map((t) => scrub(t, 160)) : [],
+      page: scrub(e.page, 40) || null, version: scrub(e.version, 40) || null, browser: scrub(e.browser, 300) || null, user_id: e.user_id ?? null,
+    })));
+    if (error) console.error('error log', error.message);
+  } catch (e) { console.error('error log', (e as Error)?.message); }
+}
+
 // Handles CORS, POST only, JSON body and errors, so each function is just its own logic.
 export function serve(handler: (c: Ctx) => Promise<Response>) {
   Deno.serve(async (req) => {
@@ -34,11 +55,17 @@ export function serve(handler: (c: Ctx) => Promise<Response>) {
     if (req.method !== 'POST') return reply(405, { error: 'POST only' });
     let body: Record<string, unknown> = {};
     try { const b = await req.json(); if (b && typeof b === 'object') body = b; } catch { /* empty body */ }
+    const admin = adminClient();
+    const place = `${new URL(req.url).pathname.split('/').filter(Boolean).pop() ?? 'function'}${typeof body.action === 'string' ? `:${body.action}` : ''}`;
+    const note = (message: unknown, stack?: unknown) => record(admin, [{ side: 'server', place, message, stack, browser: req.headers.get('user-agent') }]);
     try {
-      return await handler({ req, body, reply, admin: adminClient() });
+      const res = await handler({ req, body, reply, admin });
+      if (res.status >= 500) await note((await res.clone().json().catch(() => ({}))).error ?? `answered ${res.status}`);
+      return res;
     } catch (e) {
-      if (e instanceof Refused) return reply(e.status, { error: e.message });
+      if (e instanceof Refused) { if (e.status >= 500) await note(e.message); return reply(e.status, { error: e.message }); }
       console.error(e);
+      await note((e as Error)?.message ?? e, (e as Error)?.stack);
       return reply(500, { error: 'Something went wrong on our side. Try again in a minute.' });
     }
   });

@@ -8,7 +8,7 @@
 // Sync reads public solves (LeetCode: last 20 accepted; GfG: every solved problem, no login on either) and ticks
 // the ones on a sheet and newer than the stored watermark, so a problem you untick never comes back by itself.
 // Code360 is not here: its solved list is private to the signed-in owner.
-import { caller, limit, Refused, serve, SITE } from '../_shared/kit.ts';
+import { caller, limit, record, Refused, serve, SITE } from '../_shared/kit.ts';
 
 const SITE_DATA = `${SITE}/data/problems.json`;
 const BATCH = 25; // accounts per site per background run
@@ -154,7 +154,7 @@ serve(async (c) => {
           if (error) { results.push({ site: from, user_id: me, error: error.message }); return; }
           if (!data) return;
           try { results.push(await syncOne(from, data as Link, 60_000)); }
-          catch (e) { results.push({ user_id: me, site: from, error: (e as Error).message }); }
+          catch (e) { results.push({ user_id: me, site: from, error: (e as Error).message }); await record(admin, [{ side: 'server', place: `own sync:${from}`, message: (e as Error).message, user_id: me }]); }
         }));
         return reply(200, { ok: true, results });
       }
@@ -163,7 +163,7 @@ serve(async (c) => {
       if (!secret?.value || req.headers.get('x-sync-secret') !== secret.value) return reply(401, { error: 'Sign in first.' });
       await Promise.all((Object.keys(SITES) as Site[]).map(async (from) => {
         const { data, error } = await admin.rpc('sync_due', { p_site: from, p_limit: BATCH });
-        if (error) { results.push({ site: from, error: error.message }); return; }
+        if (error) { results.push({ site: from, error: error.message }); await record(admin, [{ side: 'server', place: `background sync:${from}`, message: error.message }]); return; }
         let failed = 0;
         for (const link of (data ?? []) as Link[]) {
           try { await syncOne(from, link, 0); failed = 0; }
@@ -171,7 +171,7 @@ serve(async (c) => {
             console.error(from, (e as Error).message);
             // back of the queue, so one broken account can't hold up the rest
             await admin.from(SITES[from].table).update({ checked_at: new Date().toISOString() }).eq('user_id', link.user_id);
-            if (++failed >= 3) { results.push({ site: from, stopped: 'three failures in a row' }); break; } // the site is down or limiting us: wait for the next run
+            if (++failed >= 3) { results.push({ site: from, stopped: 'three failures in a row' }); await record(admin, [{ side: 'server', place: `background sync:${from}`, message: (e as Error).message }]); break; } // the site is down or limiting us: wait for the next run
           }
           await new Promise((r) => setTimeout(r, 400));
         }

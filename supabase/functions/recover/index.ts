@@ -2,7 +2,7 @@
 // Signed in:  {action:"set", email}  mails a 6-digit code   {action:"verify", code}   {action:"remove"}
 // Anyone:     {action:"reset", username}  mails a one-time link if that account has a verified address.
 //             The reply never says whether the account or address exists.
-import { type Ctx, DOMAIN, limit, member, netKey, sendMail, serve, sha256, SITE } from '../_shared/kit.ts';
+import { type Ctx, DOMAIN, limit, member, netKey, record, sendMail, serve, sha256, SITE } from '../_shared/kit.ts';
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
 const HOUR = 3600;
@@ -28,7 +28,7 @@ serve(async (c) => {
     if (!/^[a-z0-9_]{3,20}$/.test(username)) return reply(400, { error: 'Enter your username.' });
     await limit(c, 'reset-net', await netKey(req), 20, HOUR, 'Too many tries. Wait an hour.');
     // In the background, so the answer takes the same time whether or not the account exists.
-    const work = sendReset(c, username).catch((e) => console.error('reset', e?.message));
+    const work = sendReset(c, username).catch((e) => { console.error('reset', e?.message); return e?.message === 'limit' ? undefined : record(admin, [{ side: 'server', place: 'recover:reset', message: e?.message }]); });
     if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(work); else await work;
     return reply(200, { ok: true });
   }

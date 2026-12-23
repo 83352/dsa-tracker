@@ -4,7 +4,7 @@
 // supabase-js is self-hosted in /vendor (version in the file name). Supabase API calls are never cached.
 const V = ''; // filled in by scripts/build-site.mjs
 const CACHE = `dsa-mates-v2${V}`;
-const CODE = ['style.css', 'theme.js', 'app.js', 'config.js', 'core.js', 'data.js', 'sheet.js', 'details.js', 'palette.js', 'progress.js', 'links.js', 'social.js', 'home.js', 'boot.js', 'data/problems.json'];
+const CODE = ['style.css', 'theme.js', 'steps.js', 'app.js', 'config.js', 'core.js', 'data.js', 'sheet.js', 'details.js', 'palette.js', 'progress.js', 'links.js', 'social.js', 'home.js', 'boot.js', 'data/problems.json'];
 const SHELL = ['/', ...CODE.map((f) => `/${f}${V}`), '/fonts/anek-latin-latin.woff2', '/manifest.json', '/icons/icon-192.png', '/vendor/supabase-js-2.120.0.js'];
 
 self.addEventListener('install', (e) => {

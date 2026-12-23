@@ -1,7 +1,7 @@
 // Auto-tick from LeetCode and GeeksforGeeks (set up in Settings).
 // The "leetcode" Edge Function reads each linked account's public solves (LeetCode: last 20 accepted; GfG: all) and
 // ticks sheet problems. It runs every 15 min on the server and when the app opens. Code360 keeps its list private.
-import { $, esc, state, emit, on, fnCall, toast, setBusy, plural } from './core.js';
+import { $, esc, state, emit, on, fnCall, caught, toast, setBusy, plural } from './core.js';
 import { saveCopy } from './data.js';
 import { forgetOpened } from './sheet.js';
 
@@ -48,7 +48,7 @@ export async function syncLinks(site = null) {
       toast(r?.error ? `${SITES[site].name} didn't answer: ${r.error}` : r?.skipped ? 'Checked less than a minute ago. Try again shortly.' : `Nothing new on ${SITES[site].name}.`);
     }
     saveCopy();
-  } catch (err) { if (site) toast(`Couldn't check ${SITES[site].name}: ${err.message}`); }
+  } catch (err) { caught('sync', err); if (site) toast(`Couldn't check ${SITES[site].name}: ${err.message}`); }
   finally { busy = false; for (const s of Object.keys(SITES)) if (editing !== s) redraw(s, s === site ? '[data-link="sync"]' : ''); }
 }
 document.addEventListener('click', async (e) => {
@@ -62,7 +62,7 @@ document.addEventListener('click', async (e) => {
   if (what === 'unlink') {
     setBusy(b, true);
     try { await fnCall('leetcode', { action: 'unlink', site }); state.links[site].delete(state.me.id); editing = null; redraw(site, '[data-link="edit"]'); saveCopy(); emit('all'); toast(`${SITES[site].name} disconnected. Your ticks stay.`); }
-    catch (err) { setBusy(b, false); b.closest('form').querySelector('.note').textContent = err.message; }
+    catch (err) { caught('disconnect', err); setBusy(b, false); b.closest('form').querySelector('.note').textContent = err.message; }
   }
 });
 document.addEventListener('submit', async (e) => {
@@ -83,5 +83,5 @@ document.addEventListener('submit', async (e) => {
     saveCopy();
     emit('all');
     toast(r.added?.length ? `Connected. Ticked ${titles(r.added)} you already solved.` : 'Connected. New solves tick here by themselves.', { ms: 4200, who: 'me' });
-  } catch (err) { setBusy(btn, false, label); fail(err.message); }
+  } catch (err) { caught('connect', err); setBusy(btn, false, label); fail(err.message); }
 });

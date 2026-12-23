@@ -1,7 +1,7 @@
 // Everything the app loads and saves. Two rules:
 //   1. The screen never waits for the network. The last known state is kept on this device and shown first.
 //   2. A tick is never lost. It goes into a queue on this device and leaves the queue only once the server has it.
-import { sb, state, store, emit, toast, friends, crew, crewMax, CREW_MAX, isGroup, mine, doneSet, atKey, solvedAt, nameOf, currentSheet, startOfDay, dateKey, addDays } from './core.js';
+import { sb, state, store, emit, toast, report, caught, friends, crew, crewMax, CREW_MAX, isGroup, mine, doneSet, atKey, solvedAt, nameOf, currentSheet, startOfDay, dateKey, addDays } from './core.js';
 
 const DIFF = { E: 'Easy', M: 'Medium', H: 'Hard' };
 const TIER = { B: 'Basic', C: 'Core', P: 'Pro' };
@@ -129,7 +129,7 @@ export async function setCrew(ids) {
   const before = state.crew;
   state.crew = ids.slice(0, CREW_MAX);
   try { await Promise.all([loadProgress(), loadLinks()]); }
-  catch { state.crew = before; toast("Couldn't load your friends' progress. Check your connection and try again."); emit('all'); return false; }
+  catch (err) { caught('friends on the sheet', err); state.crew = before; toast("Couldn't load your friends' progress. Check your connection and try again."); emit('all'); return false; }
   store.set(key('crew'), state.crew);
   state.fresh.clear();
   saveCopy();
@@ -149,7 +149,7 @@ export async function subscribe() {
   channels = shownIds().map((uid) => sb
     .channel(`progress:${uid}`, { config: { private: true } })
     .on('broadcast', { event: 'ticks' }, ({ payload }) => onTicks(uid, payload || {}))
-    .subscribe());
+    .subscribe((status, err) => { if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') report('live ticks', `${status} ${err?.message || ''}`, 'warn'); }));
 }
 export const listening = () => channels.length > 0;
 function onTicks(uid, { add = [], del = [] }) {

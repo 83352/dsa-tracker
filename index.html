@@ -25,6 +25,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="DSA Mates">
+  <script src="steps.js"></script>
   <script src="theme.js"></script>
   <link rel="preload" href="fonts/anek-latin-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
@@ -122,12 +123,17 @@
         </div>
         <div id="pass-row" class="field">
           <label for="auth-pass">Password</label>
-          <input id="auth-pass" name="password" type="password" required autocomplete="current-password" aria-describedby="pass-hint">
+          <div class="pw"><input id="auth-pass" name="password" type="password" required autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="pass-hint"><button id="auth-show" type="button" aria-label="Show password">Show</button></div>
           <p id="pass-hint" class="hint hidden">At least 8 characters</p>
         </div>
         <div id="confirm-row" class="field hidden">
           <label for="auth-pass2">Confirm password</label>
-          <input id="auth-pass2" name="password2" type="password" autocomplete="new-password">
+          <input id="auth-pass2" name="password2" type="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false">
+        </div>
+        <div id="mail-row" class="field hidden">
+          <label for="auth-mail">Email (optional)</label>
+          <input id="auth-mail" name="email" type="email" maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false" aria-describedby="mail-hint">
+          <p id="mail-hint" class="hint">Only used to reset your password if you forget it. Nobody else sees it.</p>
         </div>
         <p id="forgot-note" class="hint hidden">We can only send a link if you added a recovery email in Settings.</p>
         <div id="captcha" class="captcha hidden"></div>
@@ -148,7 +154,7 @@
       <p class="lede" id="fail-msg">Check your connection, then try again.</p>
       <div class="row-actions">
         <button id="fail-retry" class="btn primary" type="button">Try again</button>
-        <button class="btn" type="button" data-signout>Sign out</button>
+        <button class="btn danger" type="button" data-signout>Sign out</button>
       </div>
     </div>
   </main>

@@ -35,6 +35,7 @@ await db.exec(fs.readFileSync('supabase/migrations/20261222_public.sql', 'utf8')
 await db.exec(fs.readFileSync('supabase/migrations/20261223_marks.sql', 'utf8'));
 await db.exec(fs.readFileSync('supabase/migrations/20261224_listed_by_default.sql', 'utf8'));
 await db.exec(fs.readFileSync('supabase/migrations/20261225_old_site_gone.sql', 'utf8'));
+await db.exec(fs.readFileSync('supabase/migrations/20261226_error_log.sql', 'utf8'));
 
 let bad = 0;
 const ok = (name, got, want) => {
@@ -165,7 +166,14 @@ await db.exec(`insert into recovery_emails (user_id, email, code_hash) values ('
 ok('own recovery email readable', await val('pat', 'select email from recovery_emails'), 'p@example.com');
 ok('not by others', (await as('teja', 'select email from recovery_emails')).length, 0);
 await denied('code hash is private', 'pat', 'select code_hash from recovery_emails');
+// error log
+await denied('nobody signed in reads the error log', 'pat', 'select * from error_log');
+await denied('or writes to it', 'pat', "insert into error_log (side, place, message) values ('app', 'x', 'y')");
+await denied('or sees the bug list', 'pat', 'select * from private.bugs');
+await db.exec(`insert into error_log (side, place, message, user_id, version) values ('app', 'a', 'failed after 12 s', '${U.pat}', 'v1'), ('app', 'a', 'failed after 40 s', '${U.teja}', 'v2'), ('app', 'b', 'other', null, 'v2')`);
+ok('same bug is one row', (await db.query('select place, times::int, people::int from private.bugs')).rows, [{ place: 'a', times: 2, people: 2 }, { place: 'b', times: 1, people: 0 }]);
 await db.exec(`delete from auth.users where id = '${U.teja}'`);
+ok('deleting an account removes its error reports', (await db.query(`select count(*)::int n from error_log where user_id = '${U.teja}'`)).rows[0].n, 0);
 ok('deleting an account removes its data', (await db.query(`select (select count(*) from progress where user_id = '${U.teja}')::int + (select count(*) from profiles where id = '${U.teja}')::int + (select count(*) from problem_marks where user_id = '${U.teja}')::int + (select count(*) from friendships where '${U.teja}' in (a, b))::int as n`)).rows[0].n, 0);
 
 console.log(bad ? `\n${bad} FAILED` : '\nall passed');

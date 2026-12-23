@@ -12,6 +12,7 @@
     Promise.all(files.map(function (f) {
       return fetch(f, { cache: 'no-store' }).then(function (r) { return f + ' ' + r.status + ' ' + (r.headers.get('content-type') || ''); }, function (x) { return f + ' fetch failed: ' + x.message; });
     })).then(function (probe) {
+      if (window.applog) window.applog.report('app did not start', (errs.length ? errs.join(' | ') : 'no error reported') + ' | ' + probe.filter(function (p) { return !/ 200 /.test(p); }).join(' | '));
       var l = document.querySelector('.boot-label');
       if (!l) return;
       l.style.cssText = 'max-width: 34ch; text-align: center; white-space: pre-wrap; user-select: text';
