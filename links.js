@@ -65,6 +65,15 @@ document.addEventListener('click', async (e) => {
     catch (err) { caught('disconnect', err); setBusy(b, false); b.closest('form').querySelector('.note').textContent = err.message; }
   }
 });
+export async function connect(site, username) {
+  const r = await fnCall('leetcode', { action: 'link', site, username });
+  state.links[site].set(state.me.id, { username: r.username, checked_at: new Date().toISOString() });
+  editing = null;
+  redraw(site);
+  saveCopy();
+  emit('all');
+  return r;
+}
 document.addEventListener('submit', async (e) => {
   const row = e.target.closest('.link-row');
   if (!row) return;
@@ -76,12 +85,8 @@ document.addEventListener('submit', async (e) => {
   if (!username) return fail(`Enter your ${SITES[site].name} username.`);
   setBusy(btn, true, 'Checking…');
   try {
-    const r = await fnCall('leetcode', { action: 'link', site, username });
-    state.links[site].set(state.me.id, { username: r.username, checked_at: new Date().toISOString() });
-    editing = null;
-    redraw(site, '[data-link="sync"]');
-    saveCopy();
-    emit('all');
+    const r = await connect(site, username);
+    document.querySelector(`.link-row[data-site="${site}"] [data-link="sync"]`)?.focus();
     toast(r.added?.length ? `Connected. Ticked ${titles(r.added)} you already solved.` : 'Connected. New solves tick here by themselves.', { ms: 4200, who: 'me' });
   } catch (err) { caught('connect', err); setBusy(btn, false, label); fail(err.message); }
 });

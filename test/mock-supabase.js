@@ -14,6 +14,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const delay = () => (flags.has('slow') ? wait(1500) : Promise.resolve());
 
 const ME = 'u-me', PARTNER = 'u-partner';
+// The install and username prompts stay away unless the test asks for them (?nudge).
+if (!flags.has('nudge')) localStorage.setItem('nudges', JSON.stringify({ install: { n: 9 }, [`names:${ME}`]: { n: 9 } }));
 const db = {
   profiles: [
     { id: ME, username: 'teja', display_name: 'Teja', discoverable: false }, { id: PARTNER, username: 'partner', display_name: 'Partner' },

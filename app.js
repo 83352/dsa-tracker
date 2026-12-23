@@ -9,6 +9,7 @@ import { syncLinks } from './links.js';
 import { initSocial } from './social.js';
 import { initHome, initInstall, installed } from './home.js';
 import './palette.js';
+import { nudge } from './nudge.js';
 window.__appRan = true; // boot.js checks this
 
 const VIEWS = ['boot', 'home', 'auth', 'fail', 'app'];
@@ -232,7 +233,7 @@ async function boot() {
   } finally { clearTimeout(slow); }
   subscribe().catch(() => {});
   flush();
-  Promise.race([syncLinks(), new Promise((r) => setTimeout(r, 2500))]).then(showAsk);
+  Promise.race([syncLinks(), new Promise((r) => setTimeout(r, 2500))]).then(() => { showAsk(); nudge(); });
 }
 function open() { page = null; show('app'); syncSheet(); route(); }
 // needed = there's nothing on screen yet, so a failure has to be shown
@@ -268,6 +269,7 @@ document.addEventListener('visibilitychange', async () => {
     await Promise.race([syncLinks(), new Promise((r) => setTimeout(r, 2500))]);
   } finally { returning = false; }
   showAsk();
+  nudge();
 });
 // The connection came back: catch up, then listen again. (Waiting ticks are sent by data.js.)
 addEventListener('online', async () => {

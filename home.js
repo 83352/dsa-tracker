@@ -1,7 +1,7 @@
 // The signed-out home page, and "Install app" (home page and Settings).
 // The example sheet is the real A2Z list with made-up progress. Tapping a group, or ticking a row, solves a problem
 // on the page only: nothing is saved.
-import { $, esc, state, on, reduced, SHORT as short, toast } from './core.js';
+import { $, esc, state, on, emit, reduced, SHORT as short, toast } from './core.js';
 import { loadData } from './data.js';
 
 const ROWS = ['two-sum', 'majority-element', 'maximum-subarray', 'next-permutation'];
@@ -84,9 +84,19 @@ export function initHome() {
 
 // ---------- install ----------
 export const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+let offer = null; // Chrome, Edge and Samsung Internet hand us the prompt; Safari has only its Share menu
+const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+// How a phone or tablet can install: 'ask' (the browser's own window), 'steps' (Share menu), or null: can't, or already has it.
+export const installWay = () => (installed() || !(ios || matchMedia('(pointer: coarse)').matches) ? null
+  : offer ? 'ask' : ios && !/Instagram|FBAN|FBAV|Line\//.test(navigator.userAgent) ? 'steps' : null);
+export async function askInstall() {
+  const o = offer; offer = null; // a prompt can be shown only once
+  if (!o) return false;
+  await o.prompt();
+  emit('install');
+  return (await o.userChoice)?.outcome === 'accepted';
+}
 export function initInstall() {
-  let offer = null; // Chrome, Edge and Samsung Internet hand us the prompt; Safari has only its Share menu
-  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   function paint() {
     const how = installed() ? 'You have the app open now.'
       : offer ? 'Opens from your home screen or desktop, in its own window.'
@@ -99,9 +109,7 @@ export function initInstall() {
   addEventListener('appinstalled', () => { offer = null; paint(); toast('DSA Mates is installed.'); });
   document.addEventListener('click', async (e) => {
     if (!e.target.closest('[data-install]') || !offer) return;
-    const o = offer; offer = null; // a prompt can be shown only once
-    await o.prompt();
-    paint();
+    await askInstall();
   });
   on('install', paint); // Settings was drawn
   paint();

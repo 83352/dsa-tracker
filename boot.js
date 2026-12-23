@@ -8,7 +8,7 @@
   window.addEventListener('unhandledrejection', function (e) { if (!window.__appRan) errs.push(String(e.reason && e.reason.message || e.reason)); });
   setTimeout(function () {
     if (window.__appRan) return;
-    var files = ['app.js', 'config.js', 'core.js', 'data.js', 'sheet.js', 'details.js', 'palette.js', 'progress.js', 'links.js', 'social.js', 'home.js', 'vendor/supabase-js-2.120.0.js'];
+    var files = ['app.js', 'config.js', 'core.js', 'data.js', 'sheet.js', 'details.js', 'palette.js', 'progress.js', 'links.js', 'social.js', 'home.js', 'nudge.js', 'vendor/supabase-js-2.120.0.js'];
     Promise.all(files.map(function (f) {
       return fetch(f, { cache: 'no-store' }).then(function (r) { return f + ' ' + r.status + ' ' + (r.headers.get('content-type') || ''); }, function (x) { return f + ' fetch failed: ' + x.message; });
     })).then(function (probe) {

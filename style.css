@@ -588,6 +588,8 @@ form { display: grid; gap: var(--s4); }
 .sheet h2 span { display: block; font-size: var(--t-sm); font-weight: 400; letter-spacing: 0; color: var(--ink-2); margin-top: 4px; }
 .sheet p + form { margin-top: var(--s4); }
 .sheet textarea { height: auto; padding: 10px 14px; resize: vertical; }
+.steps { margin: var(--s4) 0; padding-left: 22px; display: grid; gap: var(--s2); }
+.names { display: grid; gap: var(--s4); } .sheet p + .sheet-acts { margin-top: var(--s5); }
 .sheet-acts { display: grid; gap: var(--s2); }
 
 .part { display: grid; gap: var(--s3); padding-top: var(--s6); }
