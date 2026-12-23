@@ -12,8 +12,8 @@ Tick your own solves, add friends, and see theirs appear live.
 **[dsamates.vercel.app](https://dsamates.vercel.app)** (sign-up opens soon) &nbsp;·&nbsp; [Architecture](docs/ARCHITECTURE.md) &nbsp;·&nbsp; [Deploying](docs/DEPLOY.md) &nbsp;·&nbsp; [Design](DESIGN.md)
 
 ![Vanilla JS](https://img.shields.io/badge/vanilla_JS-no_build_step-161a1a?style=flat-square)
-![Supabase](https://img.shields.io/badge/backend-Supabase-178a4e?style=flat-square)
-![PWA](https://img.shields.io/badge/installable-PWA-c92d6c?style=flat-square)
+![Supabase](https://img.shields.io/badge/backend-Supabase-2463c9?style=flat-square)
+![PWA](https://img.shields.io/badge/installable-PWA-cf4a26?style=flat-square)
 
 <br>
 
@@ -37,7 +37,7 @@ Both sheets in one place: all **453** problems of Striver's A2Z and the **250** 
 - **Progress.** A calendar of the last weeks for you and your friend, what you solved each day, and roughly when you'd finish.
 
 **With friends**
-- **Side by side.** Green is you, pink is the friend you pick. Their ticks appear live.
+- **Side by side.** Blue is you, coral is the friend you pick. Their ticks appear live. A line under the map shows which other friends solved something today.
 - **Private by default.** Add up to 50 friends by username or invite link. Only friends you accept see which problems you solved; notes are never shared. *Discover* lists only people who turn it on.
 
 **Anywhere**

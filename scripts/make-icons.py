@@ -1,12 +1,12 @@
-# Draws the app icons ("morning muggulu": a green dot for you and a pink dot for your partner,
+# Draws the app icons ("morning muggulu": a blue dot for you and a coral dot for your partner,
 # one rice-flour loop around both, on swept-earth ground with a ring of pulli dots) as PNGs into icons/.
 # Run from the repo root: python scripts/make-icons.py   (standard library only)
 import math, os, struct, zlib
 
 EARTH = (19, 17, 14)
 RICE = (241, 236, 226)
-ME = (56, 191, 120)
-PT = (238, 106, 160)
+ME = (91, 156, 245)
+PT = (249, 126, 92)
 
 
 def rounded(x, y, x0, y0, x1, y1, r):

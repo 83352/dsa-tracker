@@ -1,6 +1,6 @@
 // Friends, Discover and Settings. app.js decides which page is open and calls open() here.
 // Pages live at #friends, #discover and #settings; an invite link is #add=<username>.
-import { sb, state, store, $, esc, plural, toast, setBusy, friends, fnCall, emit, openDialog, solvedAt } from './core.js';
+import { sb, state, store, $, esc, plural, toast, setBusy, friends, byActivity, fnCall, emit, openDialog, solvedAt } from './core.js';
 import { loadPeople, loadProgress, loadLinks, compareWith, subscribe, saveCopy } from './data.js';
 import { SITES, linkRow } from './links.js';
 
@@ -8,6 +8,7 @@ export function initSocial() {
   const view = $('v-people');
   let found = { q: '', page: 0, rows: [], more: false, busy: false };
   let pane = '';     // which page is on screen: '' = the sheet
+  let wanted = '';   // what's typed in "Find a friend"
   let invite = '';   // username from an invite link
 
   const ADD = {
@@ -29,6 +30,7 @@ export function initSocial() {
     if (name === 'settings') return renderSettings();
     if (name !== 'friends' && name !== 'discover') return;
     if (!changed) return;
+    wanted = '';
     renderPeople();
     loadPeople().then(() => { if (pane === 'friends') renderLists(); }).catch(() => {});
     if (pane === 'discover') search('', true);
@@ -69,15 +71,31 @@ export function initSocial() {
   function renderLists() {
     const el = $('lists');
     if (!el) return;
-    const f = friends().slice().sort((a, b) => b.today - a.today || b.solved - a.solved || a.display_name.localeCompare(b.display_name));
+    const f = byActivity(friends());
+    const typing = document.activeElement?.id === 'find-friend' && document.activeElement.selectionStart; // a refresh must not interrupt typing
     el.innerHTML = [
       block('Requests', kind('received').map((p) => row(p, '', btn('accept', p, 'Accept', 'primary') + btn('remove', p, 'Decline') + more(p)))),
       block(`Your friends <span class="n">${f.length} of 50</span>`, f.map((p) => row(p, `${p.solved} solved${p.today ? `, ${p.today} today` : ''}`,
-        (p.id === state.compare ? '<span class="on-sheet"><i aria-hidden="true"></i>On your sheet</span>' : btn('compare', p, 'Compare')) + more(p)))),
+        (p.id === state.compare ? '<span class="on-sheet"><i aria-hidden="true"></i>On your sheet</span>' : btn('compare', p, 'Compare')) + more(p))), f.length >= 10 ? `<div class="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="find-friend" type="search" placeholder="Find a friend" aria-label="Find a friend" aria-describedby="find-none" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" value="${esc(wanted)}"></div><p id="find-none" class="note" role="status"></p>` : ''),
       f.length ? '' : `<div class="empty"><p class="empty-t">No friends yet</p><p>Add someone by username, send them your invite link, or look in Discover. You'll see each other's solved problems once they accept.</p><a class="btn" href="#discover">Open Discover</a></div>`,
       block('Waiting for an answer', kind('sent').map((p) => row(p, '', btn('remove', p, 'Cancel request')))),
       block('Blocked', kind('blocked').map((p) => row(p, '', btn('unblock', p, 'Unblock'))), '<p class="note">They can\'t find you or send you requests.</p>'),
     ].join('');
+    if (f.length < 10) wanted = '';
+    filterFriends();
+    if (typing !== false && typing !== undefined && $('find-friend')) { $('find-friend').focus({ preventScroll: true }); $('find-friend').setSelectionRange(typing, typing); }
+  }
+  function filterFriends() {
+    const box = $('find-friend');
+    if (!box) return;
+    const words = wanted.toLowerCase().replace(/@/g, '').split(/\s+/).filter(Boolean);
+    let n = 0;
+    for (const li of box.closest('.pblock').querySelectorAll('.prow')) {
+      const p = byId(li.dataset.id);
+      li.hidden = !words.every((w) => `${p.display_name} ${p.username}`.toLowerCase().includes(w));
+      if (!li.hidden) n++;
+    }
+    $('find-none').textContent = n ? '' : `No friend matches “${wanted.trim()}”.`;
   }
 
   // ---------- discover ----------
@@ -120,6 +138,7 @@ export function initSocial() {
   }
   let typing;
   view.addEventListener('input', (e) => {
+    if (e.target.id === 'find-friend') { wanted = e.target.value; filterFriends(); return; }
     if (e.target.id !== 'find') return;
     clearTimeout(typing);
     typing = setTimeout(() => search(e.target.value.trim(), true), 300);

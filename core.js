@@ -23,7 +23,7 @@ export const state = {
   me: null,              // auth user
   profile: null,         // my row: { id, username, display_name, discoverable }
   people: [],            // everyone I'm connected to: { id, username, display_name, kind, solved, today } (kind: friend | received | sent | blocked)
-  compare: null,         // the friend shown in pink on the sheet
+  compare: null,         // the friend shown in coral on the sheet
   profiles: new Map(),   // id -> display_name (me and my friends)
   done: new Map(),       // user_id -> Set(problem_id)
   at: new Map(),         // `${user_id}|${problem_id}` -> time solved (ms)
@@ -48,6 +48,8 @@ export const mine = () => doneSet(state.me.id);
 export const partnerId = () => state.compare; // the one friend the sheet compares you with
 export const theirs = () => (state.compare ? doneSet(state.compare) : new Set());
 export const friends = () => state.people.filter((p) => p.kind === 'friend');
+// Whoever solved something today comes first, then whoever has solved the most.
+export const byActivity = (list) => list.slice().sort((a, b) => b.today - a.today || b.solved - a.solved || a.display_name.localeCompare(b.display_name));
 export const nameOf = (id) => state.profiles.get(id) || 'Friend';
 export const atKey = (uid, pid) => `${uid}|${pid}`;
 export const solvedAt = (uid, pid) => state.at.get(atKey(uid, pid)) || 0;

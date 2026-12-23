@@ -16,6 +16,9 @@ Also in V2: search (/ or Ctrl K), offline use with a send queue, notes + Revisit
 - Live site in Chrome: installable, service worker active, opens offline, files match the build. (The Claude Browser pane can't register its service worker; ignore that error.)
 - **Not tested:** signed in on the live address, live ticks between two devices, real phones, Turnstile, Resend.
 
+**Friends and colors (published 2026-12-23):** you = blue, friend = coral (was green/pink). Friends page has "Find a friend" from 10 friends; the sheet's friend menu lists today's solvers first (`byActivity`); "Also solved today" line for other friends; Discover's search box styling fixed. Test with `dev.html?rich&friends=N`.
+Open idea: comparing several friends at once (Teja asked; mock-up shown, not built).
+
 ## Next steps
 1. Both people sign in at the new address, check ticks, reinstall the app, reconnect GfG once (Change, then Save; this re-ticks solved problems unticked by hand).
 2. With Teja's yes: drop the old site and take `progress` out of `supabase_realtime`; merge into `main`; `/security-review`; cap 25, then 1,000.

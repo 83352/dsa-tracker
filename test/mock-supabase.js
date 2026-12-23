@@ -3,7 +3,7 @@
 // URL flags (dev.html?auth&slow ...):
 //   auth    start signed out (any username/password signs in; password "wrong" fails)
 //   solo    no friends or requests yet
-//   many    50 friends (the limit) and 12 requests
+//   many    50 friends (the limit) and 12 requests; friends=N = exactly N friends with everyday names (two share one)
 //   slow    data loads take 1.5 s (loading state)
 //   offline nothing loads or saves (window.__offline = true does it later); nomarks = the notes table isn't there yet
 //   fail    loading progress fails (error state); window.__failNext = true fails the next write
@@ -50,6 +50,13 @@ if (flags.has('rich')) {
   more.forEach((id, i) => { if (i % 4 !== 3) db.progress.push({ user_id: ME, problem_id: id, done_at: new Date(Date.now() - (i * 5 + 9) * 86400e3).toISOString() }); if (i % 3 !== 1) db.progress.push({ user_id: PARTNER, problem_id: id, done_at: new Date(Date.now() - (i * 6 + 3) * 86400e3).toISOString() }); });
   const on = (n) => new Date(Date.now() + n * 86400e3).toLocaleDateString('en-CA');
   db.problem_marks = [{ user_id: ME, problem_id: 'next-permutation', note: 'From the right, find the first dip. Swap it with the next bigger number, then reverse the tail.', revisit_on: on(0), stage: 1 }, { user_id: ME, problem_id: 'two-sum', note: '', revisit_on: on(0), stage: 0 }, { user_id: ME, problem_id: '3sum', note: 'Sort, fix one, two pointers. Skip repeats.', revisit_on: on(4), stage: 0 }];
+}
+if (flags.has('friends')) {
+  const names = 'Partner,Asha Rao,Ravi Teja,Sneha Reddy,Venkata Satyanarayana Murthy K,Arjun Nair,Priya Sharma,Kiran Kumar,Divya,Rahul Verma,Meghana,Sai Charan,Ananya Iyer,Vikram Singh,Harsha,Pooja Patel,Nikhil,Lakshmi Prasanna,Aditya Joshi,Kavya,Rohit Das,Ishita Bose,Manoj,Swathi,Ravi Teja,Tarun,Neha Gupta,Abhinav,Keerthi,Siddharth Menon,Anjali,Varun,Bhavana,Naveen,Shreya Kulkarni,Pranav,Ritika,Gautham,Madhuri,Yash Agarwal,Deepika,Suresh,Tanvi Shah,Akhil,Nandini,Karthik,Sahithi,Mohit Jain,Chaitanya,Zoya Khan'.split(',').slice(0, +flags.get('friends'));
+  db.people = names.map((n, i) => [i ? `f-${i}` : PARTNER, 'friend']);
+  names.forEach((n, i) => { if (!i) return; db.profiles.push({ id: `f-${i}`, username: `${n.toLowerCase().replace(/[^a-z]+/g, '_').slice(0, 15)}${i % 3 ? '' : i}`, display_name: n, discoverable: true });
+    // most people are quiet on a given day
+    for (let k = 0; k < (i * 37) % 11 + 2; k++) db.progress.push({ user_id: `f-${i}`, problem_id: `tuf-pattern-${k + 1}`, done_at: new Date(Date.now() - (i % 6 === 1 && k < 1 + i % 3 ? 60e3 * (k + 1) : (k + 2) * 86400e3)).toISOString() }); });
 }
 if (flags.has('full')) {
   const sheet = (await (await fetch('data/problems.json')).json()).sheets.find((s) => s.key === 'a2z');

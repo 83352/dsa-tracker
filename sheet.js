@@ -1,6 +1,6 @@
 // The sheet page: the two of you, Up next, the dot map, today, and every section as a list that folds open in place.
 import {
-  $, esc, icon, plural, state, store, on, emit, doneSet, mine, theirs, partnerId, friends, nameOf, atKey, solvedAt, currentSheet, startOfDay,
+  $, esc, icon, plural, state, store, on, emit, doneSet, mine, theirs, partnerId, friends, byActivity, nameOf, atKey, solvedAt, currentSheet, startOfDay,
   siteOf, openAttrs, NEW_TAB, SHORT, reduced, phoneMQ, SPRING, OUT, EXIT, enter, setNum, toast,
 } from './core.js';
 import { tick, nextProblem, compareWith, isDue, dueList, remembered, revisitIn, markOf } from './data.js';
@@ -41,8 +41,11 @@ export function selectSheet(key) {
 $('switch').addEventListener('click', (e) => { const b = e.target.closest('[data-sheet]'); if (b) selectSheet(b.dataset.sheet); });
 
 // ---------- the two of you ----------
+const menuOrder = () => byActivity(friends()).map((p) => p.id).join();
+let menu = '';
 function renderDuo() {
-  const all = friends();
+  const all = byActivity(friends());
+  menu = menuOrder();
   const pid = partnerId();
   const total = currentSheet().items.length;
   const label = (p) => esc(p.display_name) + (all.some((q) => q !== p && q.display_name === p.display_name) ? ` (@${esc(p.username)})` : '');
@@ -199,9 +202,20 @@ function renderToday() {
       : uid === state.me.id && nextProblem() ? 'Nothing yet today. Your next one is waiting above.' : 'Nothing yet today.';
     return `<div class="today-col ${cls}"><h2><i class="d ${cls === 'me' ? 'm' : 'p'}" aria-hidden="true"></i>${uid === state.me.id ? 'You today' : `${esc(nameOf(uid))} today`}</h2><p class="today-list">${items}</p></div>`;
   };
-  const html = col(state.me.id, 'me') + (pid ? col(pid, 'pt') : '');
+  // everyone else who solved something today; the friend on the sheet already has a column
+  const others = byActivity(friends().filter((p) => p.today && p.id !== pid));
+  const rest = others.length - 4 > 1 ? others.length - 4 : 0; // never "and 1 more"
+  const line = others.length ? `<div class="today-col today-all"><h2>Also solved today</h2><p class="today-list">${others.slice(0, rest ? 4 : 5).map((p) => `<a href="#" data-compare="${p.id}" title="Compare with ${esc(p.display_name)}">${esc(p.display_name)}</a> ${p.today}`).join(', ')}${rest ? ` and <a href="#friends">${rest} more</a>` : ''}</p></div>` : '';
+  const html = col(state.me.id, 'me') + (pid ? col(pid, 'pt') : '') + line;
   if ($('today')._html !== html) { $('today').innerHTML = html; $('today')._html = html; }
 }
+$('today').addEventListener('click', async (e) => {
+  const c = e.target.closest('[data-compare]');
+  if (!c) return;
+  e.preventDefault();
+  const name = nameOf(c.dataset.compare);
+  if (await compareWith(c.dataset.compare)) { toast(`${name} is now on your sheet.`, { ms: 2600, who: 'pt' }); $('compare')?.focus({ preventScroll: true }); }
+});
 $('today').addEventListener('click', (e) => { const go = e.target.closest('[data-go]'); if (go) { e.preventDefault(); goTo(go.dataset.go); } });
 
 document.addEventListener('click', (e) => {
@@ -412,6 +426,7 @@ const shownIds = () => [state.me.id, partnerId()].filter(Boolean);
 export function syncSheet() {
   const now = [state.compare, state.marksOn, friends().map((p) => p.id + p.display_name).join(), nameOf(state.me.id), shownIds().map((id) => Object.values(state.links).map((m) => m.get(id)?.username)).join()].join('|');
   if (now !== shape || !$('map').childElementCount) { shape = now; renderSheet(); return; }
+  if (menu !== menuOrder() && document.activeElement !== $('compare')) renderDuo();
   const me = mine(), pt = theirs();
   for (const line of $('rows').querySelectorAll('.line')) if (line.classList.contains('mine') !== me.has(line.dataset.id) || line.classList.contains('theirs') !== pt.has(line.dataset.id)) refreshProblem(line.dataset.id);
   refreshDots(); refreshCounts(); renderNow(); renderToday();
