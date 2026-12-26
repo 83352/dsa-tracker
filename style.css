@@ -58,7 +58,7 @@
   --r-control: 10px;
   --r-box: 7px;
   --page: 1200px;
-  --gutter: 40px;
+  --gutter: max(40px, env(safe-area-inset-left), env(safe-area-inset-right)); /* the notch, held sideways */
   --top-h: 64px;
   --stick: calc(var(--top-h) + var(--net-h, 0px));   /* where things stick under the top bar */
 
@@ -207,6 +207,8 @@ form { display: grid; gap: var(--s4); }
 .row-actions { display: flex; gap: var(--s3); flex-wrap: wrap; }
 
 /* ---------- home page (signed out) ---------- */
+/* theme.js: nobody is signed in, so the home page shows before the app has loaded. show() in app.js takes over. */
+.guest #home.hidden { display: block !important; } .guest #boot { display: none; }
 .gate-home { justify-self: start; border-radius: 50%; margin-bottom: var(--s3); }
 .gate-home .gate-mark { display: block; margin: 0; }
 .home { max-width: calc(var(--page) + 2 * var(--gutter)); margin: 0 auto; padding: 0 var(--gutter) calc(var(--s7) + env(safe-area-inset-bottom)); }
@@ -223,6 +225,7 @@ form { display: grid; gap: var(--s4); }
 .home-key .d { --dot-size: 10px; }
 .home-key .home-try { margin-left: auto; }
 .home-map { display: flex; flex-wrap: wrap; gap: var(--s5) 26px; padding: var(--s6) 0 var(--s8); }
+.home-map:empty { min-height: 326px; } .home-rows:empty { min-height: 240px; } /* the example arrives after the words: keep its place */
 .home-map .cl { --pitch: 17px; --dot-size: 11px; --rows: 5; width: auto; min-height: 0; gap: 10px; padding: 8px; margin: -8px; align-content: start; }
 .home-map .cl-dots { grid-auto-flow: column; grid-template-columns: none; grid-template-rows: repeat(var(--rows), var(--dot-size)); grid-auto-columns: var(--dot-size); }
 .home-map .cl-n { width: auto; white-space: nowrap; font-size: var(--t-xs); color: var(--ink-2); }
@@ -391,6 +394,7 @@ form { display: grid; gap: var(--s4); }
   color: var(--ink); font-size: var(--t-sm); font-weight: 500; cursor: pointer; text-overflow: ellipsis; transition: border-color .15s;
 }
 .select select:has(option:checked:not([value=""])) { border-color: var(--ink); font-weight: 600; }
+@supports (-webkit-touch-callout: none) { .select select { font-size: 16px; } } /* iPhone: smaller text makes Safari zoom in */
 .select option { background: var(--raised); color: var(--ink); }
 .select .icon { position: absolute; right: 12px; top: 14px; color: var(--ink-3); pointer-events: none; }
 @media (hover: hover) { .find:hover, .select select:hover { border-color: var(--ink-3); } }
@@ -404,7 +408,7 @@ form { display: grid; gap: var(--s4); }
 .coach-toggle[aria-expanded="true"] .chev { transform: rotate(90deg); }
 .cname { font-size: var(--t-lg); font-weight: 600; letter-spacing: -.01em; line-height: 1.25; }
 .tally { display: flex; align-items: center; gap: var(--s4); font-size: var(--t-sm); color: var(--ink-2); white-space: nowrap; }
-.t-pair { display: inline-flex; align-items: baseline; gap: 8px; } .t-pair b { display: inline-block; } .t-of { font-weight: 500; } .t-pair.zero b, .t-pair.zero .sl, .t-pair:not(.zero) .pw { display: none; }
+.t-pair { display: inline-flex; align-items: baseline; gap: 8px; } .t-pair b { display: inline-block; } .t-of { font-weight: 500; } .t-pair.zero b, .t-pair.zero .sl, .t-pair:not(.zero) .word { display: none; }
 /* the section's own dots, so a tick in the list lands where you can see it */
 .strip { --dot-size: 6px; --pitch: 9px; display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, var(--dot-size)); grid-auto-columns: var(--dot-size); gap: calc(var(--pitch) - var(--dot-size)); width: calc(30 * var(--pitch) - 3px); justify-content: end; }
 .strip .d.m.p::after { display: none; } /* at this size the ring would touch its neighbours */
@@ -418,6 +422,8 @@ form { display: grid; gap: var(--s4); }
 .fold span { font-weight: 400; color: var(--ink-2); } .fold .icon { color: var(--ink-3); transition: transform .3s var(--spring); }
 @media (hover: hover) { .fold:hover .icon { transform: translateY(2px); } }
 .lines { list-style: none; margin: 0; padding: 0; }
+/* A filter opens every section: rows far off screen wait until you scroll near them. Safari is left out on purpose (it has no overflow-clip-margin): it gains little and may draw them late. */
+@supports (overflow-clip-margin: 6px) { .lines.far { content-visibility: auto; contain-intrinsic-block-size: auto calc(var(--n) * 60px); overflow-clip-margin: 6px; } }
 .coach-body > .lines:first-child { margin-top: var(--s2); }
 
 /* ---------- a problem ---------- */
@@ -464,7 +470,7 @@ form { display: grid; gap: var(--s4); }
 .more { color: var(--ink-3); }
 .line.marked .more { color: var(--ink); }
 @media (min-width: 761px) { .group .slot { min-width: 40px; text-align: right; } }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) { /* some touch phones claim to hover */
   .line:hover { background: var(--sunk); } .line:hover::before, .line:hover + .line::before { opacity: 0; }
   .pname:hover .out { opacity: 1; transform: none; }
   .line:not(.marked) .more { opacity: 0; } .line:hover .more, .line:focus-within .more, .line .more:focus-visible { opacity: 1; }
@@ -678,7 +684,7 @@ body.has-ask .toast { bottom: calc(184px + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 900px) { .top .wm-text { display: none; } .strip { display: none; } .find { flex-basis: 100%; } .filters > :not(.find) { flex: 1; } }
 @media (max-width: 760px) {
-  :root { --gutter: 20px; --top-h: 56px; --t-3xl: 44px; --t-xl: 21px; --tabs-h: 58px; }
+  :root { --gutter: max(20px, env(safe-area-inset-left), env(safe-area-inset-right)); --top-h: 56px; --t-3xl: 44px; --t-xl: 21px; --tabs-h: 58px; }
   html { scroll-padding-bottom: 140px; }
   .page { padding-bottom: calc(var(--tabs-h) + 88px + env(safe-area-inset-bottom)); }
   .top { border-bottom-color: transparent; }
@@ -710,6 +716,7 @@ body.has-ask .toast { bottom: calc(184px + env(safe-area-inset-bottom)); }
   .coach-toggle { grid-template-columns: 16px minmax(0, 1fr) auto; gap: 8px; min-height: 64px; }
   .tally { display: contents; } .t-match { display: none; } .t-pair { grid-column: 3; grid-row: 1; font-size: var(--t-sm); color: var(--ink-2); }
   .strip { display: grid; grid-column: 2 / 4; grid-row: 2; justify-content: start; width: auto; }
+  .lines.far { contain-intrinsic-block-size: auto calc(var(--n) * 64px); }
   .subh { padding-left: 74px; }
   .line, .list.solo .line { grid-template-columns: 44px 24px minmax(0, 1fr) 44px; min-height: 64px; padding: 5px 0; }
   .list.solo .line { grid-template-columns: 44px minmax(0, 1fr) 44px; }
@@ -746,16 +753,18 @@ body.has-ask .toast { bottom: calc(184px + env(safe-area-inset-bottom)); }
   .cal { grid-template-columns: 34px minmax(0, 1fr); }
 
   /* dialogs rise from the bottom and can be dragged back down */
-  .sheet { width: 100%; max-width: none; margin: auto 0 0; padding: 26px var(--gutter) calc(var(--s5) + env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: 20px 20px 0 0; max-height: 88dvh; overscroll-behavior: contain; touch-action: pan-x; }
-  .sheet::before { content: ""; position: absolute; top: 9px; left: calc(50% - 18px); width: 36px; height: 4px; border-radius: 2px; background: var(--dot); }
+  .sheet { width: 100%; max-width: none; margin: auto 0 0; padding: 26px var(--gutter) calc(var(--s5) + env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: 20px 20px 0 0; max-height: 88dvh; overscroll-behavior: contain; }
+  .sheet > h2 { margin-top: -26px; padding-top: 26px; touch-action: none; touch-action: pan-down; } /* the grip: it reaches up over the handle */
+  .sheet > h2::before { content: ""; position: absolute; top: 9px; left: calc(50% - 18px); width: 36px; height: 4px; border-radius: 2px; background: var(--dot); }
   .sheet-acts.row { grid-template-columns: 1fr 1fr; } .sheet-acts.row > :first-child { grid-column: 1 / -1; }
   .palette { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; background: var(--ground); }
+  @media (pointer: coarse) { html:has(dialog[open]) { overflow: hidden; } } /* the page behind stays where it is */
   .pal-hint { display: none; }
 }
 @media (max-width: 760px) {
   .home-hero { grid-template-columns: 1fr; padding: var(--s6) 0; gap: var(--s5); }
   .home-key .home-try { margin-left: 0; flex-basis: 100%; }
-  .home-map { gap: var(--s5) 22px; padding: var(--s5) 0 var(--s7); }
+  .home-map { gap: var(--s5) 22px; padding: var(--s5) 0 var(--s7); } .home-map:empty { min-height: 540px; }
   .home-map .cl { --pitch: 11px; --dot-size: 7px; --rows: 5; scroll-snap-align: none; }
   .home-pair { grid-template-columns: 1fr; padding: var(--s5) 0; }
 }
@@ -765,4 +774,11 @@ body.has-ask .toast { bottom: calc(184px + env(safe-area-inset-bottom)); }
   *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
   .boot-dots i { animation: none; }
 }
-@media (max-width: 350px) { .next-actions .btn { padding: 0 8px; font-size: 14px; } }
+/* Windows high contrast removes background colours, and here they are the information */
+@media (forced-colors: active) {
+  .d, .d::before, .berth.pt i, .knob, .knob::after { forced-color-adjust: none; }
+  .thumb, .seg [aria-current], .seg-row :checked + span, #pal-list [aria-selected="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
+}
+@media (max-width: 350px) {
+  .home-links { gap: 0; } .home-links .btn { padding: 0 10px; } .next-actions .btn { padding: 0 8px; font-size: 14px; }
+}

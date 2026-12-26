@@ -1,5 +1,5 @@
 // Progress: when each of you solved things. Days, not scores.
-import { $, esc, icon, plural, state, on, doneSet, crew, hue, nameOf, solvedAt, currentSheet, startOfDay, dayName, addDays, dateKey, openAttrs, NEW_TAB, sameControl, toast } from './core.js';
+import { $, esc, icon, plural, state, on, doneSet, crew, hue, nameOf, solvedAt, currentSheet, startOfDay, dayName, addDays, dateKey, openAttrs, NEW_TAB, sameControl, reduced, toast } from './core.js';
 import { dueList, remembered, revisitIn } from './data.js';
 import { openDetails } from './details.js';
 
@@ -103,7 +103,7 @@ view.addEventListener('click', (e) => {
   if (cell && view._map.has(+cell.dataset.day)) {
     const day = +cell.dataset.day;
     if (!view.querySelector(`[data-row="${day}"]`)) { days = [...view._map.keys()].filter((x) => x >= day).length; renderProgress(); }
-    view.querySelector(`[data-row="${day}"]`).scrollIntoView({ block: 'center', behavior: 'smooth' });
+    view.querySelector(`[data-row="${day}"]`).scrollIntoView({ block: 'center', behavior: reduced() ? 'instant' : 'smooth' });
     return;
   }
   const rev = e.target.closest('[data-rev]');

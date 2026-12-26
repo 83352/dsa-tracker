@@ -71,6 +71,14 @@ const comeBack = async (p) => { await hide(p, 'hidden'); await p.evaluate(() => 
 const expire = (p) => p.evaluate((k) => { const v = JSON.parse(localStorage[k]); v.expires_at = Math.floor(Date.now() / 1000) - 60; localStorage[k] = JSON.stringify(v); }, TOKEN);
 const asked = (who, from = 0) => s.log.slice(from).filter((e) => e.who === who.id);
 const focus = (p, inside) => p.evaluate((q) => { const el = document.activeElement?.closest(q); return el && (el.dataset.id || el.dataset.row || el.textContent); }, inside);
+const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
+const visible = (p, ...ids) => p.evaluate((l) => l.filter((id) => document.getElementById(id)?.checkVisibility()), ids);
+async function swipe(p, x, y, dy) { // one finger, about 0.2 seconds
+  const c = p.cdp ??= await p.context().newCDPSession(p), t = (type, ...touchPoints) => c.send('Input.dispatchTouchEvent', { type, touchPoints });
+  await t('touchStart', { x, y });
+  for (let i = 1; i <= 12; i++) { await t('touchMove', { x, y: y + dy * i / 12 }); await wait(16); }
+  await t('touchEnd'); await wait(200);
+}
 const online = async (p, yes) => { await p.context().setOffline(!yes); await wait(50); };
 
 // ---------- what must keep working ----------
@@ -166,7 +174,7 @@ describe('everyday use', { concurrency: 5 }, () => {
   test('filters, search and both sheets', async (open) => {
     const me = await s.person(), p = await open(me);
     await p.selectOption('#f-diff', 'Hard');
-    await until('only hard', async () => { const d = await p.locator('#rows .diff').allInnerTexts(); return d.length > 20 && d.every((x) => x === 'Hard'); });
+    await until('only hard', async () => { const d = await p.locator('#rows .diff').allTextContents(); return d.length > 20 && d.every((x) => x === 'Hard'); });
     await p.click('#f-clear');
     await p.locator('[data-search]').first().click(); await p.fill('#pal-in', 'climbing stairs'); await p.keyboard.press('Enter');
     await until('jump to the row', () => p.evaluate(() => document.activeElement?.closest('.line')?.dataset.id === 'climbing-stairs'));
@@ -429,7 +437,7 @@ describe('session and connection', { concurrency: 6 }, () => {
     const me = await s.person(), p = await open(me, { url: '/#settings' });
     await p.waitForSelector('#s-mail form'); s.cut(me); await prepare(p);
     await p.locator('#settings-body [data-signout]').click();
-    await p.waitForSelector('#home:not(.hidden)');
+    await p.waitForSelector('#home:not(.hidden)', { timeout: 9000 }); // the app itself waits up to 3 + 4 seconds
     await p.reload(); await p.waitForSelector('#home:not(.hidden)');
     eq(await p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('copy:'))), []);
   });
@@ -655,5 +663,113 @@ describe('pages and keyboard', { concurrency: 5 }, () => {
     eq([await p.locator('#d-when :checked').count(), /^Due now/.test(await p.locator('#d-next').innerText())], [0, true]);
     await p.locator('#d-when label').nth(1).click(); assert.match(await p.locator('#d-next').innerText(), /^Comes back/);
     await until('saved', async () => new Date((await s.marks(me))[id].revisit_on) > new Date());
+  });
+});
+
+// ---------- dialogs, touch and start ----------
+describe('dialogs and start', { concurrency: 5 }, () => {
+  const sheet = (p) => p.evaluate(() => { const d = document.getElementById('sheet'), r = d.getBoundingClientRect(); return { open: d.open, x: r.x, y: r.y, end: Math.round(d.querySelector('.sheet-acts').getBoundingClientRect().bottom), page: Math.round(scrollY) }; });
+
+  test('phone: a finger scrolls the details to the last button; pulling the heading down closes them', async (open) => {
+    const me = await s.person(), p = await open(me, { ...PHONE, viewport: { width: 360, height: 560 } });
+    await section(p, 2); const id = (await firstIds(p, 4))[3]; await row(p, id).evaluate((el) => el.scrollIntoView({ block: 'center' })); await wait(100);
+    await details(p, id); const a = await sheet(p); assert(a.end > 560 && a.page > 0, JSON.stringify(a));
+    await swipe(p, 180, 420, -250); await swipe(p, 180, 420, -250);
+    const b = await sheet(p); assert(b.open && b.end <= 560, JSON.stringify(b)); eq(b.page, a.page);
+    for (const dy of [11, 45]) { // the handle, the name of the problem
+      await closeDetails(p); await details(p, id); await wait(50); const { y } = await sheet(p);
+      await swipe(p, 180, y + dy, 40); eq((await sheet(p)).open, true); // only a little: it stays
+      await swipe(p, 180, y + dy, 200); const c = await sheet(p); eq([c.open, c.page], [false, a.page]);
+      await details(p, id);
+    }
+  });
+
+  test('a dialog closes when pressed beside it, not on its own edge, nor when a text selection ends outside', async (open) => {
+    const me = await s.person(), p = await open(me); await section(p); const [id] = await firstIds(p, 1);
+    const isOpen = (q) => p.evaluate((x) => document.querySelector(x).open, q);
+    for (const [q, show, input] of [['#sheet', () => details(p, id), '#d-note'], ['#palette', () => p.locator('[data-search]').first().click(), '#palette input']]) {
+      await show(); await p.fill(input, 'two words'); const r = await p.locator(q).boundingBox(), i = await p.locator(input).boundingBox();
+      await p.mouse.click(r.x + 5, r.y + 5); await p.mouse.click(r.x + r.width - 5, r.y + r.height - 5); eq(await isOpen(q), true);
+      await p.mouse.move(i.x + 60, i.y + 20); await p.mouse.down(); await p.mouse.move(r.x - 60, i.y + 20, { steps: 5 }); await p.mouse.up(); eq([await isOpen(q), await p.inputValue(input)], [true, 'two words']);
+      await p.mouse.click(r.x - 60, r.y + 40); eq(await isOpen(q), false);
+    }
+    await until('note saved', async () => (await s.marks(me))[id]?.note === 'two words');
+  });
+
+  test('friends on the sheet: a failure is said in the window; a late answer leaves the next window alone', async (open) => {
+    const me = await s.person(), ravi = await s.person('Ravi'), asha = await s.person('Asha'); await s.befriend(me, ravi); await s.befriend(me, asha); await s.solve(ravi, A2Z[0]);
+    const p = await open(me), pick = p.locator('.choose'), show = pick.locator('[type="submit"]'); await section(p);
+    const choose = async () => { await p.locator('[data-crew]').click(); await pick.locator(`label:has([value="${asha.id}"])`).click(); };
+    const broken = s.fail(me, 'GET', new RegExp(`/progress.*${asha.id}`), 400); await choose(); await show.click();
+    await until('says why', async () => /Couldn't load/.test(await pick.locator('.note').innerText())); eq(await show.isEnabled(), true);
+    broken(); await p.locator('#sheet .btn[data-close]').click();
+    const late = s.hold(me, 'GET', new RegExp(`/progress.*${asha.id}`)); await choose(); await show.click(); await until('asked', () => late.rule.hits);
+    await p.locator('#sheet .btn[data-close]').click(); await details(p, A2Z[1]); await p.fill('#d-note', 'half a tho'); late();
+    await until('both on the sheet', async () => await p.locator('#duo .crew li').count() === 2);
+    eq([(await sheet(p)).open, await p.inputValue('#d-note'), p.errors], [true, 'half a tho', []]);
+  });
+
+  test('a report answered late: the next window stays, and a failure is told', async (open) => {
+    const me = await s.person(), ravi = await s.person('Ravi'), asha = await s.person('Asha'); await s.befriend(me, ravi); await s.befriend(me, asha);
+    const p = await open(me, { url: '/#friends' }), more = (who) => p.locator(`[data-act="more"][data-id="${who.id}"]`).click();
+    const report = async () => { await more(ravi); await p.locator('[data-do="report"]').click(); await p.fill('#why', 'spam'); await p.locator('#sheet [type="submit"]').click(); };
+    let late = s.hold(me, 'POST', /report_user/); await report(); await until('sent', () => late.rule.hits);
+    await p.locator('#sheet [data-close]').click(); await more(asha); late(); await until('told', async () => /Report sent/.test(await toast(p)));
+    eq([(await sheet(p)).open, await p.locator('#sheet-t').innerText().then((x) => x.includes('Asha'))], [true, true]);
+    await p.locator('#sheet [data-close]').click(); late = s.hold(me, 'POST', /report_user/, 'before'); await report(); await until('sent again', () => late.rule.hits);
+    await p.locator('#sheet [data-close]').click(); await more(asha); s.fail(me, 'POST', /report_user/, 500); late();
+    await until('told', async () => /wasn't sent/.test(await toast(p))); eq([(await sheet(p)).open, p.errors], [true, []]);
+  });
+
+  test('"Skip to the content" stays on the page you are on', async (open) => {
+    const me = await s.person(), p = await open(me), at = () => p.evaluate(() => [location.hash, document.activeElement.id]);
+    for (const [hash, id] of [['', 'list'], ['#progress', 'v-progress'], ['#friends', 'v-people'], ['#settings', 'v-settings']]) {
+      await go(p, hash); await p.waitForSelector(`#${id}:visible`); await p.locator('[data-skip-link]').focus(); await p.keyboard.press('Enter');
+      eq(await at(), [hash, id]);
+    }
+  });
+
+  test('someone new sees the home page before the app has loaded; a link to a form and a signed-in person do not', async (open) => {
+    const me = await s.person(), p = await open(null), ctx = p.context(); let load; const loaded = new Promise((r) => { load = r; });
+    await ctx.route(/\/app\.js/, async (r) => { await loaded; await r.continue().catch(() => {}); });
+    const at = async (url) => { await p.goto('about:blank'); await p.goto(s.url + url, { waitUntil: 'commit' }); await p.waitForSelector('#toast', { state: 'attached' }); return visible(p, 'boot', 'home', 'auth', 'app'); };
+    for (const [url, view] of [['/#signin', 'boot'], ['/#signup', 'boot'], [`/#add=${me.username}`, 'boot'], ['/#reset=abc', 'boot'], ['/#list', 'home'], ['/', 'home']]) eq([url, ...await at(url)], [url, view]);
+    load(); await until('the example', () => p.locator('.home-map .cl').count()); eq(await visible(p, 'boot', 'home', 'auth', 'app'), ['home']);
+    await p.locator('a[href="#signin"]').first().click(); await until('the form', async () => String(await visible(p, 'home', 'auth')) === 'auth');
+    await p.evaluate(([k, v]) => localStorage.setItem(k, v), [TOKEN, JSON.stringify(s.signIn(me))]);
+    await ctx.unroute(/\/app\.js/); await ctx.route(/\/app\.js/, () => {}); eq(await at('/'), ['boot']);
+  });
+
+  test('the app does not start: says why when something is broken, waits when it is only slow', async (open) => {
+    const p = await open(null, { url: '/#signin' }), ctx = p.context(), label = () => p.locator('.boot-label').textContent();
+    await ctx.addInitScript(() => { const real = setTimeout; window.setTimeout = (f, ms, ...a) => real(f, ms >= 4000 ? ms / 40 : ms, ...a); }); // 12 seconds pass in 0.3
+    let load, n = 0; const loaded = new Promise((r) => { load = r; });
+    await ctx.route(/\/core\.js/, async (r) => { if (!n++) await loaded; await r.continue(); });
+    await p.goto('about:blank'); await p.goto(`${s.url}/#signin`, { waitUntil: 'commit' }); await p.waitForSelector('.boot-label'); await wait(1200); assert.match(await label(), /Drawing the dots/);
+    load(); await p.waitForSelector('#auth:not(.hidden)');
+    await ctx.unroute(/\/core\.js/); await ctx.route(/\/core\.js/, (r) => r.fulfill({ status: 404, body: '' }));
+    for (const url of ['/#signin', '/']) { await p.goto('about:blank'); await p.goto(s.url + url); await until('the reason', async () => /didn’t load[^]*core\.js[^]* 404/.test(await label())); eq(await visible(p, 'boot', 'home'), ['boot']); }
+  });
+
+  test('sizes: counts on one line, the home page fits a small phone and does not jump', async (open) => {
+    const me = await s.person(), p = await open(me, PHONE);
+    assert((await p.locator('.t-of').first().boundingBox()).height < 30);
+    const small = await open(null, { viewport: { width: 320, height: 640 } }); await until('the example', () => small.locator('.home-map .cl').count());
+    eq(await small.evaluate(() => document.documentElement.scrollWidth), 320);
+    for (const width of [390, 1366]) {
+      const h = await open(null, { viewport: { width, height: 800 } }); await h.context().route(/problems\.json/, async (r) => { await wait(400); await r.continue(); });
+      await h.addInitScript(() => { window.jump = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) window.jump += e.value; }).observe({ type: 'layout-shift', buffered: true }); });
+      await h.reload(); await until('the example', () => h.locator('.home-rows > *').count()); await wait(100);
+      const jump = await h.evaluate(() => window.jump); assert(jump < .05, `${width} px: moved by ${jump}`);
+    }
+  });
+
+  test('search goes to a problem far down while a filter is on', async (open) => {
+    const me = await s.person();
+    for (const o of [PHONE, {}]) {
+      const p = await open(me, o); await p.selectOption('#f-diff', 'Hard'); await p.locator('[data-search]:visible').first().click();
+      await p.fill('#palette input', 'edit distance'); await p.keyboard.press('Enter');
+      await until('on screen', () => p.evaluate(() => { const r = document.querySelector('#rows .line[data-id="edit-distance"]')?.getBoundingClientRect(); return r && r.top > 60 && r.bottom < innerHeight; }));
+    }
   });
 });

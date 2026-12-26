@@ -12,4 +12,9 @@
   dark.addEventListener('change', apply);
   addEventListener('storage', function (e) { if (e.key === 'theme') apply(); });
   window.applyTheme = apply;
+  // Nobody signed in on this device: show the home page at once, not the loading dots. The same rule as showSignedOut() in app.js.
+  try {
+    if (!Object.keys(localStorage).some(function (k) { return /^sb-.+-auth-token$/.test(k); }) && !/^#(sign(in|up)$|add=)|[#&]reset=/.test(location.hash)
+      && !matchMedia('(display-mode: standalone)').matches && !navigator.standalone) document.documentElement.classList.add('guest');
+  } catch (e) { /* storage blocked: wait for the app */ }
 })();

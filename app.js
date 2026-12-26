@@ -14,6 +14,7 @@ window.__appRan = true; // boot.js checks this
 
 const VIEWS = ['boot', 'home', 'auth', 'fail', 'app'];
 function show(id) {
+  document.documentElement.classList.remove('guest'); // theme.js showed the home page meanwhile
   VIEWS.forEach((x) => $(x).classList.toggle('hidden', x !== id));
   if (id === 'auth' || id === 'fail') enter($(id).querySelector('.gate-inner'), { y: 10 });
   placeNextbar();
@@ -229,6 +230,8 @@ function route() {
   enter(view, { y: 8 });
 }
 addEventListener('popstate', route); // also when a link or the app changes what follows #
+// Its # address would be taken for a page.
+document.querySelector('[data-skip-link]').onclick = (e) => { e.preventDefault(); const to = $(page ? PAGES[page] : 'list'); to.focus({ preventScroll: true }); to.scrollIntoView(); };
 // Pressing the page you're already on takes you back to its top, as phone apps do.
 document.addEventListener('click', (e) => {
   const a = e.target.closest('[data-page]');

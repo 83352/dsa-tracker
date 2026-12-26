@@ -1,6 +1,6 @@
 // Friends, Discover and Settings. app.js decides which page is open and calls open() here.
 // Pages live at #friends, #discover and #settings; an invite link is #add=<username>.
-import { sb, state, store, $, esc, plain, plural, toast, setBusy, friends, byActivity, crew, isGroup, hue, fnCall, caught, emit, openDialog, solvedAt } from './core.js';
+import { sb, state, store, $, esc, plain, plural, toast, setBusy, friends, byActivity, crew, isGroup, hue, fnCall, caught, emit, openDialog, onScreen, solvedAt } from './core.js';
 import { refreshPeople, putOnSheet, saveCopy, forgetAll } from './data.js';
 import { SITES, linkRow } from './links.js';
 
@@ -268,8 +268,8 @@ export function initSocial() {
       if (!why) { $('why-msg').textContent = 'Say briefly what happened.'; return $('why').focus(); }
       const b = dlg.querySelector('[type="submit"]');
       setBusy(b, true, 'Sending…');
-      try { const r = await rpc('report_user', { p_user: p.id, p_reason: why }); dlg.close(); toast(r === 'ok' ? 'Report sent. You can block them too.' : "That's 10 reports today. Try again tomorrow."); }
-      catch (err) { caught('report a person', err); setBusy(b, false, 'Send report'); $('why-msg').textContent = err.message; }
+      try { const r = await rpc('report_user', { p_user: p.id, p_reason: why }); if (onScreen(b)) dlg.close(); toast(r === 'ok' ? 'Report sent. You can block them too.' : "That's 10 reports today. Try again tomorrow."); }
+      catch (err) { caught('report a person', err); if (!onScreen(b)) return toast(`The report wasn't sent. ${err.message}`); setBusy(b, false, 'Send report'); $('why-msg').textContent = err.message; }
     };
     $('why').focus();
   }
@@ -404,7 +404,7 @@ export function initSocial() {
         await fnCall('account', { action: 'delete', password: $('del-pass').value });
         forgetAll();
         emit('gone', 'Your account is deleted.');
-      } catch (err) { caught('delete account', err); setBusy(b, false, 'Delete account'); $('del-msg').textContent = err.message; $('del-pass').focus(); }
+      } catch (err) { caught('delete account', err); if (!onScreen(b)) return toast(`Your account wasn't deleted. ${err.message}`); setBusy(b, false, 'Delete account'); $('del-msg').textContent = err.message; $('del-pass').focus(); }
     };
   };
 

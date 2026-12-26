@@ -1,6 +1,6 @@
 // Two one-time prompts on the sheet: install the app (phones and tablets), then add LeetCode / GeeksforGeeks usernames.
 // One at a time, never on top of anything else. "Not now" waits 14 days; after the second time it never comes back.
-import { $, state, store, applog, openDialog, setBusy, toast } from './core.js';
+import { $, state, store, applog, openDialog, onScreen, setBusy, toast } from './core.js';
 import { SITES, LATER, connect } from './links.js';
 import { installWay, askInstall } from './home.js';
 
@@ -56,7 +56,7 @@ function names() {
     e.preventDefault();
     const inputs = [...dlg.querySelectorAll('input')];
     const b = dlg.querySelector('[type="submit"]');
-    const say = (input, text) => { $(`nm-${input.dataset.site}`).textContent = text; text ? input.setAttribute('aria-invalid', 'true') : input.removeAttribute('aria-invalid'); };
+    const say = (input, text) => { input.nextElementSibling.textContent = text; text ? input.setAttribute('aria-invalid', 'true') : input.removeAttribute('aria-invalid'); };
     inputs.forEach((i) => say(i, ''));
     const filled = inputs.filter((i) => i.value.trim() && !i.disabled);
     if (!filled.length) { say(inputs[0], 'Enter at least one username.'); return inputs[0].focus(); }
@@ -64,10 +64,10 @@ function names() {
     let ticked = 0, wrong = null, later = false;
     // one after the other, so a problem on both sites isn't counted twice
     for (const i of filled) {
-      try { const r = await connect(i.dataset.site, i.value.trim()); ticked += r.added?.length || 0; later ||= r.pending; i.disabled = true; $(`nm-${i.dataset.site}`).textContent = 'Connected'; note(namesKey(), true); }
+      try { const r = await connect(i.dataset.site, i.value.trim()); ticked += r.added?.length || 0; later ||= r.pending; i.disabled = true; i.nextElementSibling.textContent = 'Connected'; note(namesKey(), true); }
       catch (err) { applog.caught('connect prompt', err); say(i, err.message); wrong ??= i; }
     }
-    if (!dlg.open) return;
+    if (!onScreen(b)) return;
     setBusy(b, false, 'Connect');
     if (wrong) return wrong.focus();
     dlg.close();

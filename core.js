@@ -210,10 +210,18 @@ export function openDialog(html, { onClose = null } = {}) {
   if (!dlg.open) dlg.showModal();
   return dlg;
 }
-dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('[data-close]')) dlg.close(); });
+// A late answer must not touch the dialog that is open by then.
+export const onScreen = (el) => dlg.open && el.isConnected;
+// Closes on [data-close], or when the press began beside the box. Its own padding, or a text selection that ends outside, must not close it.
+export function closable(d) {
+  let beside = false;
+  d.addEventListener('pointerdown', (e) => { const r = d.getBoundingClientRect(); beside = e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom); });
+  d.addEventListener('click', (e) => { if ((beside && e.target === d) || e.target.closest('[data-close]')) d.close(); });
+}
+closable(dlg);
 let drag = null;
 dlg.addEventListener('pointerdown', (e) => {
-  if (!phoneMQ.matches || e.target.closest('button, a, input, textarea, label, select') || dlg.scrollTop > 0) return;
+  if (!phoneMQ.matches || !e.target.closest('h2')) return; // the heading is the grip, everything below it scrolls
   drag = { y: e.clientY, t: e.timeStamp, dy: 0, id: e.pointerId };
 });
 dlg.addEventListener('pointermove', (e) => {
@@ -229,7 +237,8 @@ const drop = (e) => {
   dlg.style.transform = '';
   if (!dy) return;
   if (e.type === 'pointerup' && (dy > 110 || dy / Math.max(1, e.timeStamp - t) > .6)) {
-    dlg.animate([{ transform: `translateY(${dy}px)` }, { transform: 'translateY(100%)' }], { duration: 200, easing: OUT }).onfinish = () => dlg.close();
+    dlg.close(); // first, so that it fades while it slides out
+    dlg.animate([{ transform: `translateY(${dy}px)` }, { transform: 'translateY(100%)' }], { duration: 200, easing: OUT });
   } else dlg.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 380, easing: SPRING });
 };
 dlg.addEventListener('pointerup', drop);

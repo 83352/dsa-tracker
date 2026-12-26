@@ -1,7 +1,7 @@
 // The sheet page: the two of you, Up next, the dot map, and every section as a list that folds open in place.
 import {
   $, esc, icon, plural, state, store, sheetFirst, on, emit, doneSet, mine, theirs, solvers, crew, crewMax, isGroup, isTrio, hue, slices, initials, listNames, partnerId, friends, byActivity, nameOf, atKey, solvedAt, currentSheet, startOfDay,
-  siteOf, openAttrs, NEW_TAB, SHORT, reduced, phoneMQ, openDialog, SPRING, OUT, enter, setNum, toast,
+  siteOf, openAttrs, NEW_TAB, SHORT, reduced, phoneMQ, openDialog, onScreen, SPRING, OUT, enter, setNum, toast,
 } from './core.js';
 import { tick, nextProblem, setCrew, putOnSheet, isDue, dueList, remembered, revisitIn } from './data.js';
 import { openDetails } from './details.js';
@@ -96,7 +96,7 @@ function chooseCrew() {
     if (!on.size) return;
     const b = form.querySelector('[type="submit"]');
     b.disabled = true; b.textContent = 'Loading…';
-    try { await setCrew([...on]); dlg.close(); } catch (err) { b.disabled = false; b.textContent = 'Show on sheet'; note.textContent = err.message; }
+    try { await setCrew([...on]); if (onScreen(b)) dlg.close(); } catch (err) { b.disabled = false; b.textContent = 'Show on sheet'; note.textContent = err.message; }
   });
 }
 
@@ -281,7 +281,7 @@ function rowsHTML(items, me, pt, pid, fold = false) {
   return parts.map(({ sub, items: list }) => {
     const folded = fold && sub && list.length > 2 && !unfolded.has(foldKey(list[0])) && list.every((p) => me.has(p.id));
     if (folded) return `<h3 class="subh"><button class="fold" type="button" data-unfold="${esc(foldKey(list[0]))}" aria-expanded="false">${esc(sub)}<span>All ${list.length} solved</span>${icon('down')}</button></h3>`;
-    return `${sub ? `<h3 class="subh">${esc(sub)}</h3>` : ''}<ul class="lines">${list.map((p) => lineHTML(p, me, pt, pid)).join('')}</ul>`;
+    return `${sub ? `<h3 class="subh">${esc(sub)}</h3>` : ''}<ul class="lines${fold ? '' : ' far'}" style="--n:${list.length}">${list.map((p) => lineHTML(p, me, pt, pid)).join('')}</ul>`;
   }).join('');
 }
 
@@ -303,7 +303,7 @@ function renderList() {
     const open = on || state.open.has(openKey(g));
     return `<section class="coach${open ? ' is-open' : ''}" data-sec="${g.idx}">
       <h2 class="coach-h"><button type="button" class="coach-toggle" aria-expanded="${open}" aria-controls="cb-${g.idx}">${icon('chev', 'chev')}<span class="cname">${esc(g.name)}</span>
-        <span class="tally">${on ? `<span class="t-match">${items.length} shown</span>` : ''}<span class="t-pair"><b class="c-me" data-me></b>${pid && (!isGroup() || isTrio()) ? '<b class="c-pt" data-pt></b>' : ''}${isTrio() ? '<b class="c-pt two" data-p2></b>' : ''}<span class="t-of"><span class="sl">/ </span>${g.items.length}<span class="pw"> problems</span></span></span><span class="strip" aria-hidden="true">${g.items.map((p) => `<i class="d" data-id="${esc(p.id)}"></i>`).join('')}</span></span></button></h2>
+        <span class="tally">${on ? `<span class="t-match">${items.length} shown</span>` : ''}<span class="t-pair"><b class="c-me" data-me></b>${pid && (!isGroup() || isTrio()) ? '<b class="c-pt" data-pt></b>' : ''}${isTrio() ? '<b class="c-pt two" data-p2></b>' : ''}<span class="t-of"><span class="sl">/ </span>${g.items.length}<span class="word"> problems</span></span></span><span class="strip" aria-hidden="true">${g.items.map((p) => `<i class="d" data-id="${esc(p.id)}"></i>`).join('')}</span></span></button></h2>
       <div class="coach-body" id="cb-${g.idx}"${open ? '' : ' hidden'}>${open ? rowsHTML(items, me, pt, pid, !on) : ''}</div></section>`;
   }).join('') || '<div class="empty"><p class="empty-t">No problems match</p><p>Clear the filters to see the whole sheet.</p><button type="button" class="btn" data-clear>Clear filters</button></div>';
   $('result-count').textContent = on && shown ? `${plural(shown, 'problem matches', 'problems match')}` : '';

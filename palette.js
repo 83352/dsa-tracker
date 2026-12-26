@@ -1,5 +1,5 @@
 // Search: every problem on both sheets, your friends and the app's pages, from one box (Ctrl K or /).
-import { $, esc, icon, state, mine, solvers, crew, isGroup, friends, problemUrl } from './core.js';
+import { $, esc, icon, state, mine, solvers, crew, isGroup, friends, problemUrl, closable } from './core.js';
 import { nextProblem, dueList, putOnSheet } from './data.js';
 import { goTo, paintDot, remember } from './sheet.js';
 
@@ -81,7 +81,7 @@ input.addEventListener('keydown', (e) => {
 });
 $('pal-list').addEventListener('click', (e) => { const li = e.target.closest('[data-i]'); if (li) choose(+li.dataset.i, e.ctrlKey || e.metaKey); });
 $('pal-list').addEventListener('pointermove', (e) => { const li = e.target.closest('[data-i]'); if (li && +li.dataset.i !== at) move(+li.dataset.i); });
-dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('[data-close]')) dlg.close(); });
+closable(dlg);
 document.addEventListener('keydown', (e) => {
   const k = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k';
   if (!k && (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input:not(.tick), select, textarea'))) return;
