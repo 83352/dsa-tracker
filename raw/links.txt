@@ -23,6 +23,12 @@ longest-word-with-all-prefixes|GfG|https://www.geeksforgeeks.org/problems/longes
 number-of-distinct-substrings-in-a-string|GfG|https://www.geeksforgeeks.org/problems/count-of-distinct-substrings/1|free
 # LeetCode renamed the slug; the old id stays so ticks keep working:
 implement-strstr|LeetCode|https://leetcode.com/problems/find-the-index-of-the-first-occurrence-in-a-string/|free
+# These are the LeetCode problem itself, but its id belongs to a variant higher up in the sheet (Reverse a Doubly Linked List has
+# reverse-linked-list). Opened on LeetCode; one solve there ticks both rows:
+tuf-left-rotate-array|LeetCode|https://leetcode.com/problems/rotate-array/|free
+tuf-reverse-a-ll|LeetCode|https://leetcode.com/problems/reverse-linked-list/|free
+tuf-merge-k-sorted-lists|LeetCode|https://leetcode.com/problems/merge-k-sorted-lists/|free
+tuf-course-schedule-i|LeetCode|https://leetcode.com/problems/course-schedule/|free
 # LeetCode paid-only, no exact free equivalent (GfG has only "exactly K" / insert+search versions):
 longest-substring-with-at-most-k-distinct-characters|TUF|https://takeuforward.org/practice/dsa/longest-substring-with-at-most-k-distinct-characters|plus
 implement-trie-ii-prefix-tree|TUF|https://takeuforward.org/practice/dsa/trie-implementation-and-advanced-operations|plus
@@ -128,7 +134,6 @@ tuf-recursive-bubble-sort|GfG|https://www.geeksforgeeks.org/problems/bubble-sort
 tuf-recursive-insertion-sort|GfG|https://www.geeksforgeeks.org/problems/insertion-sort/1|free
 tuf-largest-element|GfG|https://www.geeksforgeeks.org/problems/largest-element-in-array4009/1|free
 tuf-second-largest-element|GfG|https://www.geeksforgeeks.org/problems/second-largest3735/1|free
-tuf-left-rotate-array|GfG|https://www.geeksforgeeks.org/problems/rotate-array-by-n-elements-1587115621/1|free
 tuf-find-the-repeating-and-missing-number|GfG|https://www.geeksforgeeks.org/problems/find-missing-and-repeating2512/1|free
 tuf-count-inversions|GfG|https://www.geeksforgeeks.org/problems/inversion-of-array-1587115620/1|free
 tuf-lower-bound-|GfG|https://www.geeksforgeeks.org/problems/implement-lower-bound/1|free
@@ -153,7 +158,6 @@ tuf-insertion-at-the-kth-position-of-ll|GfG|https://www.geeksforgeeks.org/proble
 tuf-delete-kth-element-of-dll|GfG|https://www.geeksforgeeks.org/problems/delete-node-in-doubly-linked-list/1|free
 tuf-delete-head-of-dll|GfG|https://www.geeksforgeeks.org/problems/delete-head-of-doubly-linked-list/1|free
 tuf-sort-a-ll-of-0s-1s-and-2s|GfG|https://www.geeksforgeeks.org/problems/given-a-linked-list-of-0s-1s-and-2s-sort-it/1|free
-tuf-reverse-a-ll|GfG|https://www.geeksforgeeks.org/problems/reverse-a-linked-list/1|free
 tuf-length-of-loop-in-ll|GfG|https://www.geeksforgeeks.org/problems/find-length-of-loop/1|free
 tuf-delete-all-occurrences-of-a-key-in-dll|GfG|https://www.geeksforgeeks.org/problems/delete-all-occurrences-of-a-given-key-in-a-doubly-linked-list/1|free
 tuf-remove-duplicated-from-sorted-dll|GfG|https://www.geeksforgeeks.org/problems/remove-duplicates-from-a-sorted-doubly-linked-list/1|free
@@ -175,11 +179,9 @@ tuf-morris-inorder-traversal-|GfG|https://www.geeksforgeeks.org/problems/inorder
 tuf-morris-preorder-traversal-|GfG|https://www.geeksforgeeks.org/problems/preorder-traversal/1|free
 tuf-heap-sort|GfG|https://www.geeksforgeeks.org/problems/heap-sort/1|free
 tuf-sort-a-k-sorted-array|GfG|https://www.geeksforgeeks.org/problems/nearly-sorted-1587115620/1|free
-tuf-merge-k-sorted-lists|GfG|https://www.geeksforgeeks.org/problems/merge-k-sorted-linked-lists/1|free
 tuf-maximum-sum-combination|GfG|https://www.geeksforgeeks.org/problems/maximum-sum-combination/1|free
 tuf-topological-sort-or-kahns-algorithm|GfG|https://www.geeksforgeeks.org/problems/topological-sort/1|free
 tuf-detect-a-cycle-in-a-directed-graph|GfG|https://www.geeksforgeeks.org/problems/detect-cycle-in-a-directed-graph/1|free
-tuf-course-schedule-i|GfG|https://www.geeksforgeeks.org/problems/prerequisite-tasks/1|free
 tuf-ninjas-training|GfG|https://www.geeksforgeeks.org/problems/geeks-training/1|free
 tuf-subset-sum-equals-to-target|GfG|https://www.geeksforgeeks.org/problems/subset-sum-problem-1611555638/1|free
 tuf-count-subsets-with-sum-k|GfG|https://www.geeksforgeeks.org/problems/perfect-sum-problem5633/1|free

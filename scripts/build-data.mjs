@@ -2,7 +2,7 @@
 //   nc250.txt    slug|title|E/M/H|pattern                                 neetcode.io/practice, NeetCode 250 tab
 //   a2z-all.txt  tufSlug|leetcodeSlug or empty|title|B/C/P|step|substep   takeuforward.org, all 453 practice problems
 //   links.txt    id|site|url|free/plus                                    another place to open a problem; the id stays
-//   nc.json      neetcode-gh/leetcode .problemSiteData.json, only for LeetCode's difficulties
+//   difficulty.txt  slug|E/M/H                                         LeetCode's difficulty of the A2Z problems not in nc250.txt
 // Usage: node scripts/build-data.mjs, then run supabase/problems.sql on the live database BEFORE deploying the site.
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +15,7 @@ const word = (words, letter, where) => words[letter] ?? stop(`${where}: "${lette
 const DIFF = { E: 'Easy', M: 'Medium', H: 'Hard' };
 const TIER = { B: 'Basic', C: 'Core', P: 'Pro' };
 
-const lcDiff = Object.fromEntries(JSON.parse(read('raw/nc.json')).map((p) => [p.link.replace(/\/$/, ''), p.difficulty]));
+const lcDiff = Object.fromEntries(lines('raw/difficulty.txt').map(([id, d]) => [id, word(DIFF, d, id)]));
 const nc250 = lines('raw/nc250.txt').map(([id, title, d, section]) => ({ id, title, diff: lcDiff[id] = word(DIFF, d, id), section }));
 
 // A problem on LeetCode has LeetCode's slug as its id, shared between the sheets. The rest link to takeuforward's own page
@@ -30,7 +30,7 @@ for (const [tuf, lc, title, tier, section, sub] of lines('raw/a2z-all.txt')) {
   const id = useLc ? lc : tufId(tuf);
   if (seen.has(id)) continue; // the same problem listed twice
   seen.add(id);
-  a2z.push({ id, title, diff: lc ? lcDiff[lc] : null, tier: word(TIER, tier, tuf), section, sub, tuf: useLc ? null : tuf });
+  a2z.push({ id, title, diff: lc ? lcDiff[lc] ?? stop(`raw/difficulty.txt has no line for ${lc}`) : null, tier: word(TIER, tier, tuf), section, sub, tuf: useLc ? null : tuf });
 }
 const links = new Map(lines('raw/links.txt').map(([id, ...link]) => [id, link]));
 for (const id of links.keys()) if (!seen.has(id)) stop(`raw/links.txt: unknown id ${id}`);

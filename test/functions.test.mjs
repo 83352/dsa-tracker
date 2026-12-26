@@ -143,9 +143,9 @@ ok('connecting ticks', (await link(teja, 'teja_lc')).added, ['two-sum']);
 ok('GfG too', (await link(teja, 'teja_gfg', 'gfg')).added, [row[0]]);
 ok('with the time it was solved', await val(`select extract(epoch from done_at)::int from progress where user_id = $1 and problem_id = 'two-sum'`, teja.id), T);
 ok('within a minute it is not asked again', (await sync(teja)).results.map((x) => x.skipped), [true, true]);
-solves.kmp = [['find-the-index-of-the-first-occurrence-in-a-string', T]];
+solves.kmp = [['find-the-index-of-the-first-occurrence-in-a-string', T], ['course-schedule', T]];
 const pat = await s.person('Pat');
-ok('a problem LeetCode has renamed', (await link(pat, 'kmp')).added, ['implement-strstr']);
+ok('a problem LeetCode has renamed, and one that is two rows', (await link(pat, 'kmp')).added.sort(), ['course-schedule', 'implement-strstr', 'tuf-course-schedule-i']);
 
 await s.unsolve(teja, 'two-sum', row[0]); await again();
 ok('unticked stays unticked', [(await sync(teja)).results.map((x) => x.added), await s.ticks(teja)], [[[], []], []]);

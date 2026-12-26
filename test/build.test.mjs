@@ -50,6 +50,9 @@ describe('the problem data', () => {
     const r = await run(t, 'build-data.mjs'); assert.equal(r.code, 0, r.out);
     for (const f of ['data/problems.json', 'supabase/problems.sql']) assert.equal(r.read(f), fs.readFileSync(f, 'utf8'), f);
   });
+  test('a problem on LeetCode has a difficulty', async (t) => {
+    const r = await run(t, 'build-data.mjs', (edit) => edit('raw/difficulty.txt', /^triangle\|M\n/m, '')); assert.notEqual(r.code, 0); assert.match(r.out, /difficulty\.txt has no line for triangle/);
+  });
   test('an id does not move to another problem unnoticed', async (t) => {
     const change = (edit) => edit('raw/a2z-all.txt', /^(?=[^#])/m, 'pair-sum|two-sum|Pair With Given Sum|C|Arrays|Medium\n');
     const r = await run(t, 'build-data.mjs', change); assert.notEqual(r.code, 0); assert.match(r.out, /two-sum: "Two Sum" is now "Pair With Given Sum"/);
@@ -62,7 +65,7 @@ test('the guide names buttons that exist, and numbers that are right', () => {
   for (const name of ['Check now', 'Change', 'Skip', 'Solved with help', 'Not yet', 'Did you solve it?', 'Compare several', 'Show me in Discover', 'Forgot your password?', 'Up next']) { assert(guide.includes(name), `how.html doesn't mention ${name}`); assert(site.includes(name === 'Did you solve it?' ? 'Did you solve' : name), `the site has no ${name}`); }
   const [a2z, nc] = JSON.parse(read('data/problems.json')).sheets.map((x) => x.rows), both = a2z.filter((r) => nc.some((x) => x[0] === r[0])).length;
   for (const text of [`A2Z has ${a2z.length} problems`, `NeetCode 250 has ${nc.length}`, `${both} problems are on both`]) assert(guide.includes(text), text);
-  const alone = a2z.filter((r) => r[0].startsWith('tuf-') && r[7]?.[0] !== 'GfG').length; assert(Math.abs(alone - +guide.match(/about (\d+) of the 453/)[1]) <= 2, `${alone} can't tick by themselves`);
+  const alone = a2z.filter((r) => r[0].startsWith('tuf-') && !['GfG', 'LeetCode'].includes(r[7]?.[0])).length; assert(Math.abs(alone - +guide.match(/about (\d+) of the 453/)[1]) <= 2, `${alone} can't tick by themselves`);
   assert(guide.includes('Six A2Z problems have no free version')); assert.equal(a2z.filter((r) => r[7]?.[2] === 'plus').length, 6);
 });
 

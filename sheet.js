@@ -260,7 +260,7 @@ const ptFill = (id, n) => (isTrio() ? slices(id) : shade(n)); // the friend mark
 const chip = (p) => p.plus ? '<span class="tag" title="Needs a TUF+ subscription: no free copy of this exact problem">TUF+</span>'
   : p.site === 'GfG' ? '<span class="tag" title="Opens a free copy on GeeksforGeeks">GfG</span>'
   : p.site === 'C360' ? '<span class="tag" title="Opens a free copy on Code360 (Coding Ninjas)">C360</span>'
-  : p.tuf ? '<span class="tag" title="Opens on takeuforward">TUF</span>' : '';
+  : p.tuf && !p.site ? '<span class="tag" title="Opens on takeuforward">TUF</span>' : '';
 const markIcon = (id) => (isDue(id) ? icon('again') : state.marks.get(id)?.note ? icon('note') : state.marks.has(id) ? icon('again') : icon('more'));
 function lineHTML(p, me, pt, pid) {
   const m = me.has(p.id), by = solvers(p.id), t = by.length > 0, id = esc(p.id), group = isGroup();
