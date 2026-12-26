@@ -1,12 +1,14 @@
 // The whole site in a real browser, against the stand-in server in backend.mjs. Build the site first (npm test does).
 // One browser for all tests; every test gets its own person and its own window, so they can run side by side.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { after, before, describe, test as run } from 'node:test';
 import { chromium } from 'playwright-core';
 import { start } from './backend.mjs';
 
 const TOKEN = 'sb-127-auth-token'; // where supabase-js keeps the session for 127.0.0.1
 const eq = assert.deepEqual, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const A2Z = JSON.parse(fs.readFileSync(new URL('../data/problems.json', import.meta.url))).sheets[0].rows.map((r) => r[0]);
 let s, browser;
 
 before(async () => {
@@ -68,6 +70,7 @@ const hide = (p, state) => p.evaluate((v) => { Object.defineProperty(document, '
 const comeBack = async (p) => { await hide(p, 'hidden'); await p.evaluate(() => { Date.now = ((real) => () => real() + 10 * 60e3)(Date.now); }); await hide(p, 'visible'); };
 const expire = (p) => p.evaluate((k) => { const v = JSON.parse(localStorage[k]); v.expires_at = Math.floor(Date.now() / 1000) - 60; localStorage[k] = JSON.stringify(v); }, TOKEN);
 const asked = (who, from = 0) => s.log.slice(from).filter((e) => e.who === who.id);
+const focus = (p, inside) => p.evaluate((q) => { const el = document.activeElement?.closest(q); return el && (el.dataset.id || el.dataset.row || el.textContent); }, inside);
 const online = async (p, yes) => { await p.context().setOffline(!yes); await wait(50); };
 
 // ---------- what must keep working ----------
@@ -510,7 +513,7 @@ describe('session and connection', { concurrency: 6 }, () => {
     const me = await s.person(), ravi = await s.person('Ravi'), p = await open(me);
     s.endSessions(me); await expire(p); await p.goto(`${s.url}/how.html`); await p.goto(`${s.url}/#add=${ravi.username}`);
     await p.waitForSelector('#auth:not(.hidden)');
-    await p.fill('#auth-user', me.username); await p.fill('#auth-pass', me.password); await p.click('#auth-submit');
+    await p.click('#auth-toggle'); await p.fill('#auth-user', me.username); await p.fill('#auth-pass', me.password); await p.click('#auth-submit');
     await until('the invite', async () => (await p.locator('#v-people').innerText()).includes(ravi.username));
   });
 
@@ -558,5 +561,99 @@ describe('session and connection', { concurrency: 6 }, () => {
     const me = await s.person(), p = await open(me); await until('channels', () => s.listeners(me) === 1); await wait(500);
     const from = s.log.length; await hide(p, 'hidden'); await wait(300); await hide(p, 'visible'); await wait(500);
     eq(asked(me, from).map((e) => e.path), []);
+  });
+});
+
+// ---------- the pages themselves ----------
+describe('pages and keyboard', { concurrency: 5 }, () => {
+  test('the end of a sheet: Skip goes round, 100% only when all is solved, the finished section is named', async (open) => {
+    const me = await s.person(); await s.solve(me, ...A2Z.slice(0, -3));
+    const p = await open(me), next = () => p.locator('.next-title').innerText(), pct = () => p.locator('#duo [data-pct]').first().innerText(), seen = [];
+    for (let i = 0; i < 7; i++) { seen.push(await next()); await p.locator('[data-skip]').click(); }
+    eq(new Set(seen).size, 3); assert(seen.every((x, i) => !i || x !== seen[i - 1]), `skipped to the same one: ${seen}`);
+    await p.locator('#next [data-next-done]').click(); await p.locator('#next [data-next-done]').click();
+    const last = await next(); await p.locator('[data-skip]').click();
+    eq([await next(), await pct()], [last, '99']);
+    await p.locator('#next [data-next-done]').click();
+    assert.match(await toast(p), /You finished .+Undo/s); eq(await pct(), '100');
+    await p.locator('#toast button').click(); eq([await count(p, me), await next()], [452, last]);
+  });
+
+  test('a finished group that is folded opens when one of its problems is unticked elsewhere', async (open) => {
+    const me = await s.person(), group = A2Z.slice(0, 22); await s.solve(me, ...group);
+    const p = await open(me); await until('channel', () => s.listeners(me));
+    await p.locator('.coach-toggle').first().click(); assert.match(await p.locator('.fold').first().innerText(), /All 22 solved/);
+    await s.unsolve(me, group[3]);
+    await row(p, group[3]).waitFor(); eq(await box(p, group[3]).isChecked(), false);
+  });
+
+  test('Progress: a friend\'s tick leaves unfolded days and the keyboard where they are', async (open) => {
+    const me = await s.person(), ravi = await s.person('Ravi'); await s.befriend(me, ravi); await s.solve(me, ...A2Z.slice(0, 11));
+    await s.db.query("insert into progress (user_id, problem_id, done_at) values ($1, $2, now() - interval '3 days')", [ravi.id, A2Z[0]]); // the same problem on two days
+    const p = await open(me, { url: '/#progress' }), today = p.locator('.dayrow').first(); await until('channels', () => s.listeners(me) && s.listeners(ravi));
+    await today.locator('[data-all]').click(); eq(await today.locator('li').count(), 11);
+    eq(await today.locator('button').nth(8).evaluate((el) => el === document.activeElement), true);
+    await p.locator(`.dayrow [data-details="${A2Z[0]}"]`).last().focus(); const day = await focus(p, '.dayrow');
+    await s.solve(ravi, A2Z[30]); await until('his tick', async () => await today.locator('li').count() === 12);
+    eq([await focus(p, '[data-details]') !== undefined, await focus(p, '.dayrow')], [true, day]);
+    await p.keyboard.press('Enter'); await p.waitForSelector('#sheet[open]'); await s.solve(ravi, A2Z[31]); await until('his next tick', async () => await today.locator('li').count() === 13);
+    await p.keyboard.press('Escape'); await until('back on the button', async () => await focus(p, '.dayrow') === day);
+  });
+
+  test('[ and ] keep the filter; the friend filter ends with the last friend', async (open) => {
+    const me = await s.person(), ravi = await s.person('Ravi'); await s.befriend(me, ravi);
+    const p = await open(me); await p.selectOption('#f-diff', 'Hard'); const heads = await p.locator('.coach').count();
+    await p.locator('#f-diff').blur(); await p.keyboard.press(']'); await p.keyboard.press(']');
+    eq([await p.locator('#f-diff').inputValue(), await p.locator('.coach').count(), await focus(p, '.coach') !== undefined], ['Hard', heads, true]);
+    await p.locator('.cl').first().click(); eq(await p.locator('#f-diff').inputValue(), '');
+    await p.selectOption('#f-status', 'partner'); await s.db.query('delete from friendships where $1 in (a, b)', [me.id]);
+    await comeBack(p); await until('the whole sheet', async () => await p.locator('.coach').count() === 20 && await p.locator('#f-status').inputValue() === '');
+  });
+
+  test('switching sheets, solving and showing more: the keyboard stays where it was', async (open) => {
+    const me = await s.person(), p = await open(me, { viewport: { width: 390, height: 844 } }), other = p.locator('#switch button').nth(1);
+    await other.focus(); await p.keyboard.press('Enter'); eq([await other.evaluate((el) => el === document.activeElement), await other.getAttribute('aria-pressed')], [true, 'true']);
+    await p.evaluate(() => scrollTo(0, 1500)); const bar = p.locator('#nextbar [data-next-done]'); await until('bar', () => bar.isVisible());
+    await bar.focus(); await p.keyboard.press('Enter'); await until('ticked', async () => (await s.ticks(me)).length === 1); assert(await focus(p, '#nextbar'));
+    await Promise.all(Array.from({ length: 25 }, (_, i) => s.person(`Many ${i}`))); await go(p, '#discover');
+    await p.locator('[data-act="next-page"]').click(); await until('more people', async () => await p.locator('#results .prow').count() > 20);
+    const at = await focus(p, '.prow'); eq(await p.locator('#results .prow').nth(20).getAttribute('data-id'), at);
+  });
+
+  test('an invite link for someone new: the sign-up form says who, and Friends still knows later', async (open) => {
+    const ravi = await s.person('Ravi'), p = await open(null, { url: `/#add=${ravi.username}` }), lede = () => p.locator('#auth .lede').innerText(), title = () => p.locator('#auth-title').innerText();
+    assert.match(await lede(), new RegExp(`@${ravi.username} invited you`)); const up = await title();
+    await p.click('#auth-toggle'); assert.notEqual(await title(), up); assert.match(await lede(), /invited you/);
+    await go(p, ''); await p.waitForSelector('#home:not(.hidden)'); await go(p, '#signup'); await p.waitForSelector('#auth:not(.hidden)');
+    assert.doesNotMatch(await lede(), /invited/); eq(await title(), up);
+    const name = `guest_${Date.now() % 1e6}`; await p.fill('#auth-user', name); await p.fill('#auth-pass', 'a-long-password'); await p.fill('#auth-pass2', 'a-long-password'); await wait(100); await p.click('#auth-submit');
+    await p.waitForSelector('#app:not(.hidden)'); await p.locator('dialog[open] [data-close]').first().click({ timeout: 1500 }).catch(() => {});
+    await go(p, '#settings'); await go(p, '#friends'); await until('name filled in', async () => await p.locator('#add-name').inputValue() === ravi.username);
+    await p.locator('#add-form [type="submit"]').click(); await until('sent', async () => /Request sent/.test(await p.locator('#add-msg').innerText()));
+    await go(p, '#settings'); await go(p, '#friends'); await p.waitForSelector('#add-form'); eq([await p.locator('#add-msg').innerText(), await p.locator('#add-name').inputValue()], ['', '']);
+  });
+
+  test('an invitation is over once we are friends', async (open) => {
+    const me = await s.person(), ravi = await s.person('Ravi'), asha = await s.person('Asha'); await s.befriend(me, ravi);
+    await s.db.query('insert into friendships (a, b, requested_by) values (least($1::uuid, $2::uuid), greatest($1::uuid, $2::uuid), $1)', [asha.id, me.id]);
+    const p = await open(me, { url: `/#add=${ravi.username}` }), now = async () => [await p.locator('#add-msg').innerText(), await p.locator('#add-name').inputValue()];
+    await p.waitForSelector('#add-form'); eq(await now(), ['', '']);
+    await go(p, `#add=${asha.username}`); await until('asha invited me', async () => (await now())[1] === asha.username);
+    await p.locator(`[data-act="accept"][data-id="${asha.id}"]`).click(); await until('over', async () => (await now()).join('') === '');
+  });
+
+  test('leaving the page while a request is on its way: the answer comes as a message', async (open) => {
+    const me = await s.person(), ravi = await s.person('Ravi'), p = await open(me, { url: '/#friends' }), late = s.hold(me, 'POST', /add_friend/);
+    await p.fill('#add-name', ravi.username); await p.keyboard.press('Enter'); await until('asked', () => late.rule.hits);
+    await go(p, '#settings'); await p.waitForSelector('#v-settings:not([hidden])'); late();
+    await until('message', async () => /Request sent/.test(await toast(p))); eq(p.errors, []);
+  });
+
+  test('an overdue Revisit can be given the same gap again', async (open) => {
+    const me = await s.person(), id = A2Z[0]; await s.db.query("insert into problem_marks (user_id, problem_id, revisit_on, stage) values ($1, $2, current_date - 7, 0)", [me.id, id]);
+    const p = await open(me); await section(p); await details(p, id);
+    eq([await p.locator('#d-when :checked').count(), /^Due now/.test(await p.locator('#d-next').innerText())], [0, true]);
+    await p.locator('#d-when label').nth(1).click(); assert.match(await p.locator('#d-next').innerText(), /^Comes back/);
+    await until('saved', async () => new Date((await s.marks(me))[id].revisit_on) > new Date());
   });
 });

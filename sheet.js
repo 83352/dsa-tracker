@@ -15,6 +15,7 @@ const openKey = (g) => `${currentSheet().key}::${g.name}`;
 
 // ---------- which sheet ----------
 function renderSwitch() {
+  if ($('switch').childElementCount) return; // selectSheet() moves the plate
   $('switch').innerHTML = state.data.sheets.map((s) => `<button type="button" data-sheet="${s.key}" aria-pressed="${s.key === currentSheet().key}">${esc(s.name)}</button>`).join('') + '<span class="thumb" aria-hidden="true"></span>';
   placeThumb(false);
 }
@@ -133,8 +134,8 @@ addEventListener('scroll', () => { tip.hidden = true; }, { passive: true });
 
 // Unfold a section and bring its heading to the top.
 const coach = (idx) => $('rows').querySelector(`.coach[data-sec="${idx}"]`);
-function showSection(idx) {
-  if (filtering()) clearFilters();
+function showSection(idx, keep = false) {
+  if (!keep && filtering()) clearFilters();
   const sec = coach(idx);
   setOpen(sec, true, false);
   sec.scrollIntoView({ behavior: reduced() ? 'instant' : 'smooth', block: 'start' });
@@ -162,7 +163,7 @@ function step(by) {
   const all = [...$('rows').querySelectorAll('.coach')];
   const here = document.activeElement.closest?.('.coach') || all.find((c) => c.getBoundingClientRect().bottom > 100);
   const to = all[all.indexOf(here) + by];
-  if (to) showSection(+to.dataset.sec);
+  if (to) showSection(+to.dataset.sec, true);
 }
 
 // Open the right sheet and section, and put the person on that row.
@@ -221,20 +222,21 @@ $('now-lines').addEventListener('click', (e) => { if (e.target.closest('[data-hi
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-next-done]');
   if (b) {
-    const id = b.dataset.nextDone;
+    const id = b.dataset.nextDone, box = b.closest('#next, #nextbar');
+    undoToast(id); // first: finishing a section has something better to say
     tick(id, true);
-    undoToast(id);
-    if (!b.isConnected) (b.closest('#nextbar') ? $('nextbar') : $('next')).querySelector('[data-next-done]')?.focus({ preventScroll: true });
-    $('next').querySelector('[data-next-done]')?.focus({ preventScroll: true });
+    if (!b.isConnected) box.querySelector('[data-next-done]')?.focus({ preventScroll: true });
     return;
   }
   const s = e.target.closest('[data-skip]');
   if (!s) return;
   state.skipped.add(s.dataset.skip);
+  if (nextProblem()?.id === s.dataset.skip) state.skipped = new Set([s.dataset.skip]); // skipped them all: start over
   renderNow({ animate: true });
   $('next').querySelector('[data-skip]')?.focus({ preventScroll: true });
 });
-export const undoToast = (id, text = 'Solved') => toast(`${text} ${state.byId.get(id).title}`, { who: 'me', action: { label: 'Undo', run: () => tick(id, false) } });
+const undo = (id) => ({ label: 'Undo', run: () => tick(id, false) });
+export const undoToast = (id, text = 'Solved') => toast(`${text} ${state.byId.get(id).title}`, { who: 'me', action: undo(id) });
 
 // Phone: once Up next scrolls away, a slim bar keeps it by your thumb.
 let nextOff = false;
@@ -284,9 +286,11 @@ function rowsHTML(items, me, pt, pid, fold = false) {
 }
 
 function renderList() {
-  const me = mine(), pt = theirs(), pid = partnerId(), f = filters(), on = filtering();
-  $('list').classList.toggle('solo', !pid);
+  const me = mine(), pt = theirs(), pid = partnerId();
   for (const o of $('f-status').options) { if (['partner', 'both'].includes(o.value)) o.hidden = o.disabled = !pid; if (o.value === 'noted') o.hidden = o.disabled = !state.marksOn; }
+  if ($('f-status').selectedOptions[0].disabled) $('f-status').value = ''; // the last friend is gone
+  const f = filters(), on = filtering();
+  $('list').classList.toggle('solo', !pid);
   $('f-status').querySelector('[value="partner"]').textContent = isGroup() ? "A friend solved, I haven't" : "Friend solved, I haven't";
   $('f-status').querySelector('[value="both"]').textContent = isGroup() ? 'Solved by all of us' : 'Solved by both';
   $('list').classList.toggle('group', isGroup());
@@ -394,7 +398,12 @@ function refreshCounts(roll = false) {
     setNum(el.querySelector('[data-today]'), today, roll);
     el.querySelector('[data-today]').classList.toggle('on', today > 0);
     el.classList.toggle('active', today > 0);
-    if (el.querySelector('[data-pct]')) el.querySelector('[data-pct]').textContent = Math.round((n / sheet.items.length) * 100);
+    if (el.querySelector('[data-pct]')) el.querySelector('[data-pct]').textContent = Math.floor((n / sheet.items.length) * 100); // 100 only when it's all done
+  }
+  // A group that was folded as all solved, and no longer is.
+  for (const f of $('rows').querySelectorAll('.fold')) {
+    const items = sheet.items.filter((p) => foldKey(p) === f.dataset.unfold);
+    if (!items.every((p) => me.has(p.id))) f.parentElement.outerHTML = rowsHTML(items, me, theirs(), partnerId());
   }
   for (const g of groups()) {
     const a = g.items.filter((p) => me.has(p.id)).length, bs = ids.map((uid) => g.items.filter((p) => doneSet(uid).has(p.id)).length), b = bs[0] || 0, n = g.items.length;
@@ -414,8 +423,8 @@ function refreshCounts(roll = false) {
   }
 }
 // Your own finished section: its dots ripple once.
-function celebrate(sec) {
-  toast(`You finished ${groups().find((g) => g.idx === sec).name}`, { who: 'me', ms: 4200 });
+function celebrate({ sec, id }) {
+  toast(`You finished ${groups().find((g) => g.idx === sec).name}`, { who: 'me', ms: 4200, action: undo(id) });
   if (reduced()) return;
   [...$('map').querySelectorAll(`[data-sec="${sec}"] .d`)].forEach((d, i) => d.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.4)' }, { transform: 'scale(1)' }], { duration: 520, delay: Math.min(i * 12, 420), easing: OUT }));
 }
@@ -426,7 +435,7 @@ on('ticks', ({ ids, landed, who, local }) => {
   renderNow({ animate: true });
   refreshAsk();
   watchFresh();
-  if (local && landed.size) { const p = currentSheet().items.find((x) => landed.has(x.id)); if (p && groups().find((g) => g.idx === p.sec).items.every((x) => mine().has(x.id))) celebrate(p.sec); }
+  if (local && landed.size) { const p = currentSheet().items.find((x) => landed.has(x.id)); if (p && groups().find((g) => g.idx === p.sec).items.every((x) => mine().has(x.id))) celebrate(p); }
 });
 on('marks', (id) => {
   for (const line of $('rows').querySelectorAll(`.line[data-id="${CSS.escape(id)}"]`)) { line.classList.toggle('marked', state.marks.has(id)); line.querySelector('[data-more]').innerHTML = markIcon(id); }
@@ -515,7 +524,7 @@ $('ask').addEventListener('click', (e) => {
   const { id } = $('ask').dataset;
   forgetOpened([id]);
   hideAsk();
-  if (what === 'yes') { tick(id, true); undoToast(id); }
+  if (what === 'yes') { undoToast(id); tick(id, true); }
   if (what === 'help') { tick(id, true); revisitIn(id, 3); toast('Solved. It comes back in 3 days.', { who: 'me' }); }
   if (what === 'still') { const d = remembered(id); toast(d ? `Good. It comes back in ${d} days.` : "Good. You know this one, so it won't come back."); }
   if (what === 'again') { revisitIn(id, 3); toast('It comes back in 3 days.'); }

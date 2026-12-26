@@ -1,5 +1,5 @@
 // Progress: when each of you solved things. Days, not scores.
-import { $, esc, icon, plural, state, on, doneSet, crew, hue, nameOf, solvedAt, currentSheet, startOfDay, dayName, addDays, dateKey, openAttrs, NEW_TAB, toast } from './core.js';
+import { $, esc, icon, plural, state, on, doneSet, crew, hue, nameOf, solvedAt, currentSheet, startOfDay, dayName, addDays, dateKey, openAttrs, NEW_TAB, sameControl, toast } from './core.js';
 import { dueList, remembered, revisitIn } from './data.js';
 import { openDetails } from './details.js';
 
@@ -8,6 +8,7 @@ const view = $('v-progress');
 let picked = null; // with several friends on the sheet, this page shows one of them at a time
 const friendHere = () => (crew().includes(picked) ? picked : crew()[0] || null);
 let days = 7; // how many active days the list shows
+const whole = new Set(); // days shown in full, not just their first 8 problems
 
 // day start -> [{ p, m, t }]: what each of us solved that day
 function byDay() {
@@ -52,6 +53,7 @@ function finish(map) {
 }
 
 export function renderProgress() {
+  const focused = view.contains(document.activeElement) && document.activeElement;
   const map = byDay();
   const pid = friendHere();
   const today = startOfDay();
@@ -80,22 +82,23 @@ export function renderProgress() {
       <p class="note">${esc(finish(map))}</p></section>
     <section class="block"><h2>Day by day</h2>${order.length ? order.slice(0, days).map((day) => dayHTML(map, day)).join('') : '<p class="note">Problems you solve show up here, grouped by day.</p>'}
       ${order.length > days ? '<button class="btn" type="button" data-more-days>Show earlier days</button>' : ''}</section>`;
-  $('v-progress')._map = map;
+  view._map = map;
+  if (focused) sameControl(focused)?.focus({ preventScroll: true });
 }
-function dayHTML(map, day, all = false) {
+function dayHTML(map, day) {
   const rows = [...map.get(day).values()].sort((a, b) => b.last - a.last);
-  const shown = all ? rows : rows.slice(0, 8);
+  const shown = whole.has(day) ? rows : rows.slice(0, 8);
   const name = dayName(day);
   return `<div class="dayrow" data-row="${day}"><h3>${name[0].toUpperCase()}${name.slice(1)}</h3><ul>${shown.map((r) => `<li><i class="d${r.m ? ' m' : ''}${r.t ? ' p' : ''}" aria-hidden="true"></i><button class="link" type="button" data-details="${esc(r.p.id)}">${esc(r.p.title)}</button><span class="sr">, ${r.m && r.t ? 'both of you' : r.m ? 'you' : esc(nameOf(friendHere()))}</span></li>`).join('')}
     ${rows.length > shown.length ? `<li><button class="link" type="button" data-all="${day}">${rows.length - shown.length} more</button></li>` : ''}</ul></div>`;
 }
-view.addEventListener('change', (e) => { if (e.target.id === 'p-friend') { picked = e.target.value; renderProgress(); $('p-friend').focus(); } });
+view.addEventListener('change', (e) => { if (e.target.id === 'p-friend') { picked = e.target.value; renderProgress(); } });
 view.addEventListener('click', (e) => {
   const d = e.target.closest('[data-details]');
   if (d) return openDetails(d.dataset.details);
   if (e.target.closest('[data-more-days]')) { const was = days; days += 14; renderProgress(); view.querySelectorAll('.dayrow')[was]?.querySelector('button').focus(); return; }
   const all = e.target.closest('[data-all]');
-  if (all) { const row = all.closest('.dayrow'); row.outerHTML = dayHTML(view._map, +all.dataset.all, true); return; }
+  if (all) { whole.add(+all.dataset.all); renderProgress(); view.querySelectorAll(`[data-row="${all.dataset.all}"] button`)[8]?.focus({ preventScroll: true }); return; }
   const cell = e.target.closest('[data-day]');
   if (cell && view._map.has(+cell.dataset.day)) {
     const day = +cell.dataset.day;

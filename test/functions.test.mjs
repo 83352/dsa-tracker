@@ -174,7 +174,7 @@ ok('no answer at all', (await sync(pat)).results[0].error.length > 0);
 s.hangs.clear();
 
 // the background run
-const eve = await s.person('Eve');
+const eve = await s.person('Eve'); solves.Teja_LC = [];
 solves.eve_lc = [['two-sum', T]]; await link(eve, 'eve_lc'); await s.unsolve(eve, 'two-sum');
 solves.eve_lc = [['two-sum', T], ['jump-game', T + 9]]; solves.fresh = [['3sum', T], ['4sum', T + 5]]; await again();
 s.visits.length = 0; await sync(eve);
@@ -185,8 +185,9 @@ ok('the background run ticks for everyone, and what was unticked stays so', [awa
 solves.eve_lc = [['two-sum', T], ['jump-game', T + 9], ['4sum', T + 20]]; await again();
 let go = s.hold({}, 'POST', /rpc\/sync_due/), run = s.cron();
 await until('the list', () => go.rule.hits);
-await sync(eve); await s.unsolve(eve, '4sum'); go(); await run;
+await sync(eve); await s.unsolve(eve, '4sum'); await call('leetcode', { action: 'unlink' }, { as: pat }); const loud = console.error, said = []; console.error = (...a) => said.push(a.join(' ')); go(); await run; console.error = loud;
 ok('unticked while the run was busy', await s.ticks(eve), []);
+ok('disconnected while the run was busy: passed over', said, []);
 solves.other_name = [['3sum', T + 1]]; await again();
 let answer; solves.eve_lc = new Promise((r) => { answer = r; }); run = s.cron(); s.visits.length = 0;
 await until('LeetCode', () => s.visits.includes('leetcode.com'));

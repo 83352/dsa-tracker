@@ -97,7 +97,7 @@ export async function start({ root = process.env.SITE_DIR || path.join(REPO, 'di
     if (who.error) return who.error;
     const [, , , table, fn] = url.pathname.split('/');
     const params = [...url.searchParams], cols = list(url.searchParams.get('select')), prefer = String(req.headers.prefer || '');
-    const one = (rows) => (!String(req.headers.accept).includes('vnd.pgrst.object') ? [200, rows] : rows.length === 1 ? [200, rows[0]] : [406, { code: 'PGRST116', message: 'Cannot coerce the result to a single JSON object' }]);
+    const one = (rows) => (!String(req.headers.accept).includes('vnd.pgrst.object') ? [200, rows] : rows.length === 1 ? [200, rows[0]] : [406, { code: 'PGRST116', message: 'Cannot coerce the result to a single JSON object', details: `The result contains ${rows.length} rows` }]);
     try {
       return await as(who, async (tx) => {
         const rows = async (sql, args) => JSON.parse((await tx.query(`with t as (${sql}) select coalesce(json_agg(t), '[]')::text as j from t`, args)).rows[0].j);

@@ -197,6 +197,10 @@ export function setBusy(btn, busy, label) {
   if (label) btn.textContent = label;
 }
 
+// The same control after its page was drawn again. The old one still knows where it was (a problem can be listed on two days).
+const which = (el) => [el.closest('[data-row]')?.dataset.row, el.closest('[data-id]')?.dataset.id, el.id, JSON.stringify(el.dataset)].join();
+export const sameControl = (el) => (!el || el.isConnected ? el : [...document.querySelectorAll('main:not([hidden]) :is(a, button, select)')].find((x) => which(x) === which(el)));
+
 // ---------- dialog: centred on a laptop, a sheet you can drag down on a phone ----------
 const dlg = $('sheet');
 export function openDialog(html, { onClose = null } = {}) {

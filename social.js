@@ -38,7 +38,7 @@ export function initSocial() {
     refreshPeople().catch(() => {});
     search('', true); // from Friends too: Discover is one tap away, so its list is ready by then
   }
-  function invited(username) { invite = username.toLowerCase().replace(/%[0-9a-f]{0,2}|[^a-z0-9_]/g, '').slice(0, 20); }
+  function invited(username) { return invite = username.toLowerCase().replace(/%[0-9a-f]{0,2}|[^a-z0-9_]/g, '').slice(0, 20); }
 
   function badge() {
     const n = kind('received').length;
@@ -74,6 +74,11 @@ export function initSocial() {
   function renderLists() {
     const el = $('lists');
     if (!el) return;
+    // The invitation is over once we're friends, or my request is on its way.
+    if (invite && (invite === state.profile.username || state.people.some((p) => p.username === invite && p.kind !== 'received'))) {
+      if ($('add-name').value === invite) $('add-name').value = '';
+      $('add-msg').textContent = invite = '';
+    }
     const f = byActivity(friends());
     const typing = document.activeElement?.id === 'find-friend' && document.activeElement.selectionStart; // a refresh must not interrupt typing
     el.innerHTML = [
@@ -171,7 +176,7 @@ export function initSocial() {
     e.preventDefault();
     const input = $('add-name');
     const name = input.value.trim().replace(/^@/, '').toLowerCase();
-    const say = (t) => { $('add-msg').textContent = t; };
+    const say = (t) => { if (pane === 'friends') $('add-msg').textContent = t; else toast(t); }; // the page may have been left meanwhile
     if (!/^[a-z0-9_]{3,20}$/.test(name)) { say('Enter a username: 3–20 letters, numbers or _.'); return input.focus(); }
     const b = e.target.querySelector('[type="submit"]');
     setBusy(b, true, 'Sending…');
@@ -188,7 +193,13 @@ export function initSocial() {
     const p = byId(id);
     if (what === 'more') return openMore(p);
     if (what === 'retry') return search(found.q, true);
-    if (what === 'next-page') { setBusy(el, true, 'Loading…'); return search(found.q, false); }
+    if (what === 'next-page') {
+      setBusy(el, true, 'Loading…');
+      const n = found.rows.length;
+      await search(found.q, false);
+      $('results')?.querySelectorAll('.prow')[n]?.querySelector('button')?.focus({ preventScroll: true });
+      return;
+    }
     if (what === 'invite') {
       const link = `${location.origin}/#add=${state.profile.username}`;
       if (navigator.share && matchMedia('(pointer: coarse)').matches) return navigator.share({ title: 'DSA Mates', text: "Let's do Striver's A2Z together.", url: link }).catch(() => {});

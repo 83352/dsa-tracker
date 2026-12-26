@@ -336,10 +336,13 @@ const home = initHome();
 initInstall();
 $('home-join').hidden = !TURNSTILE_KEY; // no human check yet = sign-up can't work, so don't offer it
 $('home-closed').hidden = !!TURNSTILE_KEY;
+const LEDE = $('auth').querySelector('.lede').textContent;
 function showSignedOut() {
   const h = location.hash;
   if (!installed() && !/^#(sign(in|up)$|add=)/.test(h)) { show('home'); home.open(); return; }
-  setAuthMode(h === '#signup' ? 'up' : 'in');
+  const from = h.startsWith('#add=') && social.invited(h.slice(5)); // remembered for the Friends page
+  $('auth').querySelector('.lede').textContent = from ? `@${from} invited you. Create an account, or sign in, to connect.` : LEDE;
+  setAuthMode((h === '#signup' || from) && TURNSTILE_KEY ? 'up' : 'in');
   show('auth');
 }
 addEventListener('hashchange', () => {

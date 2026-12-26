@@ -1,6 +1,6 @@
 // One problem, up close: who solved it and when, when it should come back, and a private note.
-import { $, esc, icon, state, on, mine, crew, hue, doneSet, nameOf, solvedAt, siteOf, openAttrs, NEW_TAB, onDay, openDialog } from './core.js';
-import { tick, markOf, setMark, revisitIn, STEPS } from './data.js';
+import { $, esc, icon, state, on, mine, crew, hue, doneSet, nameOf, solvedAt, siteOf, openAttrs, NEW_TAB, onDay, openDialog, sameControl } from './core.js';
+import { tick, markOf, setMark, revisitIn, isDue, STEPS } from './data.js';
 
 let shown = null; // while the dialog is open: { save, news }
 const save = () => shown?.save();
@@ -21,14 +21,14 @@ export function openDetails(id) {
     ${state.marksOn ? `<fieldset class="choice"><legend>Revisit</legend><div class="seg-row" id="d-when"></div><p class="hint" id="d-next" role="status"></p></fieldset>
       <div class="field"><label for="d-note">Note</label><textarea id="d-note" rows="4" maxlength="2000" placeholder="The idea, in your own words">${esc(seen)}</textarea><p class="hint">Only you can see this.</p></div>` : ''}
     <div class="sheet-acts row"><a class="btn primary" ${openAttrs(p)}>Open on ${esc(siteOf(p))}${icon('out')}${NEW_TAB}</a><button class="btn" type="button" id="d-tick"></button><button class="btn quiet" type="button" data-close>Close</button></div>`,
-  { onClose: () => { save(); shown = null; (back?.isConnected ? back : null)?.focus({ preventScroll: true }); } });
+  { onClose: () => { save(); shown = null; sameControl(back)?.focus({ preventScroll: true }); } });
   function paint() {
     $('d-tick').textContent = mine().has(id) ? 'Untick' : 'Mark solved';
     if (!state.marksOn) return;
-    const { revisit_on: on, stage } = markOf(id);
+    const { revisit_on: on, stage } = markOf(id), due = isDue(id);
     $('d-when').innerHTML = [[0, 'Off'], ...STEPS.map((d, i) => [d, d === 7 ? '1 week' : d === 21 ? '3 weeks' : d === 60 ? '2 months' : `${d} days`, i])]
-      .map(([d, label, i]) => `<label><input type="radio" name="when" value="${d}"${(on ? i === stage : !d) ? ' checked' : ''}><span>${label}</span></label>`).join('');
-    $('d-next').textContent = on ? `Comes back ${onDay(Date.parse(`${on}T00:00`))}. Each time you remember it, the gap grows.` : 'Pick when this should come back, so you don’t forget it.';
+      .map(([d, label, i]) => `<label><input type="radio" name="when" value="${d}"${(on ? !due && i === stage : !d) ? ' checked' : ''}><span>${label}</span></label>`).join('');
+    $('d-next').textContent = due ? 'Due now. Pick when it should come back.' : on ? `Comes back ${onDay(Date.parse(`${on}T00:00`))}. Each time you remember it, the gap grows.` : 'Pick when this should come back, so you don’t forget it.';
   }
   const box = $('d-note');
   shown = {
