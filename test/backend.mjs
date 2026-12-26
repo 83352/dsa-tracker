@@ -276,9 +276,12 @@ export async function start({ root = process.env.SITE_DIR || path.join(REPO, 'di
 
   // ---------- the server ----------
   let headers = {};
-  const server = http.createServer(async (req, res) => {
-    const url = new URL(req.url, 'http://x');
-    const end = (status, body = null, extra = {}) => { res.writeHead(status, { ...(body === null ? {} : { 'content-type': 'application/json' }), ...extra }); res.end(body === null || req.method === 'HEAD' ? undefined : JSON.stringify(body)); };
+  const sites = new Map(); // port -> an address of its own, from s.site()
+  const answer = async (req, res) => {
+    const url = new URL(req.url, 'http://x'), site = sites.get(req.socket.localPort);
+    if (site?.down || site?.lost?.test(url.pathname)) return req.socket.destroy();
+    if (req.method === 'OPTIONS') { res.writeHead(204, { 'access-control-allow-origin': '*', 'access-control-allow-methods': '*', 'access-control-allow-headers': req.headers['access-control-request-headers'] }); return res.end(); }
+    const end = (status, body = null, extra = {}) => { res.writeHead(status, { ...(body === null ? {} : { 'content-type': 'application/json' }), 'access-control-allow-origin': '*', ...extra }); res.end(body === null || req.method === 'HEAD' ? undefined : JSON.stringify(body)); };
     try {
       if (/^\/(rest|auth|functions)\/v1\//.test(url.pathname)) {
         let text = ''; for await (const c of req) text += c;
@@ -302,13 +305,14 @@ export async function start({ root = process.env.SITE_DIR || path.join(REPO, 'di
         await rule(entry.who, req.method, full, 'after');
         return end(...out);
       }
-      if (url.pathname === '/config.js') { res.writeHead(200, { ...headers, 'content-type': TYPES.js }); return res.end(`export const SUPABASE_URL = location.origin;\nexport const SUPABASE_KEY = '${PUBLIC_KEY}';\nexport const TURNSTILE_KEY = 'test';\n`); }
-      const file = path.join(root, url.pathname === '/' ? 'index.html' : url.pathname);
+      if (url.pathname === '/config.js') { res.writeHead(200, { ...headers, 'content-type': TYPES.js }); return res.end(`export const SUPABASE_URL = '${s.url}';\nexport const SUPABASE_KEY = '${PUBLIC_KEY}';\nexport const TURNSTILE_KEY = 'test';\n`); }
+      const file = path.join(site?.root ?? root, url.pathname === '/' ? 'index.html' : url.pathname);
       if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) { res.writeHead(404); return res.end(); }
       res.writeHead(200, { ...headers, 'content-type': TYPES[path.extname(file).slice(1)] || 'application/octet-stream' });
       fs.createReadStream(file).pipe(res);
     } catch (e) { console.error('test server:', req.method, req.url, e); if (!res.headersSent) end(500, { message: String(e.message) }); }
-  });
+  };
+  const server = http.createServer(answer);
   const wss = new WebSocketServer({ server, path: '/realtime/v1/websocket' });
   wss.on('connection', socket);
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
@@ -318,6 +322,12 @@ export async function start({ root = process.env.SITE_DIR || path.join(REPO, 'di
   headers = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(REPO, 'vercel.json'), 'utf8')).headers[0].headers.map((h) => [h.key, h.value.replace(/https:\/\/\w+\.supabase\.co/, s.url).replace(/wss:\/\/\w+\.supabase\.co/, `ws://${host}`)]));
   await loadFunctions(s.url);
   s.expireTokens = () => { expired = minted; };
-  s.stop = async () => { for (const c of sockets) c.ws.terminate(); wss.close(); server.closeAllConnections(); server.close(); await db.close(); };
+  // The site at an address of its own, as on the live site. Its files can be replaced (root), get lost on the way (lost: a pattern) or all stop coming (down).
+  s.site = async (dir = root) => {
+    const own = http.createServer(answer); await new Promise((ok) => own.listen(0, '127.0.0.1', ok));
+    const { port } = own.address(), site = { root: dir, url: `http://127.0.0.1:${port}`, stop: () => { own.closeAllConnections(); own.close(); } };
+    sites.set(port, site); return site;
+  };
+  s.stop = async () => { for (const x of sites.values()) x.stop(); for (const c of sockets) c.ws.terminate(); wss.close(); server.closeAllConnections(); server.close(); await db.close(); };
   return s;
 }

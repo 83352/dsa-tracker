@@ -2,6 +2,8 @@
 // One browser for all tests; every test gets its own person and its own window, so they can run side by side.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { after, before, describe, test as run } from 'node:test';
 import { chromium } from 'playwright-core';
 import { serve } from '../scripts/dev.mjs';
@@ -34,7 +36,7 @@ const test = (name, f) => run(name, async () => {
 });
 // With `who` the window opens signed in. Nothing outside this computer is reached; Turnstile always says yes.
 // live: errors are reported as on the live site (elsewhere steps.js only collects them).
-async function window_(pages, who, { url = '/', signedIn = !!who, ctx, clock, live, ...options } = {}) {
+async function window_(pages, who, { url = '/', site = s, signedIn = !!who, ctx, clock, live, ...options } = {}) {
   if (!ctx) {
     ctx = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 1366, height: 768 }, locale: 'en-GB', timezoneId: 'Asia/Kolkata', ...options });
     ctx.setDefaultTimeout(6000);
@@ -51,7 +53,7 @@ async function window_(pages, who, { url = '/', signedIn = !!who, ctx, clock, li
   const p = await ctx.newPage();
   pages.push(p); p.errors = [];
   p.on('pageerror', (e) => p.errors.push(e.message));
-  await p.goto(s.url + url);
+  await p.goto(site.url + url);
   await p.waitForSelector(signedIn ? '#app:not(.hidden)' : '#home:not(.hidden), #auth:not(.hidden)');
   return p;
 }
@@ -782,5 +784,52 @@ describe('dialogs and start', { concurrency: 5 }, () => {
       await p.fill('#palette input', 'edit distance'); await p.keyboard.press('Enter');
       await until('on screen', () => p.evaluate(() => { const r = document.querySelector('#rows .line[data-id="edit-distance"]')?.getBoundingClientRect(); return r && r.top > 60 && r.bottom < innerHeight; }));
     }
+  });
+});
+
+// ---------- the installed app: what the service worker keeps ----------
+describe('installed', { concurrency: 3 }, () => {
+  const DIST = process.env.SITE_DIR || 'dist', VERSION = fs.readFileSync(path.join(DIST, 'sw.js'), 'utf8').match(/v=(\w+)/)[1], NEXT = 'thenextone';
+  let next; // the same site as a later version
+  before(() => {
+    next = fs.mkdtempSync(path.join(os.tmpdir(), 'dsa-mates-')); fs.cpSync(DIST, next, { recursive: true });
+    for (const f of fs.readdirSync(next)) if (/\.(js|html)$/.test(f)) fs.writeFileSync(path.join(next, f), fs.readFileSync(path.join(next, f), 'utf8').replaceAll(VERSION, NEXT));
+  });
+  after(() => fs.rmSync(next, { recursive: true, force: true }));
+
+  const version = (p) => p.evaluate(() => document.querySelector('script[type="module"]').src.split('v=')[1]);
+  const kept = (p) => p.evaluate(async () => (await Promise.all((await caches.keys()).map(async (k) => (await (await caches.open(k)).keys()).map((r) => r.url.replace(location.origin, ''))))).flat());
+  // Every file of one version, and nothing of another.
+  const complete = (p, v) => until(`version ${v} is kept, alone`, async () => { const all = await kept(p); return all.filter((u) => u.endsWith(`?v=${v}`)).length >= 17 && all.every((u) => !u.includes('?v=') || u.endsWith(`?v=${v}`)) && all; });
+  const opens = (p) => p.waitForSelector('#app:not(.hidden) #rows .coach');
+  async function installed(open, who) {
+    const site = await s.site(), p = await open(who, { site, serviceWorkers: 'allow' });
+    await complete(p, VERSION); await p.waitForFunction(() => navigator.serviceWorker.controller);
+    return [p, site];
+  }
+
+  test('after one visit it opens without a connection; a tick made there is sent later', async (open) => {
+    const me = await s.person(), [p, site] = await installed(open, me);
+    site.down = true; const mend = s.cut(me); await p.reload(); await opens(p); await section(p);
+    const [id] = await firstIds(p, 1); await press(box(p, id));
+    await p.goto(`${site.url}/how.html`); assert.match(await p.locator('h1').innerText(), /\w/);
+    site.down = false; mend(); await p.goto(site.url); await opens(p);
+    await until('the tick is sent', async () => (await s.ticks(me)).includes(id));
+    eq((await kept(p)).filter((u) => !u.startsWith('/') || /\/v1\//.test(u)), []); // nobody's data is in there
+  });
+
+  test('a new version is there on the next visit, whole, and replaces the old one', async (open) => {
+    const [p, site] = await installed(open, await s.person());
+    site.root = next; await p.reload(); await opens(p); assert.equal(await version(p), NEXT);
+    await complete(p, NEXT);
+    site.down = true; await p.reload(); await opens(p); assert.equal(await version(p), NEXT);
+  });
+
+  test('a new version that arrives with a file missing: the old one opens, until everything is there', async (open) => {
+    const [p, site] = await installed(open, await s.person());
+    site.root = next; site.lost = /sheet\.js/; await p.reload(); await opens(p); assert.equal(await version(p), VERSION);
+    site.down = true; await p.reload(); await opens(p); assert.equal(await version(p), VERSION);
+    site.down = false; site.lost = null; await p.reload(); await opens(p);
+    await complete(p, NEXT); await p.reload(); await opens(p); assert.equal(await version(p), NEXT);
   });
 });
