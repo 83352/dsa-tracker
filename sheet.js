@@ -1,7 +1,7 @@
 // The sheet page: the two of you, Up next, the dot map, and every section as a list that folds open in place.
 import {
   $, esc, icon, plural, state, store, sheetFirst, on, emit, doneSet, mine, theirs, solvers, crew, crewMax, isGroup, isTrio, hue, slices, initials, listNames, partnerId, friends, byActivity, nameOf, solvedAt, currentSheet, startOfDay,
-  siteOf, SITES, isLinked, finder, openAttrs, NEW_TAB, SHORT, reduced, phoneMQ, openDialog, onScreen, SPRING, OUT, enter, setNum, toast,
+  siteOf, SITES, isLinked, finder, openAttrs, NEW_TAB, shortName, spokenName, reduced, phoneMQ, openDialog, onScreen, SPRING, OUT, enter, setNum, toast,
 } from './core.js';
 import { tick, nextProblem, setCrew, putOnSheet, isDue, dueList, answerRevisit, revisitIn } from './data.js';
 import { openDetails } from './details.js';
@@ -106,7 +106,7 @@ const shade = (n) => `color-mix(in srgb, var(--pt) ${n >= crew().length ? 100 : 
 function renderMap() {
   const pid = partnerId();
   $('map').innerHTML = groups().map((g) => `<button class="cl" type="button" data-sec="${g.idx}">
-    <span class="cl-dots">${g.items.map((p) => `<i class="d" data-id="${esc(p.id)}"></i>`).join('')}</span><span class="cl-n">${esc(SHORT[g.name] || g.name)}</span></button>`).join('');
+    <span class="cl-dots">${g.items.map((p) => `<i class="d" data-id="${esc(p.id)}"></i>`).join('')}</span><span class="cl-n">${esc(shortName(g.name))}</span></button>`).join('');
   $('legend').innerHTML = `<span><i class="d m"></i>${esc(nameOf(state.me.id))}</span>${isTrio() ? `${crew().map((uid) => `<span class="${hue(uid)}"><i class="d p"></i>${esc(nameOf(uid))}</span>`).join('')}<span><i class="d m p tri" style="--pie:conic-gradient(var(--pt) 33.4%, var(--p2) 0 66.7%, var(--me) 0)"></i>All of you</span>` : isGroup() ? `<span><span class="shades">${crew().map((_, i) => `<i class="d p" style="--pc:${shade(i + 1)}"></i>`).join('')}</span>1 to ${crew().length} friends</span><span><i class="d m p"></i>All of you</span>`
     : pid ? `<span><i class="d p"></i>${esc(nameOf(pid))}</span><span><i class="d m p"></i>Both of you</span>` : ''}<span><i class="d"></i>Not yet</span>`;
 }
@@ -407,11 +407,11 @@ function refreshCounts(roll = false) {
   }
   for (const g of groups()) {
     const a = g.items.filter((p) => me.has(p.id)).length, bs = ids.map((uid) => g.items.filter((p) => doneSet(uid).has(p.id)).length), b = bs[0] || 0, n = g.items.length;
-    const text = `${g.name}: you ${a}${ids.map((uid, i) => `, ${nameOf(uid)} ${bs[i]}`).join('')}, of ${n}`;
+    const counts = `you ${a}${ids.map((uid, i) => `, ${nameOf(uid)} ${bs[i]}`).join('')}, of ${n}`;
     const cl = $('map').querySelector(`[data-sec="${g.idx}"]`), both = !!ids.length && a === n && bs.every((x) => x === n);
     if (both && roll && !cl.classList.contains('both') && !reduced()) cl.querySelector('.cl-dots').animate([{ transform: 'scale(.97)' }, { transform: 'none' }], { duration: 600, easing: SPRING });
     cl.classList.toggle('both', both);
-    cl.setAttribute('aria-label', text);
+    cl.setAttribute('aria-label', `${spokenName(g.name)}: ${counts}`);
     const sec = coach(g.idx);
     if (!sec) continue;
     setNum(sec.querySelector('[data-me]'), a, roll);
@@ -419,7 +419,7 @@ function refreshCounts(roll = false) {
     setNum(sec.querySelector('[data-p2]'), bs[1] || 0, roll);
     sec.querySelector('.t-pair').classList.toggle('zero', !a && (isTrio() ? !b && !bs[1] : !b || isGroup()));
     sec.classList.toggle('done-me', a === n);
-    sec.querySelector('.coach-toggle').setAttribute('aria-label', text);
+    sec.querySelector('.coach-toggle').setAttribute('aria-label', `${g.name}: ${counts}`);
   }
 }
 // Your own finished section: its dots ripple once.

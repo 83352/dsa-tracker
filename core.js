@@ -142,7 +142,7 @@ export const openAttrs = (p) => `href="${esc(problemUrl(p))}" data-open="${esc(p
 export const NEW_TAB = '<span class="sr"> (opens in a new tab)</span>';
 
 // Short labels for the map only; headings and aria-labels keep the full name.
-export const SHORT = {
+const SHORT = {
   'Beginner Problems': 'Beginner', 'Strings (Basic and Medium)': 'Strings I', 'Strings (Advanced Algo)': 'Strings II',
   'Linked-List': 'Linked List', 'Bit Manipulation': 'Bits', 'Greedy Algorithms': 'Greedy',
   'Sliding Window / 2 Pointer': 'Window', 'Stack / Queues': 'Stacks', 'Binary Search Trees': 'BST',
@@ -150,6 +150,9 @@ export const SHORT = {
   'Heap / Priority Queue': 'Heaps', 'Advanced Graphs': 'Adv. Graphs', '1-D Dynamic Programming': '1-D DP',
   '2-D Dynamic Programming': '2-D DP', 'Backtracking': 'Backtrack', 'Math & Geometry': 'Maths', 'Binary Trees': 'Trees',
 };
+export const shortName = (section) => SHORT[section] || section;
+// Read out: first the name on the screen, because that is what someone who controls the page by voice says, then the full one.
+export const spokenName = (section) => (section.replaceAll('-', ' ').includes(shortName(section)) ? section : `${shortName(section)}, ${section}`);
 
 // ---------- motion ----------
 const reduceMQ = matchMedia('(prefers-reduced-motion: reduce)');

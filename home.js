@@ -1,7 +1,7 @@
 // The signed-out home page, and "Install app" (home page and Settings).
 // The example sheet is the real A2Z list with made-up progress. Tapping a group, or ticking a row, solves a problem
 // on the page only: nothing is saved.
-import { $, esc, state, on, emit, reduced, SHORT as short, toast } from './core.js';
+import { $, esc, state, on, emit, reduced, shortName, spokenName, toast } from './core.js';
 import { loadData } from './data.js';
 
 const ROWS = ['two-sum', 'majority-element', 'maximum-subarray', 'next-permutation'];
@@ -59,9 +59,9 @@ export function initHome() {
   function draw() {
     if (drawn) return;
     drawn = true;
-    $('home-map').innerHTML = all().groups.map((g) => `<button class="cl" type="button" data-sec="${g.idx}" aria-label="${esc(g.name)}: solve the next problem in the example">
+    $('home-map').innerHTML = all().groups.map((g) => `<button class="cl" type="button" data-sec="${g.idx}" aria-label="${esc(spokenName(g.name))}: solve the next problem in the example">
       <span class="cl-dots">${g.items.map((p) => `<i class="d" data-h="${esc(p.id)}"></i>`).join('')}</span>
-      <span class="cl-n">${esc(short[g.name] || g.name)}</span></button>`).join('');
+      <span class="cl-n">${esc(shortName(g.name))}</span></button>`).join('');
     $('home-rows').innerHTML = ROWS.map((id) => all().items.find((p) => p.id === id)).filter(Boolean).map((p) => `<div class="line" data-h="${esc(p.id)}">
       <label class="berth me"><input type="checkbox" class="tick" aria-label="${esc(p.title)}: solved by you, in the example"><span class="box"><svg aria-hidden="true"><use href="#i-check"/></svg></span></label>
       <span class="berth pt" aria-hidden="true"><i></i></span>
