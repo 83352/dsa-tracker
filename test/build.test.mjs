@@ -57,6 +57,15 @@ describe('the problem data', () => {
   });
 });
 
+test('the guide names buttons that exist, and numbers that are right', () => {
+  const read = (f) => fs.readFileSync(f, 'utf8'), guide = read('how.html').replace(/<[^>]+>/g, ' '), site = ['index.html', 'app.js', 'sheet.js', 'social.js', 'links.js', 'details.js', 'progress.js'].map(read).join('\n');
+  for (const name of ['Check now', 'Change', 'Skip', 'Solved with help', 'Not yet', 'Did you solve it?', 'Compare several', 'Show me in Discover', 'Forgot your password?', 'Up next']) { assert(guide.includes(name), `how.html doesn't mention ${name}`); assert(site.includes(name === 'Did you solve it?' ? 'Did you solve' : name), `the site has no ${name}`); }
+  const [a2z, nc] = JSON.parse(read('data/problems.json')).sheets.map((x) => x.rows), both = a2z.filter((r) => nc.some((x) => x[0] === r[0])).length;
+  for (const text of [`A2Z has ${a2z.length} problems`, `NeetCode 250 has ${nc.length}`, `${both} problems are on both`]) assert(guide.includes(text), text);
+  const alone = a2z.filter((r) => r[0].startsWith('tuf-') && r[7]?.[0] !== 'GfG').length; assert(Math.abs(alone - +guide.match(/about (\d+) of the 453/)[1]) <= 2, `${alone} can't tick by themselves`);
+  assert(guide.includes('Six A2Z problems have no free version')); assert.equal(a2z.filter((r) => r[7]?.[2] === 'plus').length, 6);
+});
+
 test('the development server shares the site and nothing else, with this computer only', async (t) => {
   const server = await serve(0); t.after(() => server.close()); const { address, port } = server.address(); assert.equal(address, '127.0.0.1');
   // Straight over the connection: fetch would tidy these up first.
