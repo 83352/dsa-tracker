@@ -1,55 +1,41 @@
-// Builds data/problems.json from the scraped lists in raw/.
-// raw/nc250.txt : slug|title|E/M/H|pattern        (neetcode.io/practice, NeetCode 250 tab)
-// raw/a2z-all.txt: takeuforward.org A2Z sheet, all 453 practice problems (see below)
-// raw/nc.json   : neetcode-gh/leetcode .problemSiteData.json (used only for LeetCode difficulty lookup)
+// Builds data/problems.json, and supabase/problems.sql (the ids the database accepts), from the lists in raw/:
+//   nc250.txt    slug|title|E/M/H|pattern                                 neetcode.io/practice, NeetCode 250 tab
+//   a2z-all.txt  tufSlug|leetcodeSlug or empty|title|B/C/P|step|substep   takeuforward.org, all 453 practice problems
+//   links.txt    id|site|url|free/plus                                    another place to open a problem; the id stays
+//   nc.json      neetcode-gh/leetcode .problemSiteData.json, only for LeetCode's difficulties
+// Usage: node scripts/build-data.mjs, then run supabase/problems.sql on the live database BEFORE deploying the site.
 import fs from 'node:fs';
-import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/(\w:)/, '$1')), '..');
-const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
+const root = fileURLToPath(new URL('..', import.meta.url));
+const read = (f) => fs.readFileSync(root + f, 'utf8');
+const stop = (why) => { throw new Error(why); };
 const lines = (f) => read(f).split(/\r?\n/).filter((l) => l && !l.startsWith('#')).map((l) => l.split('|').map((s) => s.trim()));
-
+const word = (words, letter, where) => words[letter] ?? stop(`${where}: "${letter}" is none of ${Object.keys(words)}`);
 const DIFF = { E: 'Easy', M: 'Medium', H: 'Hard' };
 const TIER = { B: 'Basic', C: 'Core', P: 'Pro' };
 
-// LeetCode difficulty lookup from NeetCode's full problem list
-const lcDiff = {};
-try {
-  for (const p of JSON.parse(read('raw/nc.json'))) {
-    const slug = p.link.replace(/\/$/, '');
-    lcDiff[slug] = p.difficulty;
-  }
-} catch { /* optional */ }
+const lcDiff = Object.fromEntries(JSON.parse(read('raw/nc.json')).map((p) => [p.link.replace(/\/$/, ''), p.difficulty]));
+const nc250 = lines('raw/nc250.txt').map(([id, title, d, section]) => ({ id, title, diff: lcDiff[id] = word(DIFF, d, id), section }));
 
-const nc250 = lines('raw/nc250.txt').map(([id, title, d, section]) => {
-  lcDiff[id] = DIFF[d];
-  return { id, title, diff: DIFF[d], section };
-});
-
-// raw/a2z-all.txt: tufSlug|leetcodeSlug(or empty)|title|B/C/P|step|substep — every practice problem in the sheet.
-// LeetCode problems use the LeetCode slug as id (shared with NC250); the rest link to takeuforward's
-// own problem page and get id "tuf-<slug>" (cleaned to fit the DB's [a-z0-9-] rule).
-// Some different TUF problems map to the same LeetCode problem (e.g. "Inorder Traversal" and
-// "Morris Inorder Traversal"). The first keeps the LeetCode id; later ones become their own
-// TUF-linked problem so every sheet entry can be ticked separately.
+// A problem on LeetCode has LeetCode's slug as its id, shared between the sheets. The rest link to takeuforward's own page
+// and get the id "tuf-<slug>" (cleaned to fit the database's [a-z0-9-] rule). Some different problems there lead to the
+// same LeetCode problem (Inorder and Morris Inorder Traversal): the first keeps the LeetCode id, later ones get their own,
+// so that each can be ticked by itself.
 const tufId = (tuf) => 'tuf-' + tuf.toLowerCase().replace(/[^a-z0-9-]/g, '').replace(/-+/g, '-');
 const seen = new Set();
 const a2z = [];
-for (const [tuf, lc, title, tier, step, sub] of lines('raw/a2z-all.txt')) {
+for (const [tuf, lc, title, tier, section, sub] of lines('raw/a2z-all.txt')) {
   const useLc = lc && !seen.has(lc);
   const id = useLc ? lc : tufId(tuf);
-  if (seen.has(id)) continue; // same TUF problem listed twice
+  if (seen.has(id)) continue; // the same problem listed twice
   seen.add(id);
-  a2z.push({ id, title, diff: lc ? lcDiff[lc] || null : null, tier: TIER[tier], section: step, sub, tuf: useLc ? null : tuf });
+  a2z.push({ id, title, diff: lc ? lcDiff[lc] : null, tier: word(TIER, tier, tuf), section, sub, tuf: useLc ? null : tuf });
 }
+const links = new Map(lines('raw/links.txt').map(([id, ...link]) => [id, link]));
+for (const id of links.keys()) if (!seen.has(id)) stop(`raw/links.txt: unknown id ${id}`);
 
-// raw/links.txt: id|site|url|free/plus. Link overrides from the access audit (paid-only LeetCode
-// problems swapped for a free copy elsewhere). The id, and so every tick, stays the same.
-const links = new Map(lines('raw/links.txt').map(([id, site, url, access]) => [id, [site, url, access]]));
-for (const id of links.keys()) if (!a2z.some((p) => p.id === id)) throw new Error(`raw/links.txt: unknown id ${id}`);
-
-// Compact output: rows are [id, title, diff letter, tier letter, sectionIndex, sub, tufSlug?, [site, url, access]?];
-// app.js expands them.
+// Compact rows: [id, title, difficulty letter, tier letter, section index, sub, tufSlug?, [site, url, free/plus]?]; data.js expands them.
 const pack = (items) => {
   const sections = [...new Set(items.map((p) => p.section))];
   return {
@@ -63,17 +49,18 @@ const pack = (items) => {
     }),
   };
 };
-const out = {
-  generated: new Date().toISOString().slice(0, 10),
-  sheets: [
-    { key: 'a2z', name: "Striver's A2Z", ...pack(a2z) },
-    { key: 'nc250', name: 'NeetCode 250', ...pack(nc250) },
-  ],
-};
-fs.writeFileSync(path.join(root, 'data/problems.json'), JSON.stringify(out));
+const sheets = [{ key: 'a2z', name: "Striver's A2Z", ...pack(a2z) }, { key: 'nc250', name: 'NeetCode 250', ...pack(nc250) }];
+const ids = [...new Set(sheets.flatMap((s) => s.rows.map((r) => r[0])))].sort();
+for (const id of ids) if (!/^[a-z0-9-]{1,120}$/.test(id)) stop(`the database does not accept the id ${id}`);
 
-const both = a2z.filter((p) => nc250.some((q) => q.id === p.id)).length;
-console.log(`A2Z: ${a2z.length} (with LC difficulty: ${a2z.filter((p) => p.diff).length})`);
-console.log(`NC250: ${nc250.length}`);
-console.log(`Link overrides: ${links.size} (${[...links.values()].filter((l) => l[2] === 'plus').length} need TUF+)`);
-console.log(`In both sheets: ${both}; unique overall: ${a2z.length + nc250.length - both}`);
+// Ticks belong to ids. An id that now means another problem, or is gone, takes everyone's tick with it.
+const moved = JSON.parse(read('data/problems.json')).sheets.flatMap((old, i) => {
+  const now = new Map(sheets[i].rows.map((r) => [r[0], r[1]]));
+  return old.rows.filter((r) => now.get(r[0]) !== r[1]).map((r) => `${old.name}, ${r[0]}: "${r[1]}" is now ${now.has(r[0]) ? `"${now.get(r[0])}"` : 'gone'}`);
+});
+if (moved.length && !process.argv.includes('--ids-changed')) stop(`These ids no longer mean the same problem. If that is right, run again with --ids-changed.\n${moved.join('\n')}`);
+
+fs.writeFileSync(`${root}data/problems.json`, JSON.stringify({ sheets }));
+fs.writeFileSync(`${root}supabase/problems.sql`, `insert into public.problems (id) select unnest(string_to_array('${ids.join(',')}', ',')) on conflict do nothing;\n`);
+const plus = [...links.values()].filter((l) => l[2] === 'plus').length;
+console.log(`A2Z ${a2z.length} (${a2z.filter((p) => p.diff).length} with a difficulty), NeetCode ${nc250.length}, ${ids.length} different problems, ${links.size} other links (${plus} need TUF+)`);

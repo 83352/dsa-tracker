@@ -1,37 +1,58 @@
-// Copies only the site's own files to dist/ (what Vercel publishes) and stamps ?v=<hash> on the
-// code files, so a deploy never mixes an old cached file with a new one.
+// Copies only the site's own files to dist/ (what Vercel publishes) and stamps ?v=<version> on the code files, so a
+// deploy never mixes an old cached file with a new one. Vercel runs nothing else: what this doesn't stop goes live.
 // Usage: node scripts/build-site.mjs
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 
 const PAGES = ['index.html', 'how.html', 'privacy.html', 'terms.html'];
 const CODE = ['app.js', 'config.js', 'core.js', 'data.js', 'sheet.js', 'details.js', 'palette.js', 'progress.js', 'links.js', 'social.js', 'home.js', 'nudge.js', 'theme.js', 'boot.js', 'steps.js', 'style.css'];
 const REST = ['manifest.json', 'data/problems.json', 'fonts', 'icons', 'vendor'];
+const read = (f) => fs.readFileSync(f, 'utf8');
+const stop = (why) => { throw new Error(why); };
+
+for (const f of fs.readdirSync('.')) if (/\.(js|html)$/.test(f) && !['sw.js', 'dev.html', ...PAGES, ...CODE].includes(f)) stop(`${f} is in none of the lists in build-site.mjs`);
+// The database refuses ticks on ids it doesn't know.
+const ids = JSON.parse(read('data/problems.json')).sheets.flatMap((s) => s.rows.map((r) => r[0])), known = read('supabase/problems.sql').match(/[a-z0-9-]+(?=[,'])/g);
+const differ = [...ids.filter((id) => !known.includes(id)), ...known.filter((id) => !ids.includes(id))];
+if (differ.length) stop(`supabase/problems.sql and data/problems.json differ (${[...new Set(differ)]}): run build-data.mjs`);
 
 fs.rmSync('dist', { recursive: true, force: true });
 fs.mkdirSync('dist/data', { recursive: true });
-for (const f of REST) fs.cpSync(f, `dist/${f}`, { recursive: true });
+for (const f of [...PAGES, ...CODE, ...REST]) fs.cpSync(f, `dist/${f}`, { recursive: true });
 
+// The version changes with every published file, and with the headers, because a saved page keeps the ones it came with.
 const hash = createHash('sha1');
-for (const f of [...CODE, ...PAGES, 'data/problems.json']) hash.update(fs.readFileSync(f));
+const published = fs.readdirSync('dist', { recursive: true }).map((f) => `dist/${f.replaceAll('\\', '/')}`).filter((f) => fs.statSync(f).isFile()).sort();
+for (const f of [...published, 'sw.js', 'vercel.json']) hash.update(f).update(fs.readFileSync(f));
 const v = hash.digest('hex').slice(0, 10);
-const names = [...CODE, 'data/problems.json'].map((f) => f.replace(/[.]/g, '\\.')).join('|');
-// every place a code file is named: href="x", src="x", from './x', import './x', fetch('x')
-const stamp = (text) => text.replace(new RegExp(`((?:src|href)="|(?:from|import) '\\./|fetch\\(')(${names})(?=["'])`, 'g'), `$1$2?v=${v}`);
-for (const f of [...PAGES, ...CODE]) fs.writeFileSync(`dist/${f}`, stamp(fs.readFileSync(f, 'utf8')));
-// the service worker keeps exactly this version
-fs.writeFileSync('dist/sw.js', fs.readFileSync('sw.js', 'utf8').replace("const V = '';", `const V = '?v=${v}';`));
 
-const index = fs.readFileSync('dist/index.html', 'utf8');
+// Every place a code file is named: href="x", src="x", from './x', import './x', fetch('x')
+const stamped = [...CODE, 'data/problems.json'], names = stamped.map((f) => f.replaceAll('.', '\\.')).join('|');
 for (const f of [...PAGES, ...CODE]) {
-  const left = fs.readFileSync(`dist/${f}`, 'utf8').match(new RegExp(`(?:(?:src|href)="|(?:from|import) '\\./|fetch\\(')(?:${names})["']`));
-  if (left) throw new Error(`dist/${f}: ${left[0]} was not stamped`);
+  const text = read(f).replace(new RegExp(`((?:src|href)="|(?:from|import) '\\./|fetch\\(')(${names})(?=["'])`, 'g'), `$1$2?v=${v}`);
+  const left = text.match(new RegExp(`["'\`](?:\\.?/)?(?:${names})["'\`]`)); // named in another way, it would load twice
+  if (left) stop(`${f}: ${left[0]} was not stamped`);
+  if (/<script(?![^>]*\ssrc=)/.test(text)) stop(`${f} has an inline script; the security headers block those`);
+  fs.writeFileSync(`dist/${f}`, text);
 }
-for (const f of fs.readdirSync('.').filter((x) => x.endsWith('.js') && x !== 'sw.js')) if (!CODE.includes(f)) throw new Error(`${f} is not in the CODE list`);
-if (!fs.readFileSync('dist/sw.js', 'utf8').includes(v)) throw new Error('sw.js was not stamped');
-if (/<script(?![^>]*\ssrc=)/.test(index)) throw new Error('index.html has an inline script; the security headers block those');
+
+// The service worker keeps exactly this version, complete.
+const lib = read('core.js').match(/'\.\/(vendor\/[^']+)'/)?.[1] ?? stop('core.js: the library was not found');
+const shell = ['/', ...PAGES.slice(1).map((f) => `/${f}`), ...stamped.map((f) => `/${f}?v=${v}`), '/fonts/anek-latin-latin.woff2', '/manifest.json', '/icons/icon-192.png', `/${lib}`];
+for (const url of shell) if (!fs.existsSync(`dist${url.split('?')[0]}`)) stop(`${url} does not exist`);
+const worker = read('sw.js').replace("const V = '';", `const V = '?v=${v}';`).replace('const SHELL = [];', `const SHELL = ${JSON.stringify(shell)};`);
+if (!worker.includes(`'?v=${v}'`) || !worker.includes(`"/${lib}"`)) stop('sw.js was not filled in');
+fs.writeFileSync('dist/sw.js', worker);
+
+const preload = [...read('index.html').matchAll(/"modulepreload" href="([^"]+)"/g)].map((m) => m[1]).sort();
+const modules = [lib, ...CODE.filter((f) => f !== 'app.js' && /^(im|ex)port /m.test(read(f)))].sort();
+if (String(preload) !== String(modules)) stop(`index.html preloads ${preload}\nbut the app uses ${modules}`);
+// Reads every script and checks that each imported name exists, without running anything.
+if (process.allowedNodeEnvironmentFlags.has('--experimental-vm-modules')) execFileSync(process.execPath, ['--experimental-vm-modules', '--no-warnings', 'scripts/link.mjs'], { stdio: 'inherit' });
+else console.warn('NOTE: this Node version cannot check the imports.');
 
 // Not errors, because the site can be tried without them, but sign-up must not open like this.
-if (/SIGNUP_OPEN = false/.test(fs.readFileSync('config.js', 'utf8'))) console.warn('NOTE: SIGNUP_OPEN is false in config.js, so the site does not offer sign-up.');
-if (/id="contact-missing"/.test(fs.readFileSync('privacy.html', 'utf8'))) console.warn('NOTE: privacy.html has no contact address yet.');
+if (/SIGNUP_OPEN = false/.test(read('config.js'))) console.warn('NOTE: SIGNUP_OPEN is false in config.js, so the site does not offer sign-up.');
+if (/id="contact-missing"/.test(read('privacy.html'))) console.warn('NOTE: privacy.html has no contact address yet.');
 console.log(`dist/ ready, version ${v}`);

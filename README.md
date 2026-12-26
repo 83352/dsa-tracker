@@ -63,16 +63,15 @@ Anyone preparing for interviews who would rather do it with friends. Sign-up nee
 
 ## Run it locally
 
-Needs Node.js for the helper scripts and any static file server (Python's is used below). There is no install step and no build step.
+Needs Node.js 22 or newer. There is no install step and no build step.
 
 ```bash
 git clone https://github.com/83352/dsa-tracker.git
 cd dsa-tracker
-node test/make-dev.mjs          # writes dev.html, which swaps Supabase for an in-memory mock
-python -m http.server 5500
+npm run dev
 ```
 
-Open <http://localhost:5500/dev.html?rich> for a populated demo with no backend, or `/index.html` for the real one.
+Open <http://localhost:5500/dev.html?rich> for a populated demo with no backend (Supabase is swapped for an in-memory mock), or <http://localhost:5500/> for the real one.
 
 `dev.html` accepts flags to reach each state of the app:
 
@@ -107,8 +106,9 @@ supabase/schema.sql             the original two-person tables
 supabase/migrations/            what the public version changes on top
 supabase/functions/             Edge Functions: signup, leetcode, recover, account
 sw.js, manifest.json, icons/    installable app
-test/                           mock Supabase, dev.html builder, database and function tests
-scripts/build-site.mjs          copies the site to dist/ for Vercel (vercel.json)
+test/                           the tests (npm test), a small stand-in for Supabase, the mock behind dev.html
+scripts/dev.mjs                 the development server
+scripts/build-site.mjs          checks the site and copies it to dist/ for Vercel (vercel.json)
 ```
 
 More detail in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): data model, security, how auto-tick avoids re-ticking, and the caching rules.
@@ -118,9 +118,10 @@ More detail in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): data model, securit
 The sheets come from scraped lists in `raw/`. After editing them:
 
 ```bash
-node scripts/build-data.mjs     # rewrites data/problems.json
-node scripts/problems-sql.mjs   # rewrites supabase/problems.sql; apply it before deploying, or new ids can't be ticked
+node scripts/build-data.mjs     # rewrites data/problems.json and supabase/problems.sql
 ```
+
+Run `supabase/problems.sql` on the live database before deploying, or new problems can't be ticked.
 
 A problem's id is its LeetCode slug, which is what lets the two sheets share ticks. Don't edit `data/problems.json` by hand.
 

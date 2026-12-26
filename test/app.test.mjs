@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { after, before, describe, test as run } from 'node:test';
 import { chromium } from 'playwright-core';
+import { serve } from '../scripts/dev.mjs';
 import { start } from './backend.mjs';
 
 const TOKEN = 'sb-127-auth-token'; // where supabase-js keeps the session for 127.0.0.1
@@ -331,12 +332,13 @@ describe('ticks and notes', { concurrency: 6 }, () => {
   test('one tick the server refuses does not hold back the others', async (open) => {
     const me = await s.person(), p = await open(me), late = 9;
     await section(p, late); const ids = await p.locator('.coach').nth(late).locator('.line').evaluateAll((l) => l.slice(0, 7).map((x) => x.dataset.id));
-    await s.db.query('delete from public.problems where id = $1', [ids[4]]); // no other test uses this section
+    await s.db.query('delete from public.problems where id = $1', [ids[4]]); // put back at the end of this test
     const mend = s.cut(me); for (const id of ids) await press(box(p, id));
     mend(); await p.evaluate(() => dispatchEvent(new Event('online')));
     await until('the others are saved', async () => (await s.ticks(me)).length === 6);
     await until('taken back', async () => !(await box(p, ids[4]).isChecked())); assert.match(await toast(p), /didn.t accept/);
     eq(await stored(p, `queue:${me.id}`), '{}');
+    await s.db.query('insert into public.problems (id) values ($1)', [ids[4]]);
   });
 
   test('what the server says decides: trouble keeps the tick, a refusal takes it back', async (open) => {
@@ -749,6 +751,15 @@ describe('dialogs and start', { concurrency: 5 }, () => {
     load(); await p.waitForSelector('#auth:not(.hidden)');
     await ctx.unroute(/\/core\.js/); await ctx.route(/\/core\.js/, (r) => r.fulfill({ status: 404, body: '' }));
     for (const url of ['/#signin', '/']) { await p.goto('about:blank'); await p.goto(s.url + url); await until('the reason', async () => /didn’t load[^]*core\.js[^]* 404/.test(await label())); eq(await visible(p, 'boot', 'home'), ['boot']); }
+  });
+
+  test('dev.html shows made-up data and asks no other address', async () => {
+    const server = await serve(0), url = `http://127.0.0.1:${server.address().port}`, ctx = await browser.newContext(), asked = [];
+    try {
+      await ctx.route(() => true, (r) => { const u = r.request().url(); if (!u.startsWith(url) || /vendor|supabase-js/.test(u)) asked.push(u); return u.startsWith(url) ? r.continue() : r.abort(); });
+      const p = await ctx.newPage(); await p.goto(`${url}/dev.html?rich`); await p.waitForSelector('#app:not(.hidden) #rows .coach');
+      assert(await p.evaluate(() => typeof window.__partner === 'function')); assert(+await p.locator('#duo [data-n]').first().innerText() > 0); eq(asked, []);
+    } finally { await ctx.close(); server.close(); }
   });
 
   test('sizes: counts on one line, the home page fits a small phone and does not jump', async (open) => {

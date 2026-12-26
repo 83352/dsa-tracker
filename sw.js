@@ -3,10 +3,9 @@
 // change, so they come straight from there. The page itself is asked for on every open, but only waited for a moment: on
 // a bad connection the saved one opens instead. A new version comes in as a whole, with its own service worker.
 // supabase-js is self-hosted in /vendor (version in the file name). Supabase API calls are never cached.
-const V = ''; // filled in by scripts/build-site.mjs
+const V = ''; // this and the list of files are filled in by scripts/build-site.mjs
+const SHELL = [];
 const CACHE = `dsa-mates-v2${V}`;
-const CODE = ['style.css', 'theme.js', 'steps.js', 'app.js', 'config.js', 'core.js', 'data.js', 'sheet.js', 'details.js', 'palette.js', 'progress.js', 'links.js', 'social.js', 'home.js', 'nudge.js', 'boot.js', 'data/problems.json'];
-const SHELL = ['/', '/how.html', '/privacy.html', '/terms.html', ...CODE.map((f) => `/${f}${V}`), '/fonts/anek-latin-latin.woff2', '/manifest.json', '/icons/icon-192.png', '/vendor/supabase-js-2.120.0.js'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'no-cache' })))).then(() => self.skipWaiting()));

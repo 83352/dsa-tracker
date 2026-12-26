@@ -31,7 +31,7 @@ Also turn off "Allow new users to sign up" in Supabase Auth settings (accounts a
 ## Every later change
 
 - Site: `node scripts/build-site.mjs` builds `dist/`; Vercel runs it on every push. Its production branch is `main`, so until `public` is merged into `main`, pushing `public` makes only a preview and production is deployed by hand from `public`.
-- Problem lists: rerun `node scripts/problems-sql.mjs` and apply `supabase/problems.sql` **before** deploying the site.
+- Problem lists: after `node scripts/build-data.mjs`, apply `supabase/problems.sql` **before** deploying the site.
 - Database: save a backup, then apply the new files in `supabase/migrations/` in date order. `supabase/schema.sql` and the files before it are already live and are never run again.
 - Functions: always all five together, because they share `_shared/kit.ts`: `supabase functions deploy signup recover account leetcode log --no-verify-jwt`. Then try one of each: a sign-up, "Check now" in Settings, a recovery code.
 - Database, functions and site can go live in any order: each works with the version before it (tested by running the tests with `SERVER_DIR` or `SITE_DIR` pointing at an older version).
@@ -56,11 +56,11 @@ supabase db dump --remote="[CONNECTION_STRING]" -f data.sql --use-copy --data-on
 - `npm install` once, then `npm test` before every deploy. Nothing in it reaches the internet or the live project:
   - `test/db.test.mjs`: what each person may see and change, with the real SQL in an in-memory Postgres.
   - `test/functions.test.mjs`: the Edge Functions with the real SQL and fake outside sites (LeetCode, GeeksforGeeks, Turnstile, Resend).
+  - `test/build.test.mjs`: what the build must stop, and what the development server must not share.
   - `test/app.test.mjs`: the built site in a real browser (Chrome, Edge or Playwright's Chromium), with the real SQL and functions behind it (`test/backend.mjs`).
-- By hand: `dev.html` (mock backend), see the README.
+- By hand: `npm run dev` and `dev.html` (mock backend), see the README. Don't share the folder with another server: it also holds `.git` and perhaps backups.
 - On the live database: impersonate a member in SQL inside a transaction that is rolled back.
 - The Browser pane can't register the service worker. Serve `dist/` with the headers from `vercel.json` and use headless Chrome.
-- `dev.html` must load its import map before any preload link, or the real supabase-js can win over the mock (`make-dev.mjs` puts it first).
 
 ## Run your own copy
 
