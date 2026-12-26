@@ -36,9 +36,11 @@ Also turn off "Allow new users to sign up" in Supabase Auth settings (accounts a
 
 ## Testing safely
 
-- UI: `dev.html` (mock backend), see the README.
-- Database rules: `PGLITE_DIR=<folder with @electric-sql/pglite> node test/db.test.mjs` runs the schema and migration in a local database.
-- Functions: `ESBUILD_DIR=<folder with esbuild> node test/functions.test.mjs`.
+- `npm install` once, then `npm test` before every deploy. Nothing in it reaches the internet or the live project:
+  - `test/db.test.mjs`: what each person may see and change, with the real SQL in an in-memory Postgres.
+  - `test/functions.test.mjs`: the Edge Functions with a fake database and fake outside sites.
+  - `test/app.test.mjs`: the built site in a real browser (Chrome, Edge or Playwright's Chromium), with the real SQL and functions behind it (`test/backend.mjs`).
+- By hand: `dev.html` (mock backend), see the README.
 - On the live database: impersonate a member in SQL inside a transaction that is rolled back.
 - The Browser pane can't register the service worker. Serve `dist/` with the headers from `vercel.json` and use headless Chrome.
 - `dev.html` must load its import map before any preload link, or the real supabase-js can win over the mock (`make-dev.mjs` puts it first).

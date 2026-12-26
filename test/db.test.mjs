@@ -1,47 +1,18 @@
-// Database rules test. Runs schema.sql + the public migration on an in-memory Postgres (PGlite) with small
-// stand-ins for Supabase's auth, realtime, cron and net schemas. Never touches the live database.
-// Usage: npm i --no-save @electric-sql/pglite (anywhere on the module path), then: node test/db.test.mjs
-import fs from 'node:fs';
-import { createRequire } from 'node:module';
-const req = createRequire(process.env.PGLITE_DIR ? `${process.env.PGLITE_DIR}/x.js` : import.meta.url);
-const { PGlite } = await import(new URL(`file:///${req.resolve('@electric-sql/pglite').replace(/\\/g, '/')}`));
-const db = new PGlite();
+// Database rules: what each person may see and change. Runs the project's real SQL in memory (db.mjs).
+import { makeDb } from './db.mjs';
+
 const U = Object.fromEntries(['teja', 'pat', 'cara', 'dev', 'eve'].map((n, i) => [n, `0000000${i + 1}-0000-4000-8000-000000000000`]));
+// Two people from the first, two-person version: their names and ticks have to survive the migrations.
+const db = await makeDb({ before: (old) => old.exec(`
+  insert into auth.users (id, email) values ('${U.teja}', 'teja@dsa.tejam.tech'), ('${U.pat}', 'pat@dsa.tejam.tech');
+  insert into profiles (id, display_name) values ('${U.teja}', 'Teja'), ('${U.pat}', 'Pat');
+  insert into progress (user_id, problem_id) values ('${U.teja}', 'two-sum'), ('${U.pat}', 'two-sum'), ('${U.pat}', 'jump-game');`) });
 
-await db.exec(`
-  create role anon; create role authenticated; create role service_role bypassrls;
-  create schema auth; create schema realtime; create schema cron; create schema extensions;
-  create table auth.users (id uuid primary key, email text);
-  create function auth.jwt() returns jsonb language sql stable as $$ select nullif(current_setting('request.jwt.claims', true), '')::jsonb $$;
-  create function auth.uid() returns uuid language sql stable as $$ select (auth.jwt() ->> 'sub')::uuid $$;
-  create table realtime.messages (id serial, topic text, extension text, payload jsonb, event text, private boolean);
-  alter table realtime.messages enable row level security;
-  create function realtime.topic() returns text language sql stable as $$ select nullif(current_setting('realtime.topic', true), '') $$;
-  create function realtime.send(payload jsonb, event text, topic text, private boolean default true) returns void language sql as
-    $$ insert into realtime.messages (topic, extension, payload, event, private) values ($3, 'broadcast', $1, $2, $4) $$;
-  create function cron.schedule(a text, b text, c text) returns bigint language sql as $$ select 1::bigint $$;
-  grant usage on schema auth, realtime, public to anon, authenticated, service_role;
-  grant select on realtime.messages to authenticated;
-  create publication supabase_realtime;
-  alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-  alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
-  insert into auth.users values ('${U.teja}', 'teja@dsa.tejam.tech'), ('${U.pat}', 'pat@dsa.tejam.tech');
-`);
-const base = fs.readFileSync('supabase/schema.sql', 'utf8').split('-- DSA Mates')[0].replace(/^create extension.*$/gm, '');
-await db.exec(base);
-await db.exec(`insert into profiles (id, display_name) values ('${U.teja}', 'Teja'), ('${U.pat}', 'Pat');
-  insert into progress (user_id, problem_id) values ('${U.teja}', 'two-sum'), ('${U.pat}', 'two-sum'), ('${U.pat}', 'jump-game');`);
-await db.exec(fs.readFileSync('supabase/migrations/20261222_public.sql', 'utf8').replace('--@@problems@@', fs.readFileSync('supabase/problems.sql', 'utf8')));
-await db.exec(fs.readFileSync('supabase/migrations/20261223_marks.sql', 'utf8'));
-await db.exec(fs.readFileSync('supabase/migrations/20261224_listed_by_default.sql', 'utf8'));
-await db.exec(fs.readFileSync('supabase/migrations/20261225_old_site_gone.sql', 'utf8'));
-await db.exec(fs.readFileSync('supabase/migrations/20261226_error_log.sql', 'utf8'));
-
-let bad = 0;
+let good = 0, bad = 0;
 const ok = (name, got, want) => {
-  const same = JSON.stringify(got) === JSON.stringify(want);
-  if (!same) bad++;
-  console.log(`${same ? 'ok  ' : 'FAIL'} ${name}${same ? '' : `  got ${JSON.stringify(got)} want ${JSON.stringify(want)}`}`);
+  if (JSON.stringify(got) === JSON.stringify(want)) { good++; return; }
+  bad++;
+  console.log(`FAIL ${name}  got ${JSON.stringify(got)} want ${JSON.stringify(want)}`);
 };
 // Run one statement as a signed-in person (or "anon"); errors come back as their message.
 async function as(who, sql, { topic = '', email } = {}) {
@@ -176,5 +147,5 @@ await db.exec(`delete from auth.users where id = '${U.teja}'`);
 ok('deleting an account removes its error reports', (await db.query(`select count(*)::int n from error_log where user_id = '${U.teja}'`)).rows[0].n, 0);
 ok('deleting an account removes its data', (await db.query(`select (select count(*) from progress where user_id = '${U.teja}')::int + (select count(*) from profiles where id = '${U.teja}')::int + (select count(*) from problem_marks where user_id = '${U.teja}')::int + (select count(*) from friendships where '${U.teja}' in (a, b))::int as n`)).rows[0].n, 0);
 
-console.log(bad ? `\n${bad} FAILED` : '\nall passed');
+console.log(`database rules: ${good} checks passed, ${bad} failed`);
 process.exit(bad ? 1 : 0);

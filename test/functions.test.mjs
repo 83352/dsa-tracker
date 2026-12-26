@@ -1,11 +1,8 @@
 // Edge Function test: runs the real function code in Node with a fake Supabase client and fake outside sites.
-// Usage: node test/functions.test.mjs   (needs esbuild; set ESBUILD_DIR to a folder that has it installed)
-import { createRequire } from 'node:module';
+import * as esbuild from 'esbuild';
 import path from 'node:path';
 import os from 'node:os';
 import fs from 'node:fs';
-const req = createRequire(process.env.ESBUILD_DIR ? `${process.env.ESBUILD_DIR}/x.js` : import.meta.url);
-const esbuild = req('esbuild');
 
 let T, users, hits, mails, outside, links;
 const env = { SUPABASE_URL: 'http://fake', SUPABASE_SECRET_KEYS: '{"default":"sb_secret_x"}', SUPABASE_PUBLISHABLE_KEYS: '{"default":"sb_publishable_x"}' };
@@ -79,8 +76,12 @@ async function call(name, body, { as, headers = {}, method = 'POST' } = {}) {
   const r = await fn[name](new Request('http://x', { method, headers: { 'cf-connecting-ip': '1.1.1.1', ...(as ? { authorization: `Bearer jwt-${as}` } : {}), ...headers }, body: method === 'POST' ? JSON.stringify(body) : undefined }));
   return { s: r.status, h: r.headers, ...(await r.json().catch(() => ({}))) };
 }
-let bad = 0;
-const ok = (name, got, want = true) => { const same = JSON.stringify(got) === JSON.stringify(want); if (!same) bad++; console.log(`${same ? 'ok  ' : 'FAIL'} ${name}${same ? '' : ` got ${JSON.stringify(got)} want ${JSON.stringify(want)}`}`); };
+let good = 0, bad = 0;
+const ok = (name, got, want = true) => {
+  if (JSON.stringify(got) === JSON.stringify(want)) { good++; return; }
+  bad++;
+  console.log(`FAIL ${name}  got ${JSON.stringify(got)} want ${JSON.stringify(want)}`);
+};
 
 // signup
 reset();
@@ -171,5 +172,5 @@ await call('signup', { username: 'a b', password: 'long-enough' });
 ok('ordinary refusals are not', T.error_log.length, 1);
 
 fs.rmSync(dir, { recursive: true, force: true });
-console.log(bad ? `\n${bad} FAILED` : '\nall passed');
+console.log(`edge functions: ${good} checks passed, ${bad} failed`);
 process.exit(bad ? 1 : 0);
