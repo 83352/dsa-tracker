@@ -49,10 +49,10 @@ Problems open on LeetCode. A2Z problems with no LeetCode version open on Geeksfo
 <table>
   <tr>
     <td width="68%"><img src="docs/screenshots/progress.png" alt="Progress page: problems due to revisit and a dot calendar for both people"></td>
-    <td width="32%"><img src="docs/screenshots/phone.png" alt="The sheet on a phone, with pages in a bar at the bottom"></td>
+    <td width="32%"><img src="icons/shot-narrow.png" alt="The sheet on a phone, with pages in a bar at the bottom"></td>
   </tr>
   <tr>
-    <td width="68%"><img src="docs/screenshots/sheet-dark.png" alt="The sheet in dark mode"></td>
+    <td width="68%"><img src="icons/shot-wide.png" alt="The sheet in dark mode"></td>
     <td width="32%"><img src="docs/screenshots/friends.png" alt="Friends page: requests, friends and invite link"></td>
   </tr>
 </table>
