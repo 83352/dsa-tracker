@@ -11,7 +11,7 @@ Tick your own solves, add friends, and see theirs appear live.
 
 **[dsamates.vercel.app](https://dsamates.vercel.app)** &nbsp;·&nbsp; [Architecture](docs/ARCHITECTURE.md) &nbsp;·&nbsp; [Deploying](docs/DEPLOY.md) &nbsp;·&nbsp; [Design](DESIGN.md)
 
-![Vanilla JS](https://img.shields.io/badge/vanilla_JS-no_build_step-161a1a?style=flat-square)
+![Vanilla JS](https://img.shields.io/badge/vanilla_JS-no_framework-161a1a?style=flat-square)
 ![Supabase](https://img.shields.io/badge/backend-Supabase-178a4e?style=flat-square)
 ![PWA](https://img.shields.io/badge/installable-PWA-c92d6c?style=flat-square)
 
