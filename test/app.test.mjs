@@ -30,12 +30,14 @@ const test = (name, f) => run(name, async () => {
   } finally { await Promise.all([...new Set(pages.map((p) => p.context()))].map((c) => c.close())); }
 });
 // With `who` the window opens signed in. Nothing outside this computer is reached; Turnstile always says yes.
-async function window_(pages, who, { url = '/', signedIn = !!who, ctx, clock, ...options } = {}) {
+// live: errors are reported as on the live site (elsewhere steps.js only collects them).
+async function window_(pages, who, { url = '/', signedIn = !!who, ctx, clock, live, ...options } = {}) {
   if (!ctx) {
     ctx = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 1366, height: 768 }, locale: 'en-GB', timezoneId: 'Asia/Kolkata', ...options });
     ctx.setDefaultTimeout(6000);
     if (clock) await ctx.clock.install(); // time still runs, and can be moved forward
     await ctx.route((u) => u.hostname !== '127.0.0.1', (r) => r.fulfill({ contentType: 'text/javascript', body: "window.turnstile={render(q,o){setTimeout(()=>o.callback('ok'),20);return 1},reset(){}}" }));
+    if (live) await ctx.route(/\/steps\.js/, async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, body: (await res.text()).replace(/https:\/\/\w+\.supabase\.co/, s.url).replace("'dsamates.vercel.app'", "'127.0.0.1'") }); });
     await ctx.addInitScript(([key, session, id]) => {
       if (sessionStorage.seeded || localStorage.seeded) return;
       localStorage.seeded = 1;
@@ -451,6 +453,29 @@ describe('session and connection', { concurrency: 6 }, () => {
     const p = await open(me);
     await until('message', async () => /Two Sum/.test(await toast(p)));
     assert.equal(await count(p, me), 1); assert.equal(await p.locator('#map .d.m[data-id="two-sum"]').count(), 1);
+  });
+
+  test('auto-tick: LeetCode in trouble while connecting and later, and a name that is gone', async (open) => {
+    const me = await s.person(), name = `lc_${me.username}`; s.solves[name] = 429;
+    const p = await open(me, { url: '/#settings' }), lc = p.locator('.link-row[data-site="leetcode"]');
+    const due = () => s.db.query('update leetcode_links set checked_at = null where user_id = $1', [me.id]); // the server allows one check a minute
+    const check = async () => { await due(); await lc.locator('[data-link="sync"]').click(); };
+    await lc.locator('[data-link="edit"]').click(); await lc.locator('input').fill(name); await lc.locator('[type="submit"]').click();
+    await until('connected', async () => /in a few minutes/.test(await toast(p))); eq(await lc.locator('.who span').innerText(), `${name} · not checked yet`);
+    await check(); await until('the reason', async () => /last check failed: LeetCode answered 429/.test(await lc.innerText()));
+    await due(); const start = s.hold(me, 'POST', /leetcode/, 'before');
+    await p.reload(); await until('still there', async () => /last check failed/.test(await lc.innerText())); await until('the check at the start', () => start.rule.hits);
+    s.solves[name] = [['two-sum', 1766700000]]; await lc.locator('[data-link="sync"]').click(); start(); // the press gets the answer of the check that is running
+    await until('ticked', async () => /Two Sum/.test(await toast(p))); eq(await lc.locator('.who span').innerText(), `${name} · checked just now`);
+    delete s.solves[name]; await check(); await until('gone', async () => (await lc.innerText()).includes(`no LeetCode user called “${name}”`));
+  });
+
+  test('something breaks in the page: one report arrives, without names', async (open) => {
+    const me = await s.person(), p = await open(me, { live: true });
+    await p.evaluate(() => { for (let i = 0; i < 3; i++) setTimeout(() => { throw new TypeError(`cannot read "Ravi Kumar" of ravi@example.com ${i}`); }); });
+    const [r, ...more] = await until('the report', async () => { const { rows } = await s.db.query('select * from error_log where user_id = $1', [me.id]); return rows.length && rows; });
+    eq([more.length, r.side, r.level, r.message], [0, 'app', 'error', 'cannot read “…” of [email] 0']); assert(r.trail.length > 0);
+    assert(!JSON.stringify(r).includes(me.username));
   });
 
   test('a friend who accepted while I had the app open is on the sheet, live', async (open) => {

@@ -159,7 +159,12 @@ const loadMarks = () => ask(marks, async () => dataOf(await sb.from('problem_mar
   .filter((r) => r.note || r.revisit_on).map(({ problem_id, ...m }) => [problem_id, m]));
 const loadLinks = () => ask(links, () => Promise.all(Object.keys(state.links).map(async (site) => {
   const { data, error } = await sb.from(`${site}_links`).select('user_id, username, checked_at').in('user_id', shownIds());
-  return [site, error ? state.links[site] : new Map(data.map(({ user_id, ...l }) => [user_id, l]))]; // optional: the sheet works without it
+  if (error) return [site, state.links[site]]; // optional: the sheet works without it
+  return [site, new Map(data.map(({ user_id, ...l }) => {
+    const old = state.links[site].get(user_id);
+    if (old?.error && old.username === l.username) l.error = old.error; // only known here; stays until a check goes well
+    return [user_id, l];
+  }))];
 })));
 const loadSheet = () => Promise.all([loadProgress(), loadLinks()]);
 export function setLink(site, link) {

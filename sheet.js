@@ -1,9 +1,9 @@
 // The sheet page: the two of you, Up next, the dot map, and every section as a list that folds open in place.
 import {
   $, esc, icon, plural, state, store, sheetFirst, on, emit, doneSet, mine, theirs, solvers, crew, crewMax, isGroup, isTrio, hue, slices, initials, listNames, partnerId, friends, byActivity, nameOf, atKey, solvedAt, currentSheet, startOfDay,
-  siteOf, openAttrs, NEW_TAB, SHORT, reduced, phoneMQ, openDialog, SPRING, OUT, EXIT, enter, setNum, toast,
+  siteOf, openAttrs, NEW_TAB, SHORT, reduced, phoneMQ, openDialog, SPRING, OUT, enter, setNum, toast,
 } from './core.js';
-import { tick, nextProblem, setCrew, putOnSheet, isDue, dueList, remembered, revisitIn, markOf } from './data.js';
+import { tick, nextProblem, setCrew, putOnSheet, isDue, dueList, remembered, revisitIn } from './data.js';
 import { openDetails } from './details.js';
 
 const hidden = () => $('app').classList.contains('hidden') || $('v-sheet').hidden;

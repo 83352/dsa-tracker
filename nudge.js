@@ -1,7 +1,7 @@
 // Two one-time prompts on the sheet: install the app (phones and tablets), then add LeetCode / GeeksforGeeks usernames.
 // One at a time, never on top of anything else. "Not now" waits 14 days; after the second time it never comes back.
 import { $, state, store, applog, openDialog, setBusy, toast } from './core.js';
-import { SITES, connect } from './links.js';
+import { SITES, LATER, connect } from './links.js';
 import { installWay, askInstall } from './home.js';
 
 const DAY = 864e5, WAIT = 14 * DAY;
@@ -61,16 +61,16 @@ function names() {
     const filled = inputs.filter((i) => i.value.trim() && !i.disabled);
     if (!filled.length) { say(inputs[0], 'Enter at least one username.'); return inputs[0].focus(); }
     setBusy(b, true, 'Checking…');
-    let ticked = 0, wrong = null;
+    let ticked = 0, wrong = null, later = false;
     // one after the other, so a problem on both sites isn't counted twice
     for (const i of filled) {
-      try { ticked += (await connect(i.dataset.site, i.value.trim())).added?.length || 0; i.disabled = true; $(`nm-${i.dataset.site}`).textContent = 'Connected'; note(namesKey(), true); }
+      try { const r = await connect(i.dataset.site, i.value.trim()); ticked += r.added?.length || 0; later ||= r.pending; i.disabled = true; $(`nm-${i.dataset.site}`).textContent = 'Connected'; note(namesKey(), true); }
       catch (err) { applog.caught('connect prompt', err); say(i, err.message); wrong ??= i; }
     }
     if (!dlg.open) return;
     setBusy(b, false, 'Connect');
     if (wrong) return wrong.focus();
     dlg.close();
-    toast(ticked ? `Connected. Ticked ${ticked} ${ticked === 1 ? 'problem' : 'problems'} you already solved.` : 'Connected. New solves tick here by themselves.', { ms: 4200, who: 'me' });
+    toast(ticked ? `Connected. Ticked ${ticked} ${ticked === 1 ? 'problem' : 'problems'} you already solved.` : later ? LATER : 'Connected. New solves tick here by themselves.', { ms: 4200, who: 'me' });
   };
 }
