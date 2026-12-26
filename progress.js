@@ -1,6 +1,6 @@
 // Progress: when each of you solved things. Days, not scores.
-import { $, esc, icon, plural, state, on, doneSet, crew, hue, nameOf, solvedAt, currentSheet, startOfDay, dayName, addDays, dateKey, openAttrs, NEW_TAB, sameControl, reduced, toast } from './core.js';
-import { dueList, remembered, revisitIn } from './data.js';
+import { $, esc, icon, plural, state, on, doneSet, crew, hue, nameOf, solvedAt, currentSheet, startOfDay, dayName, addDays, dateKey, openAttrs, NEW_TAB, sameControl, reduced } from './core.js';
+import { dueList, answerRevisit } from './data.js';
 import { openDetails } from './details.js';
 
 const WEEKS = 18;
@@ -109,7 +109,7 @@ view.addEventListener('click', (e) => {
   const rev = e.target.closest('[data-rev]');
   if (rev) {
     const { id } = rev.closest('[data-id]').dataset;
-    if (rev.dataset.rev === 'still') { const n = remembered(id); toast(n ? `Good. It comes back in ${n} days.` : "Good. It won't come back."); } else { revisitIn(id, 3); toast('It comes back in 3 days.'); }
+    answerRevisit(id, rev.dataset.rev === 'still');
     (view.querySelector('[data-rev]') || view).focus({ preventScroll: true });
   }
 });

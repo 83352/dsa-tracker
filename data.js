@@ -376,12 +376,11 @@ export function setMark(id, change, seen) {
 export const revisitIn = (id, days, stage = 0) => setMark(id, { revisit_on: days ? dateKey(addDays(days)) : null, stage });
 export const isDue = (id) => { const d = markOf(id).revisit_on; return !!d && d <= dateKey(); };
 export const dueList = () => [...state.marks].filter(([id, m]) => m.revisit_on && m.revisit_on <= dateKey() && state.byId.has(id)).sort((a, b) => a[1].revisit_on.localeCompare(b[1].revisit_on)).map(([id]) => state.byId.get(id));
-// "I still remember it" moves it further away each time; after the last step it stops coming back.
-export function remembered(id) {
-  const stage = markOf(id).stage + 1;
-  if (stage >= STEPS.length) { setMark(id, { revisit_on: null, stage: 0 }); return null; }
-  revisitIn(id, STEPS[stage], stage);
-  return STEPS[stage];
+// "Could you still solve it?" Yes moves it further away each time, and after the last step it stops coming back.
+export function answerRevisit(id, yes) {
+  const stage = yes ? markOf(id).stage + 1 : 0, days = STEPS[stage];
+  if (days) revisitIn(id, days, stage); else setMark(id, { revisit_on: null, stage: 0 });
+  toast(days ? `${yes ? 'Good. ' : ''}It comes back in ${days} days.` : "Good. You know this one, so it won't come back.");
 }
 
 // ---------- up next ----------

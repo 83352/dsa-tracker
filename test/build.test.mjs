@@ -13,7 +13,7 @@ async function run(t, script, change = () => {}, ...args) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsa-mates-')), at = (f) => path.join(dir, f);
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   for (const f of fs.readdirSync('.')) if (/\.(js|html|css|json)$/.test(f) || ['data', 'fonts', 'icons', 'raw', 'scripts', 'vendor'].includes(f)) fs.cpSync(f, at(f), { recursive: true });
-  fs.cpSync('supabase/problems.sql', at('supabase/problems.sql'));
+  for (const f of ['supabase/problems.sql', 'supabase/functions/_shared/kit.ts']) fs.cpSync(f, at(f));
   change((f, from, to) => { const old = fs.readFileSync(at(f), 'utf8'), now = old.replace(from, to); assert.notEqual(now, old, `${f}: nothing changed`); fs.writeFileSync(at(f), now); }, at);
   const child = spawn(process.execPath, [`scripts/${script}`, ...args], { cwd: dir }); let out = '';
   for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { out += d; });
@@ -26,12 +26,15 @@ describe('the build', { concurrency: 4 }, () => {
     ['a syntax error', /links\.js/, (edit) => edit('links.js', /$/, '\nconst x = ;\n')],
     ['an imported name that does not exist', /nudgeX/, (edit) => edit('app.js', 'import { nudge }', 'import { nudgeX }')],
     ['an import that gets no version', /not stamped/, (edit) => edit('app.js', "from './core.js'", 'from "./core.js"')],
-    ['the library renamed in core.js only', /does not exist/, (edit) => edit('core.js', 'supabase-js-2.120.0', 'supabase-js-9.9.9')],
+    ['the library renamed in core.js only', /does not exist/, (edit) => edit('core.js', '/supabase-js-2.120.0', '/another-2.120.0')],
     ['a missing icon', /icon-192/, (edit, at) => fs.rmSync(at('icons/icon-192.png'))],
     ['a missing preload link', /preloads/, (edit) => edit('index.html', /.*modulepreload" href="data\.js.*\r?\n/, '')],
     ['a module that is in no list', /extra\.js is in none/, (edit, at) => fs.writeFileSync(at('extra.js'), 'export const a = 1;\n')],
     ['a page that is in no list', /about\.html is in none/, (edit, at) => fs.copyFileSync(at('terms.html'), at('about.html'))],
     ['an inline script', /inline script/, (edit) => edit('how.html', '</body>', '<script>1</script></body>')],
+    ['another backend in steps.js than in config.js', /steps\.js does not contain/, (edit) => edit('config.js', /https:\/\/\w+/, 'https://another')],
+    ['another domain in the functions than in config.js', /kit\.ts does not contain/, (edit) => edit('config.js', "DOMAIN = '", "DOMAIN = 'another.")],
+    ['another library version in the functions', /kit\.ts does not contain/, (edit) => edit('supabase/functions/_shared/kit.ts', 'supabase-js@', 'supabase-js@9')],
     ['a problem the database does not know', /new-problem/, (edit) => edit('data/problems.json', '"two-sum"', '"new-problem"')],
   ]) test(`stops at ${what}`, async (t) => { const r = await run(t, 'build-site.mjs', change); assert.notEqual(r.code, 0, r.out); assert.match(r.out, why); });
 

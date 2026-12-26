@@ -305,7 +305,7 @@ export async function start({ root = process.env.SITE_DIR || path.join(REPO, 'di
         await rule(entry.who, req.method, full, 'after');
         return end(...out);
       }
-      if (url.pathname === '/config.js') { res.writeHead(200, { ...headers, 'content-type': TYPES.js }); return res.end(`export const SUPABASE_URL = '${s.url}';\nexport const SUPABASE_KEY = '${PUBLIC_KEY}';\nexport const TURNSTILE_KEY = 'test';\n`); }
+      if (url.pathname === '/config.js') { res.writeHead(200, { ...headers, 'content-type': TYPES.js }); return res.end(fs.readFileSync(path.join(site?.root ?? root, 'config.js'), 'utf8').replace(/https:\/\/\w+\.supabase\.co/, s.url).replace(/sb_publishable_\w+/, PUBLIC_KEY)); }
       const file = path.join(site?.root ?? root, url.pathname === '/' ? 'index.html' : url.pathname);
       if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) { res.writeHead(404); return res.end(); }
       res.writeHead(200, { ...headers, 'content-type': TYPES[path.extname(file).slice(1)] || 'application/octet-stream' });

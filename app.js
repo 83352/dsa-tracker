@@ -1,6 +1,6 @@
 // DSA Mates: signing in, starting up and moving between pages. The pages themselves are in sheet.js, progress.js,
 // social.js (Friends, Discover, Settings) and home.js; data.js loads and saves.
-import { TURNSTILE_KEY } from './config.js';
+import { DOMAIN, TURNSTILE_KEY } from './config.js';
 import { sb, $, state, store, on, emit, reduced, OUT, enter, toast, setBusy, plural, plain, sleep, dateKey, fnCall, applog, report, caught } from './core.js';
 import { loadData, loadAll, openCopy, forgetCopies, subscribe, unsubscribe, live, flush, setNet, waiting } from './data.js';
 import { syncSheet, placeNextbar, showAsk } from './sheet.js';
@@ -23,8 +23,6 @@ const shown = (id) => !$(id).classList.contains('hidden');
 const isOpen = () => shown('app');
 
 // ---------- auth ----------
-// Accounts are <username>@dsa.tejam.tech, created by the "signup" Edge Function.
-const DOMAIN = 'dsa.tejam.tech';
 const toEmail = (u) => (u.includes('@') ? u : `${u}@${DOMAIN}`);
 
 const MODES = {

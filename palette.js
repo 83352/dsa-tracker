@@ -66,7 +66,7 @@ function choose(i, open) {
   remember(it.p.id); // before the new tab takes over
   window.open(problemUrl(it.p), '_blank', 'noopener');
 }
-export function openPalette() {
+function openPalette() {
   if (!state.me || !state.data || $('app').classList.contains('hidden') || document.querySelector('dialog[open]')) return;
   input.value = '';
   paint();

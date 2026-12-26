@@ -1,15 +1,14 @@
 // Two one-time prompts on the sheet: install the app (phones and tablets), then add LeetCode / GeeksforGeeks usernames.
 // One at a time, never on top of anything else. "Not now" waits 14 days; after the second time it never comes back.
-import { $, state, store, applog, openDialog, onScreen, setBusy, toast } from './core.js';
-import { SITES, LATER, connect } from './links.js';
+import { $, state, store, applog, openDialog, onScreen, setBusy, SITES, isLinked, DAY } from './core.js';
+import { connect, sayConnected } from './links.js';
 import { installWay, askInstall } from './home.js';
 
-const DAY = 864e5, WAIT = 14 * DAY;
+const WAIT = 14 * DAY;
 const all = () => store.get('nudges', {}) || {};
 const due = (key) => { const r = all()[key]; return !r || (r.n < 2 && Date.now() - r.at > WAIT); };
 const note = (key, done) => store.set('nudges', { ...all(), [key]: { n: done ? 9 : (all()[key]?.n || 0) + 1, at: Date.now() } });
 const namesKey = () => `names:${state.me.id}`;
-const linked = () => Object.values(state.links).some((m) => m.has(state.me.id));
 
 const free = () => state.me && state.online && document.visibilityState === 'visible' && !$('app').classList.contains('hidden') && !$('v-sheet').hidden
   && !document.querySelector('dialog[open]') && $('ask').hidden && $('toast').hidden && !document.activeElement?.matches('input, textarea');
@@ -20,7 +19,7 @@ export function nudge(tries = 6) {
   if (Date.now() - last < 6e5) return;
   timer = setTimeout(() => {
     if (!state.me) return;
-    const show = installWay() && due('install') ? install : !linked() && due(namesKey()) ? names : null;
+    const show = installWay() && due('install') ? install : !isLinked() && due(namesKey()) ? names : null;
     if (!show) return;
     if (!free()) { if (tries > 1) nudge(tries - 1); return; }
     last = Date.now();
@@ -61,16 +60,17 @@ function names() {
     const filled = inputs.filter((i) => i.value.trim() && !i.disabled);
     if (!filled.length) { say(inputs[0], 'Enter at least one username.'); return inputs[0].focus(); }
     setBusy(b, true, 'Checking…');
-    let ticked = 0, wrong = null, later = false;
+    const ticked = [];
+    let wrong = null, later = false;
     // one after the other, so a problem on both sites isn't counted twice
     for (const i of filled) {
-      try { const r = await connect(i.dataset.site, i.value.trim()); ticked += r.added?.length || 0; later ||= r.pending; i.disabled = true; i.nextElementSibling.textContent = 'Connected'; note(namesKey(), true); }
+      try { const r = await connect(i.dataset.site, i.value.trim()); ticked.push(...(r.added || [])); later ||= r.pending; i.disabled = true; i.nextElementSibling.textContent = 'Connected'; note(namesKey(), true); }
       catch (err) { applog.caught('connect prompt', err); say(i, err.message); wrong ??= i; }
     }
     if (!onScreen(b)) return;
     setBusy(b, false, 'Connect');
     if (wrong) return wrong.focus();
     dlg.close();
-    toast(ticked ? `Connected. Ticked ${ticked} ${ticked === 1 ? 'problem' : 'problems'} you already solved.` : later ? LATER : 'Connected. New solves tick here by themselves.', { ms: 4200, who: 'me' });
+    sayConnected(ticked, later);
   };
 }

@@ -64,4 +64,8 @@ supabase db dump --remote="[CONNECTION_STRING]" -f data.sql --use-copy --data-on
 
 ## Run your own copy
 
-Change `config.js` (project URL and publishable key), the project URL in `vercel.json`, `SITE`/`DOMAIN`/`ORIGINS` in `supabase/functions/_shared/kit.ts`, the domain in `is_member()` and the function URL in the cron command.
+1. In the SQL files, replace `dsa.tejam.tech` with a domain of yours (it only marks the accounts, no mail goes there) and the address of the Supabase project with that of your new one. Then run `supabase/schema.sql` and every file in `supabase/migrations/` in date order, with the line `--@@problems@@` in the first one replaced by the contents of `supabase/problems.sql`.
+2. A new database accepts 2 accounts: `update public.app_config set value = '25' where key = 'signup_cap'`.
+3. Replace the same two values, the site's address (`dsamates.vercel.app`) and the keys in `config.js`, `steps.js`, `app.js` (visit counts), `vercel.json` and `supabase/functions/_shared/kit.ts`; the site's address also in the `<head>` of the four HTML pages, and the contact address in `privacy.html`.
+4. `node scripts/build-site.mjs` says if these files don't agree. This must find nothing: `grep -rnE "tejam|dsamates\.vercel|sxcpqberkijtjymsdgvt" --include=*.{js,html,json,ts,sql} . --exclude-dir={node_modules,dist,test}`.
+5. Set the secrets (see Keys, and `MAIL_FROM`: the sender of the recovery emails), then deploy the functions and the site.

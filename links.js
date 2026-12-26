@@ -1,15 +1,10 @@
 // Auto-tick from LeetCode and GeeksforGeeks (set up in Settings).
 // The "leetcode" Edge Function reads each linked account's public solves (LeetCode: last 20 accepted; GfG: all) and
 // ticks sheet problems. It runs every few minutes on the server and when the app opens. Code360 keeps its list private.
-import { esc, state, emit, fnCall, caught, toast, setBusy, plural } from './core.js';
+import { esc, state, emit, fnCall, caught, toast, setBusy, plural, SITES, isLinked } from './core.js';
 import { saveCopy, setLink, landed } from './data.js';
 import { forgetOpened } from './sheet.js';
 
-export const SITES = {
-  leetcode: { name: 'LeetCode', max: 40, help: 'Your username, as on your LeetCode profile. Ticks your latest accepted solutions.' },
-  gfg: { name: 'GeeksforGeeks', max: 60, help: 'The last part of your GfG profile link. Also ticks problems you solved before.' },
-};
-export const LATER = 'Connected. Your solved problems tick here in a few minutes.';
 function ago(iso) {
   if (!iso) return 'not checked yet';
   const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
@@ -36,7 +31,7 @@ let running = null, asked = 0, pressed = null;
 // the server checks no more often than that.
 export function syncLinks(site = null) {
   if (site) pressed = site;
-  if (running || (!site && Date.now() - asked < 60000) || !Object.values(state.links).some((m) => m.has(state.me.id))) return running;
+  if (running || (!site && Date.now() - asked < 60000) || !isLinked()) return running;
   asked = Date.now();
   return running = check().finally(() => { running = pressed = null; });
 }
@@ -83,6 +78,8 @@ export async function connect(site, username) {
   emit('all');
   return r;
 }
+export const sayConnected = (ids, pending) => toast(ids.length ? `Connected. Ticked ${titles(ids)} you already solved.`
+  : pending ? 'Connected. Your solved problems tick here in a few minutes.' : 'Connected. New solves tick here by themselves.', { ms: 4200, who: 'me' });
 document.addEventListener('submit', async (e) => {
   const row = e.target.closest('.link-row');
   if (!row) return;
@@ -96,6 +93,6 @@ document.addEventListener('submit', async (e) => {
   try {
     const r = await connect(site, username);
     document.querySelector(`.link-row[data-site="${site}"] [data-link="sync"]`)?.focus();
-    toast(r.added?.length ? `Connected. Ticked ${titles(r.added)} you already solved.` : r.pending ? LATER : 'Connected. New solves tick here by themselves.', { ms: 4200, who: 'me' });
+    sayConnected(r.added || [], r.pending);
   } catch (err) { caught('connect', err); setBusy(btn, false, label); fail(err.message); }
 });

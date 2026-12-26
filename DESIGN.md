@@ -221,7 +221,6 @@ Flat. Separation comes from hairline rules (`--rule`, `--rule-soft`), the sunk t
 
 **Shadow Vocabulary**
 - **Tab ink** (`0 1px 2px rgba(0,0,0,.08), 0 2px 8px -2px rgba(0,0,0,.1)`): the sliding active-tab plate.
-- **Float** (`0 1px 2px rgba(27,25,21,.06), 0 8px 24px -8px rgba(27,25,21,.14)`): defined as `--shadow`; reserved for lifted surfaces.
 - **Float large** (`0 2px 6px rgba(27,25,21,.08), 0 24px 48px -16px rgba(27,25,21,.28)`): toast and phone Up next bar. Dark values are heavier black.
 - **Focus halo** (`0 0 0 3px` ink at 12%): focused inputs. Not a depth cue.
 
@@ -263,7 +262,7 @@ Progress page: one dot per day, seven rows, one column per week, in the same gre
 ### Do:
 - **Do** use green only for you, pink only for your friend, and turmeric only for Up next.
 - **Do** update a tick in place: change the row, the dots, the counts and Up next without re-rendering the list, so keyboard focus survives.
-- **Do** animate only `transform` and `opacity` (and stroke-dashoffset on loops). Use the spring (`linear()` curve) for arrivals and presses, `--out` (cubic-bezier(.16, 1, .3, 1)) for fades, `--exit` (cubic-bezier(.4, 0, 1, 1)) for departures.
+- **Do** animate only `transform` and `opacity` (and stroke-dashoffset on loops). Use the spring (`linear()` curve) for arrivals and presses, `--out` (cubic-bezier(.16, 1, .3, 1)) for fades, `EXIT` in core.js (cubic-bezier(.4, 0, 1, 1)) for departures.
 - **Do** honour `prefers-reduced-motion`: keep a 160 ms opacity fade, drop movement, FLIP, rolling counts and loop drawing.
 - **Do** draw the loop in ink, 1.25 to 1.6px, at 55 to 70% opacity.
 - **Do** gate hover styles behind `(hover: hover)` and keep every touch target at 44px.

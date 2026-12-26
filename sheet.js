@@ -1,9 +1,9 @@
 // The sheet page: the two of you, Up next, the dot map, and every section as a list that folds open in place.
 import {
-  $, esc, icon, plural, state, store, sheetFirst, on, emit, doneSet, mine, theirs, solvers, crew, crewMax, isGroup, isTrio, hue, slices, initials, listNames, partnerId, friends, byActivity, nameOf, atKey, solvedAt, currentSheet, startOfDay,
-  siteOf, openAttrs, NEW_TAB, SHORT, reduced, phoneMQ, openDialog, onScreen, SPRING, OUT, enter, setNum, toast,
+  $, esc, icon, plural, state, store, sheetFirst, on, emit, doneSet, mine, theirs, solvers, crew, crewMax, isGroup, isTrio, hue, slices, initials, listNames, partnerId, friends, byActivity, nameOf, solvedAt, currentSheet, startOfDay,
+  siteOf, SITES, isLinked, finder, openAttrs, NEW_TAB, SHORT, reduced, phoneMQ, openDialog, onScreen, SPRING, OUT, enter, setNum, toast,
 } from './core.js';
-import { tick, nextProblem, setCrew, putOnSheet, isDue, dueList, remembered, revisitIn } from './data.js';
+import { tick, nextProblem, setCrew, putOnSheet, isDue, dueList, answerRevisit, revisitIn } from './data.js';
 import { openDetails } from './details.js';
 
 const hidden = () => $('app').classList.contains('hidden') || $('v-sheet').hidden;
@@ -28,7 +28,7 @@ function placeThumb(animate = true) {
   thumb.style.transform = `translateX(${b.offsetLeft}px)`;
 }
 new ResizeObserver(() => placeThumb(false)).observe($('switch'));
-export function selectSheet(key) {
+function selectSheet(key) {
   if (location.hash) location.hash = '';
   if (key === currentSheet().key) return;
   state.sheet = key;
@@ -51,17 +51,17 @@ function renderDuo() {
   const pid = partnerId(), group = isGroup();
   badge = initials(crew());
   const total = currentSheet().items.length;
-  const linked = (uid) => Object.entries({ leetcode: 'LeetCode', gfg: 'GeeksforGeeks' }).filter(([site]) => state.links[site].has(uid))
-    .map(([site, name]) => `<p class="p-lc">${name} <b>${esc(state.links[site].get(uid).username)}</b></p>`).join('');
-  const who = (uid, cls, name) => `<div class="person ${cls}" data-uid="${uid}">
+  const linked = (uid) => Object.keys(SITES).filter((site) => state.links[site].has(uid))
+    .map((site) => `<p class="p-lc">${SITES[site].name} <b>${esc(state.links[site].get(uid).username)}</b></p>`).join('');
+  const who = (uid, cls, name, more = '') => `<div class="person ${cls}" data-uid="${uid}">
     <p class="p-name"><i class="d ${cls === 'me' ? 'm' : 'p'}" aria-hidden="true"></i>${name}</p>
     <p class="p-count"><b data-n></b><span class="of">/ ${total}</span></p>
-    <p class="p-sub"><span class="today-n" data-today>0</span> today · <span data-pct></span>% of the sheet</p>${linked(uid)}</div>`;
+    <p class="p-sub"><span class="today-n" data-today>0</span> today · <span data-pct></span>% of the sheet</p>${linked(uid)}${more}</div>`;
   $('duo').innerHTML = who(state.me.id, 'me', `<span class="nm">${esc(nameOf(state.me.id))}</span><span class="you">you</span>`) + (group
     ? `<div class="crew"><ul>${crew().map((uid) => `<li class="${hue(uid)}" data-uid="${uid}"><span class="in on" aria-hidden="true">${esc(badge.get(uid))}</span><span class="nm">${esc(nameOf(uid))}</span><span class="c-today"><span data-today>0</span> today</span><b data-n></b></li>`).join('')}</ul><button class="link" type="button" data-crew>Change friends</button></div>`
     : pid ? who(pid, 'pt', all.length > 1
       ? `<span class="pick"><select id="compare" aria-label="Friend on your sheet">${all.map((p) => `<option value="${p.id}"${p.id === pid ? ' selected' : ''}>${esc(nameOf(p.id))}</option>`).join('')}</select>${icon('down')}</span>`
-      : `<span class="nm">${esc(nameOf(pid))}</span>`).replace(/<\/div>$/, all.length > 1 ? '<p><button class="link" type="button" data-crew>Compare several</button></p></div>' : '</div>')
+      : `<span class="nm">${esc(nameOf(pid))}</span>`, all.length > 1 ? '<p><button class="link" type="button" data-crew>Compare several</button></p>' : '')
     : '<div class="person"><p class="p-name"><i class="d" aria-hidden="true"></i>Your friend</p><p class="p-wait">Add a friend to see their dots next to yours.</p><p><a class="btn" href="#friends">Find friends</a></p></div>');
 }
 $('duo').addEventListener('change', async (e) => {
@@ -75,7 +75,7 @@ function chooseCrew() {
   const all = byActivity(friends()), max = crewMax(), on = new Set(crew());
   const dlg = openDialog(`<h2 id="sheet-t" tabindex="-1" autofocus>Friends on your sheet<span>Pick up to ${max}${phoneMQ.matches ? '. A computer fits 6.' : ''}</span></h2>
     <form class="choose" novalidate>${all.length >= 10 ? `<div class="search">${icon('search')}<input type="search" placeholder="Find a friend" aria-label="Find a friend" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40"></div>` : ''}
-      <ul>${all.map((p) => `<li data-find="${esc(`${p.display_name} ${p.username}`.toLowerCase())}"><label><input type="checkbox" class="tick" value="${p.id}"${on.has(p.id) ? ' checked' : ''}><span class="box">${icon('check', '')}</span><span class="who"><b>${esc(p.display_name)}</b><span>@${esc(p.username)} · ${p.solved} solved${p.today ? `, ${p.today} today` : ''}</span></span></label></li>`).join('')}</ul>
+      <ul>${all.map((p) => `<li data-find="${esc(`${p.display_name} ${p.username}`)}"><label><input type="checkbox" class="tick" value="${p.id}"${on.has(p.id) ? ' checked' : ''}><span class="box">${icon('check', '')}</span><span class="who"><b>${esc(p.display_name)}</b><span>@${esc(p.username)} · ${p.solved} solved${p.today ? `, ${p.today} today` : ''}</span></span></label></li>`).join('')}</ul>
       <p class="note" role="status"></p>
       <div class="sheet-acts row"><button class="btn primary" type="submit">Show on sheet</button><button class="btn quiet" type="button" data-close>Cancel</button></div></form>`,
   { onClose: () => $('duo').querySelector('[data-crew]')?.focus({ preventScroll: true }) });
@@ -87,7 +87,7 @@ function chooseCrew() {
   };
   count();
   form.addEventListener('input', (e) => {
-    if (e.target.type === 'search') { const words = e.target.value.toLowerCase().replace(/@/g, '').split(/\s+/).filter(Boolean); for (const li of form.querySelectorAll('li')) li.hidden = !words.every((w) => li.dataset.find.includes(w)); return; }
+    if (e.target.type === 'search') { const match = finder(e.target.value); for (const li of form.querySelectorAll('li')) li.hidden = !match(li.dataset.find); return; }
     e.target.checked ? on.add(e.target.value) : on.delete(e.target.value);
     count();
   });
@@ -211,7 +211,7 @@ function renderNotes() {
   const out = [];
   const due = state.marksOn ? dueList() : [];
   if (due.length) out.push(`<p class="now-line due">${icon('again')}<span>Revisit today: <a ${openAttrs(due[0])}>${esc(due[0].title)}${NEW_TAB}</a>${due.length > 1 ? ` and <a href="#progress">${due.length - 1} more</a>` : ''}</span></p>`);
-  if (!Object.values(state.links).some((m) => m.has(state.me.id)) && !store.get('no-link-hint')) {
+  if (!isLinked() && !store.get('no-link-hint')) {
     out.push(`<p class="now-line">${icon('sync')}<span><a href="#settings">Connect LeetCode or GeeksforGeeks</a> and solved problems tick themselves</span><button class="icon-btn small" type="button" data-hide-hint aria-label="Hide this tip">${icon('x')}</button></p>`);
   }
   const html = out.join('');
@@ -236,7 +236,7 @@ document.addEventListener('click', (e) => {
   $('next').querySelector('[data-skip]')?.focus({ preventScroll: true });
 });
 const undo = (id) => ({ label: 'Undo', run: () => tick(id, false) });
-export const undoToast = (id, text = 'Solved') => toast(`${text} ${state.byId.get(id).title}`, { who: 'me', action: undo(id) });
+const undoToast = (id, text = 'Solved') => toast(`${text} ${state.byId.get(id).title}`, { who: 'me', action: undo(id) });
 
 // Phone: once Up next scrolls away, a slim bar keeps it by your thumb.
 let nextOff = false;
@@ -318,7 +318,7 @@ function clearFilters(draw = true) {
 }
 for (const id of ['f-diff', 'f-status']) $(id).addEventListener('change', () => { renderList(); enter($('rows'), { y: 6 }); });
 
-export function renderSheet() {
+function renderSheet() {
   renderSwitch(); renderDuo(); renderMap();
   shownNext = null; $('next').innerHTML = '';
   renderNow(); renderList();
@@ -515,7 +515,7 @@ export function showAsk() {
   document.body.classList.add('has-ask');
   if (wasHidden) box.animate(reduced() ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translate(-50%, 16px)' }, { opacity: 1, transform: 'translate(-50%, 0)' }], { duration: reduced() ? 200 : 420, easing: SPRING });
 }
-export function hideAsk() { $('ask').hidden = true; document.body.classList.remove('has-ask'); }
+function hideAsk() { $('ask').hidden = true; document.body.classList.remove('has-ask'); }
 // The question answers itself when its problem gets ticked some other way.
 function refreshAsk() { if (!$('ask').hidden && !openQuestion($('ask').dataset.id)) { hideAsk(); showAsk(); } }
 $('ask').addEventListener('click', (e) => {
@@ -526,8 +526,7 @@ $('ask').addEventListener('click', (e) => {
   hideAsk();
   if (what === 'yes') { undoToast(id); tick(id, true); }
   if (what === 'help') { tick(id, true); revisitIn(id, 3); toast('Solved. It comes back in 3 days.', { who: 'me' }); }
-  if (what === 'still') { const d = remembered(id); toast(d ? `Good. It comes back in ${d} days.` : "Good. You know this one, so it won't come back."); }
-  if (what === 'again') { revisitIn(id, 3); toast('It comes back in 3 days.'); }
+  if (what === 'still' || what === 'again') answerRevisit(id, what === 'still');
   showAsk();
   $('ask').querySelector('button')?.focus();
 });

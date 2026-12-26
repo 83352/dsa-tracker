@@ -102,6 +102,8 @@ export function initials(ids) {
   const two = ids.map((id, i) => (one.filter((x) => x === one[i]).length > 1 ? of(id, 2) : one[i]));
   return new Map(ids.map((id, i) => [id, two.filter((x) => x === two[i]).length > 1 ? one[i] + (two.slice(0, i).filter((x) => x === two[i]).length + 1) : two[i]]));
 }
+// Finds people: does a name contain every word that was typed?
+export const finder = (text) => { const words = text.toLowerCase().replace(/@/g, '').split(/\s+/).filter(Boolean); return (name) => words.every((w) => name.toLowerCase().includes(w)); };
 export const atKey = (uid, pid) => `${uid}|${pid}`;
 export const solvedAt = (uid, pid) => state.at.get(atKey(uid, pid)) || 0;
 export const currentSheet = () => state.data.sheets.find((s) => s.key === state.sheet) || state.data.sheets[0];
@@ -123,6 +125,12 @@ export function dayName(t) {
 }
 export const onDay = (t) => { const d = dayName(t); return /\d/.test(d) ? `on ${d}` : d; };
 
+// The sites that tick by themselves (links.js), and whether I have connected one.
+export const SITES = {
+  leetcode: { name: 'LeetCode', max: 40, help: 'Your username, as on your LeetCode profile. Ticks your latest accepted solutions.' },
+  gfg: { name: 'GeeksforGeeks', max: 60, help: 'The last part of your GfG profile link. Also ticks problems you solved before.' },
+};
+export const isLinked = () => Object.values(state.links).some((m) => m.has(state.me.id));
 const SITE = { GfG: 'GeeksforGeeks', C360: 'Code360', TUF: 'takeuforward' };
 export const siteOf = (p) => (p.site ? SITE[p.site] || p.site : p.tuf ? 'takeuforward' : 'LeetCode');
 // LeetCode problems use their slug as id; problems only on takeuforward carry their TUF slug.
@@ -151,7 +159,7 @@ export const SPRING = CSS.supports('transition-timing-function', 'linear(0, 1)')
   ? 'linear(0, 0.034 1.3%, 0.14 2.9%, 0.31 4.9%, 0.53 7.6%, 0.74 10.7%, 0.88 14%, 0.97 17.6%, 1.02 21.6%, 1.04 26%, 1.035 31%, 1.015 38%, 1 46%, 0.996 56%, 1)'
   : 'cubic-bezier(0.16, 1, 0.3, 1)';
 export const OUT = 'cubic-bezier(0.16, 1, 0.3, 1)';
-export const EXIT = 'cubic-bezier(0.4, 0, 1, 1)';
+const EXIT = 'cubic-bezier(0.4, 0, 1, 1)';
 
 // New content settles in from where it came from. Starts part-visible, so a slow frame never shows an empty page.
 export function enter(el, { x = 0, y = 0, duration = 260 } = {}) {

@@ -16,6 +16,10 @@ for (const f of fs.readdirSync('.')) if (/\.(js|html)$/.test(f) && !['sw.js', 'd
 const ids = JSON.parse(read('data/problems.json')).sheets.flatMap((s) => s.rows.map((r) => r[0])), known = read('supabase/problems.sql').match(/[a-z0-9-]+(?=[,'])/g);
 const differ = [...ids.filter((id) => !known.includes(id)), ...known.filter((id) => !ids.includes(id))];
 if (differ.length) stop(`supabase/problems.sql and data/problems.json differ (${[...new Set(differ)]}): run build-data.mjs`);
+// These files can't read config.js or core.js. Different values there fail only on the live site.
+const value = (name) => read('config.js').match(new RegExp(`${name} = '([^']+)'`))[1], lib = read('core.js').match(/'\.\/(vendor\/[^']+)'/)?.[1] ?? stop('core.js: the library was not found');
+const kit = 'supabase/functions/_shared/kit.ts', url = value('SUPABASE_URL');
+for (const [f, part] of [['steps.js', url], ['vercel.json', url], ['vercel.json', url.replace('https', 'wss')], [kit, `'${value('DOMAIN')}'`], [kit, `@${lib.match(/[\d.]+\d/)[0]}'`]]) if (!read(f).includes(part)) stop(`${f} does not contain ${part}`);
 
 fs.rmSync('dist', { recursive: true, force: true });
 fs.mkdirSync('dist/data', { recursive: true });
@@ -38,9 +42,8 @@ for (const f of [...PAGES, ...CODE]) {
 }
 
 // The service worker keeps exactly this version, complete.
-const lib = read('core.js').match(/'\.\/(vendor\/[^']+)'/)?.[1] ?? stop('core.js: the library was not found');
 const shell = ['/', ...PAGES.slice(1).map((f) => `/${f}`), ...stamped.map((f) => `/${f}?v=${v}`), '/fonts/anek-latin-latin.woff2', '/manifest.json', '/icons/icon-192.png', `/${lib}`];
-for (const url of shell) if (!fs.existsSync(`dist${url.split('?')[0]}`)) stop(`${url} does not exist`);
+for (const f of shell) if (!fs.existsSync(`dist${f.split('?')[0]}`)) stop(`${f} does not exist`);
 const worker = read('sw.js').replace("const V = '';", `const V = '?v=${v}';`).replace('const SHELL = [];', `const SHELL = ${JSON.stringify(shell)};`);
 if (!worker.includes(`'?v=${v}'`) || !worker.includes(`"/${lib}"`)) stop('sw.js was not filled in');
 fs.writeFileSync('dist/sw.js', worker);

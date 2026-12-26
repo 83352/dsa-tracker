@@ -1,8 +1,8 @@
 // Friends, Discover and Settings. app.js decides which page is open and calls open() here.
 // Pages live at #friends, #discover and #settings; an invite link is #add=<username>.
-import { sb, state, store, $, esc, plain, plural, toast, setBusy, friends, byActivity, crew, isGroup, hue, fnCall, caught, emit, openDialog, onScreen, solvedAt } from './core.js';
+import { sb, state, store, $, esc, icon, SITES, finder, plain, plural, toast, setBusy, friends, byActivity, crew, isGroup, hue, fnCall, caught, emit, openDialog, onScreen, solvedAt } from './core.js';
 import { refreshPeople, putOnSheet, saveCopy, forgetAll } from './data.js';
-import { SITES, linkRow } from './links.js';
+import { linkRow } from './links.js';
 
 export function initSocial() {
   const view = $('v-people');
@@ -50,7 +50,7 @@ export function initSocial() {
   // ---------- friends ----------
   const who = (p, sub) => `<span class="who"><b>${esc(p.display_name)}</b><span>@${esc(p.username)}${sub ? ` · ${sub}` : ''}</span></span>`;
   const btn = (act, p, label, cls = '') => `<button class="btn ${cls}" type="button" data-act="${act}" data-id="${p.id}" aria-label="${label}: ${esc(p.display_name)}">${label}</button>`;
-  const more = (p) => `<button class="btn quiet icon-only" type="button" data-act="more" data-id="${p.id}" aria-label="More options for ${esc(p.display_name)}"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>`;
+  const more = (p) => `<button class="btn quiet icon-only" type="button" data-act="more" data-id="${p.id}" aria-label="More options for ${esc(p.display_name)}">${icon('more')}</button>`;
   const row = (p, sub, actions) => `<li class="prow" data-id="${p.id}">${who(p, sub)}<span class="pacts">${actions}</span></li>`;
   const block = (title, rows, note = '') => rows.length ? `<section class="pblock"><h2>${title}</h2>${note}<ul class="plist">${rows.join('')}</ul></section>` : '';
 
@@ -66,7 +66,7 @@ export function initSocial() {
             <p id="add-msg" class="note" role="status">${invite ? `${esc(invite)} invited you. Send a request to connect.` : ''}</p>
           </form><div id="lists"></div>`
         : `<div id="listed"></div>
-          <div class="search wide"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="find" type="search" placeholder="Search by name or username" aria-label="Search people" autocomplete="off" spellcheck="false" maxlength="30" value="${esc(found.q)}"></div>
+          <div class="search wide">${icon('search')}<input id="find" type="search" placeholder="Search by name or username" aria-label="Search people" autocomplete="off" spellcheck="false" maxlength="30" value="${esc(found.q)}"></div>
           <div id="results" aria-live="polite"></div>`}`;
     if (pane === 'friends') { renderLists(); if (invite) $('add-name').focus({ preventScroll: true }); } else { renderListed(); renderResults(); }
   }
@@ -84,7 +84,7 @@ export function initSocial() {
     el.innerHTML = [
       block('Requests', kind('received').map((p) => row(p, '', btn('accept', p, 'Accept', 'primary') + btn('remove', p, 'Decline') + more(p)))),
       block(`Your friends <span class="n">${f.length} of 50</span>`, f.map((p) => row(p, `${p.solved} solved${p.today ? `, ${p.today} today` : ''}`,
-        (crew().includes(p.id) ? `<span class="on-sheet${hue(p.id)}"><i aria-hidden="true"></i>On your sheet</span>` : btn('compare', p, isGroup() ? 'Add to sheet' : 'Compare')) + more(p))), f.length >= 10 ? `<div class="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="find-friend" type="search" placeholder="Find a friend" aria-label="Find a friend" aria-describedby="find-none" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" value="${esc(wanted)}"></div><p id="find-none" class="note" role="status"></p>` : ''),
+        (crew().includes(p.id) ? `<span class="on-sheet${hue(p.id)}"><i aria-hidden="true"></i>On your sheet</span>` : btn('compare', p, isGroup() ? 'Add to sheet' : 'Compare')) + more(p))), f.length >= 10 ? `<div class="search">${icon('search')}<input id="find-friend" type="search" placeholder="Find a friend" aria-label="Find a friend" aria-describedby="find-none" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" value="${esc(wanted)}"></div><p id="find-none" class="note" role="status"></p>` : ''),
       f.length ? '' : `<div class="empty"><p class="empty-t">No friends yet</p><p>Add someone by username, send them your invite link, or look in Discover. You'll see each other's solved problems once they accept.</p><a class="btn" href="#discover">Open Discover</a></div>`,
       block('Waiting for an answer', kind('sent').map((p) => row(p, '', btn('remove', p, 'Cancel request')))),
       block('Blocked', kind('blocked').map((p) => row(p, '', btn('unblock', p, 'Unblock'))), '<p class="note">They can\'t find you or send you requests.</p>'),
@@ -96,11 +96,11 @@ export function initSocial() {
   function filterFriends() {
     const box = $('find-friend');
     if (!box) return;
-    const words = wanted.toLowerCase().replace(/@/g, '').split(/\s+/).filter(Boolean);
+    const match = finder(wanted);
     let n = 0;
     for (const li of box.closest('.pblock').querySelectorAll('.prow')) {
       const p = byId(li.dataset.id);
-      li.hidden = !words.every((w) => `${p.display_name} ${p.username}`.toLowerCase().includes(w));
+      li.hidden = !match(`${p.display_name} ${p.username}`);
       if (!li.hidden) n++;
     }
     $('find-none').textContent = n ? '' : `No friend matches “${wanted.trim()}”.`;

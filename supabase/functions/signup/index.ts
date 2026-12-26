@@ -1,5 +1,5 @@
 // Username + password sign-up (Edge Function "signup", verify_jwt off).
-// Creates a confirmed account <username>@dsa.tejam.tech and its profile. Open while there are fewer profiles
+// Creates a confirmed account <username>@DOMAIN and its profile. Open while there are fewer profiles
 // than app_config.signup_cap. {"dryRun": true} runs every check except Turnstile and creates nothing.
 import { DOMAIN, limit, must, netKey, noAnswer, record, Refused, serve, text } from '../_shared/kit.ts';
 
