@@ -87,8 +87,8 @@ ok("can't rename a friend", await val('teja', `select display_name from profiles
 await denied("can't change own username", 'cara', `update profiles set username = 'teja2'`);
 await denied('blocked name refused', 'cara', `update profiles set display_name = 'Ad min'`);
 const rename = async (who, name) => { const r = await as(who, `update profiles set display_name = '${name}' where id = '${U[who]}' returning display_name`); return r[0]?.display_name ?? r; };
-for (const name of ['', '  ', '\u200b', '\u200b\u00a0\u200b', '\u3164', '\u2800', '\u2060', '\u00ad\u3000', '\t']) ok(`a name nobody can see: ${JSON.stringify(name)}`, await rename('cara', name), 'error: Enter a name people can see.');
-for (const [name, kept] of [['  Teja  ', 'Teja'], ['Ravi\u00a0Teja'], ['తేజ రెడ్డి'], ['Asha 🌸'], ['R\u200bavi', 'Ravi'], ['Akshit Kumar']]) ok(`a name is kept: ${name}`, await rename('cara', name), kept ?? name);
+for (const name of ['', '  ', '\u200b', '\u200b\u00a0\u200b', '\u3164', '\u2800', '\u2060', '\u00ad\u3000', '\t', '\u200c', '\u200d\u00a0\u200c']) ok(`a name nobody can see: ${JSON.stringify(name)}`, await rename('cara', name), 'error: Enter a name people can see.');
+for (const [name, kept] of [['  Teja  ', 'Teja'], ['Ravi\u00a0Teja'], ['తేజ రెడ్డి'], ['Asha 🌸'], ['రాజ్\u200cకుమార్'], ['രാജന്\u200d'], ['Asha 👩\u200d💻'], ['R\u200bavi', 'Ravi'], ['Akshit Kumar']]) ok(`a name is kept: ${name}`, await rename('cara', name), kept ?? name);
 
 // live channel
 const topic = (n) => ({ topic: `progress:${U[n]}` });

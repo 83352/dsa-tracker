@@ -34,16 +34,15 @@ select cron.schedule('daily-cleanup', '47 3 * * *', $cron$
   delete from private.hits where at < now() - interval '2 days'$cron$);
 select cron.schedule('cron-history-cleanup', '53 3 * * *', $cron$delete from cron.job_run_details where start_time < now() - interval '7 days'$cron$);
 
--- "How many today" for each friend, without reading all their ticks.
-create index progress_user_done on public.progress (user_id, done_at);
-
 -- ---------- names people can see ----------
 create or replace function private.check_profile() returns trigger language plpgsql security definer set search_path = '' as $$
+declare spaces text := '\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000';
 begin
-  -- out go the characters that show nothing, then the spaces of any kind around the name
-  new.display_name := regexp_replace(new.display_name, '[[:cntrl:]\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\u2800\u3164\ufeff\uffa0]', '', 'g');
-  new.display_name := regexp_replace(new.display_name, '^[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+|[\s\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+$', '', 'g');
-  if new.display_name = '' then raise exception 'Enter a name people can see.' using errcode = 'check_violation'; end if;
+  -- Out go the characters that show nothing, then the spaces around the name. The two joiners (200c, 200d) stay: names in
+  -- Telugu, Malayalam and other scripts are spelled with them, and some emoji are made with them.
+  new.display_name := regexp_replace(new.display_name, '[[:cntrl:]\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180e\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\u2800\u3164\ufeff\uffa0]', '', 'g');
+  new.display_name := regexp_replace(new.display_name, format('^[%1$s]+|[%1$s]+$', spaces), '', 'g');
+  if new.display_name !~ format('[^%s\u200c\u200d]', spaces) then raise exception 'Enter a name people can see.' using errcode = 'check_violation'; end if;
   if tg_op = 'INSERT' and not private.name_allowed(new.username) then raise exception 'That username isn''t allowed.' using errcode = 'check_violation'; end if;
   if (tg_op = 'INSERT' or new.display_name is distinct from old.display_name) and not private.name_allowed(new.display_name) then
     raise exception 'That name isn''t allowed.' using errcode = 'check_violation';
