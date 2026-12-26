@@ -154,7 +154,7 @@ export function initSocial() {
     if (e.target.id === 'find-friend') { wanted = e.target.value; filterFriends(); return; }
     if (e.target.id !== 'find') return;
     clearTimeout(typing);
-    typing = setTimeout(() => search(e.target.value.trim(), true), 300);
+    typing = setTimeout(() => search(e.target.value.trim().replace(/^@/, ''), true), 300);
   });
 
   // ---------- actions ----------

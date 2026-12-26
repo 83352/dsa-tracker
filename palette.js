@@ -1,22 +1,25 @@
 // Search: every problem on both sheets, your friends and the app's pages, from one box (Ctrl K or /).
-import { $, esc, icon, state, doneSet, mine, theirs, crew, isGroup, isTrio, slices, friends, problemUrl } from './core.js';
+import { $, esc, icon, state, mine, solvers, crew, isGroup, friends, problemUrl } from './core.js';
 import { nextProblem, dueList, putOnSheet } from './data.js';
-import { goTo } from './sheet.js';
+import { goTo, paintDot, remember } from './sheet.js';
 
 const dlg = $('palette');
 const input = $('pal-in');
+const MOST = 100; // problems listed at once
 let items = [];
 let at = 0;
+let found = 0; // problems that match
 
 const PAGES = [['Sheet', '', 'grid'], ['Progress', '#progress', 'progress'], ['Friends', '#friends', 'people'], ['Discover people', '#discover', 'search'], ['Settings', '#settings', 'me'], ['How it works', 'how.html', 'note']];
 const problem = (p, tag = '') => ({ kind: 'p', p, tag, run: () => goTo(p.id) });
 const page = ([name, hash, ic]) => ({ kind: 'page', name, ic, run: () => { if (hash.endsWith('.html')) location.href = hash; else location.hash = hash; } });
 
-// Does any word in the text begin with w?
-const START = (text, w) => ` ${text.replace(/[^a-z0-9+]+/g, ' ')}`.includes(` ${w}`);
+const GAP = /[^\p{L}\p{M}\p{N}+]+/gu; // what separates words, in what is typed and in what is searched
 // Every word has to appear in the title, section or difficulty. Titles that start with the words come first.
 function search(q) {
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const words = q.toLowerCase().split(GAP).filter(Boolean);
+  found = 0;
+  if (!words.length && q.trim()) return []; // only signs
   if (!words.length) {
     const next = nextProblem();
     return [...(next ? [problem(next, 'Up next')] : []), ...(state.marksOn ? dueList().slice(0, 3).map((p) => problem(p, 'Revisit today')) : []), ...PAGES.map(page)];
@@ -24,25 +27,27 @@ function search(q) {
   const out = [];
   for (const p of state.byId.values()) {
     const title = p.title.toLowerCase();
-    const all = `${title} ${p.section} ${p.sub || ''} ${p.diff || ''} ${p.id}`.toLowerCase();
-    if (!words.every((w) => START(all, w) || (w.length > 2 && title.includes(w)))) continue;
+    const all = ` ${[p.title, p.section, p.sub, p.diff, p.id, p.also].join(' ').toLowerCase().replace(GAP, ' ')}`;
+    if (!words.every((w) => all.includes(` ${w}`) || (w.length > 2 && title.includes(w)))) continue;
     out.push([title.startsWith(words[0]) ? 0 : title.split(/[\s(-]+/).some((w) => w.startsWith(words[0])) ? 1 : title.includes(words[0]) ? 2 : 3, p]);
   }
   out.sort((a, b) => a[0] - b[0]);
+  found = out.length;
   const named = (name) => words.every((w) => name.toLowerCase().includes(w));
   return [
     ...PAGES.filter(([n]) => named(n)).map(page),
     ...friends().filter((f) => named(`${f.display_name} ${f.username}`) && !crew().includes(f.id)).slice(0, 4).map((f) => ({ kind: 'page', name: isGroup() ? `Add ${f.display_name} to your sheet` : `Compare with ${f.display_name}`, ic: 'people', run: () => { location.hash = ''; putOnSheet(f.id); } })),
-    ...out.slice(0, 40).map(([, p]) => problem(p)),
+    ...out.slice(0, MOST).map(([, p]) => problem(p)),
   ];
 }
 function paint() {
   items = search(input.value);
   at = 0;
-  const me = mine(), pt = theirs();
   $('pal-list').innerHTML = items.map((it, i) => `<li role="option" id="pal-${i}" data-i="${i}" aria-selected="${i === 0}">${it.kind === 'p'
-    ? `<i class="d${me.has(it.p.id) ? ' m' : ''}${pt.has(it.p.id) ? ' p' : ''}${isTrio() && pt.has(it.p.id) ? `${crew().every((uid) => doneSet(uid).has(it.p.id)) ? '' : ' not-all'} tri" style="--pie:${slices(it.p.id, me.has(it.p.id))}` : ''}" aria-hidden="true"></i><span class="pal-t">${esc(it.p.title)}</span><span class="pal-s">${esc(it.tag || it.p.section)}</span>`
+    ? `<i class="d" data-id="${esc(it.p.id)}" aria-hidden="true"></i><span class="pal-t">${esc(it.p.title)}</span><span class="pal-s">${esc(it.tag || it.p.section)}</span>`
     : `${icon(it.ic)}<span class="pal-t">${esc(it.name)}</span>`}</li>`).join('') || '<li class="pal-none">Nothing matches. Try part of the title, or a topic like “graph”.</li>';
+  for (const dot of $('pal-list').querySelectorAll('.d')) paintDot(dot, mine().has(dot.dataset.id), solvers(dot.dataset.id).length, false);
+  $('pal-more').textContent = found > MOST ? `Showing ${MOST} of ${found}. Keep typing to narrow it down.` : '';
   input.setAttribute('aria-activedescendant', items.length ? 'pal-0' : '');
   $('pal-list').scrollTop = 0;
 }
@@ -57,7 +62,9 @@ function choose(i, open) {
   const it = items[i];
   if (!it) return;
   dlg.close();
-  if (open && it.kind === 'p') window.open(problemUrl(it.p), '_blank', 'noopener'); else it.run();
+  if (!open || it.kind !== 'p') return it.run();
+  remember(it.p.id); // before the new tab takes over
+  window.open(problemUrl(it.p), '_blank', 'noopener');
 }
 export function openPalette() {
   if (!state.me || !state.data || $('app').classList.contains('hidden') || document.querySelector('dialog[open]')) return;

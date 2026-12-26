@@ -348,7 +348,7 @@ $('list').addEventListener('click', (e) => {
 $('f-clear').addEventListener('click', () => { clearFilters(); $('f-status').focus(); });
 
 // ---------- in-place updates (no re-render, so focus and scroll stay put) ----------
-function paintDot(dot, m, n, fresh) {
+export function paintDot(dot, m, n, fresh) {
   dot.classList.toggle('m', m); dot.classList.toggle('p', n > 0); dot.classList.toggle('fresh', fresh);
   dot.classList.toggle('not-all', n > 0 && n < crew().length); // not everyone yet: no ring
   if (n && isGroup() && !isTrio()) dot.style.setProperty('--pc', shade(n)); else dot.style.removeProperty('--pc');
@@ -477,12 +477,13 @@ const openQuestion = (id) => state.byId.has(id) && (!mine().has(id) || isDue(id)
 const opened = () => store.get(askKey(), []).filter((o) => Date.now() - o.at < 24 * 3600e3 && openQuestion(o.id));
 const saveOpened = (list) => store.set(askKey(), list.slice(0, 5));
 export const forgetOpened = (ids) => saveOpened(opened().filter((o) => !ids.includes(o.id)));
+export function remember(id) {
+  hideAsk();
+  if (openQuestion(id)) saveOpened([{ id, at: Date.now() }, ...opened().filter((o) => o.id !== id)]);
+}
 function rememberOpen(e) {
   const a = e.target.closest?.('a[data-open]');
-  if (!a || !state.me || (e.type === 'auxclick' && e.button !== 1)) return;
-  hideAsk();
-  const id = a.dataset.open;
-  if (openQuestion(id)) saveOpened([{ id, at: Date.now() }, ...opened().filter((o) => o.id !== id)]);
+  if (a && state.me && (e.type !== 'auxclick' || e.button === 1)) remember(a.dataset.open);
 }
 document.addEventListener('click', rememberOpen);
 document.addEventListener('auxclick', rememberOpen);

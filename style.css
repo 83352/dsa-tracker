@@ -493,6 +493,8 @@ form { display: grid; gap: var(--s4); }
 .pal-t { font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pal-s { margin-left: auto; font-size: var(--t-xs); color: var(--ink-2); white-space: nowrap; }
 #pal-list .pal-none { cursor: default; color: var(--ink-2); font-size: var(--t-sm); }
+.pal-more { padding: 8px 18px; border-top: 1px solid var(--rule-soft); font-size: var(--t-xs); color: var(--ink-2); }
+.pal-more:empty { padding: 0; border: 0; } /* stays in the page, or screen readers miss the text when it comes */
 .pal-hint { display: flex; gap: var(--s4); padding: 10px 18px; border-top: 1px solid var(--rule-soft); font-size: var(--t-xs); color: var(--ink-2); }
 
 /* ---------- progress ---------- */

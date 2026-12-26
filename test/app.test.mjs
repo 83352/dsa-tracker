@@ -170,6 +170,22 @@ describe('everyday use', { concurrency: 5 }, () => {
     eq(p.errors, []);
   });
 
+  test('search: names, signs, other scripts, other sheet, many results, from another page', async (open) => {
+    const me = await s.person(), two = [await s.person('రవి కుమార్'), await s.person('రవి తేజ')]; for (const f of two) await s.befriend(me, f); // one of them is on the sheet, search offers the other
+    const p = await open(me, { url: '/#progress' }), results = async (q) => { await p.fill('#pal-in', q); return p.locator('#pal-list li').allInnerTexts(); };
+    await p.locator('[data-search]:visible').first().click();
+    const has = async (q, text) => { const list = await results(q); assert(list.slice(0, 3).some((t) => t.includes(text)), `${q}: ${list.slice(0, 3)}`); };
+    await has('pow(x, n)', 'Pow'); await has('two-sum', 'Two Sum'); await has('0/1 knapsack', 'Knapsack'); await has('house robber', 'non adjacent'); // its name on the other sheet
+    await has('రవి', 'Compare with రవి');
+    assert.equal([...await results(`@${two[0].username}`), ...await results(`@${two[1].username}`)].filter((t) => t.includes('Compare with రవి')).length, 1);
+    assert.match((await results('?'))[0], /Nothing matches/);
+    assert((await results('array')).length > 60); assert.equal(await p.locator('#pal-more').innerText(), '');
+    await results('a'); assert.match(await p.locator('#pal-more').innerText(), /Showing 100 of \d{3}/);
+    await results('climbing stairs'); await p.keyboard.press('Enter');
+    await until('on the sheet, at its row', () => p.evaluate(() => !location.hash && document.activeElement?.closest('.line')?.dataset.id === 'climbing-stairs' && document.activeElement.checkVisibility()));
+    eq(p.errors, []);
+  });
+
   test('delete the account: everything of it is gone', async (open) => {
     const me = await s.person(); await s.solve(me, 'two-sum');
     const p = await open(me, { url: '/#settings' });
