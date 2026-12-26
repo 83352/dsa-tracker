@@ -6,7 +6,7 @@
 //   many    50 friends (the limit) and 12 requests; friends=N = exactly N friends with everyday names (two share one)
 //   slow    data loads take 1.5 s (loading state)
 //   offline nothing loads or saves (window.__offline = true does it later); nomarks = the notes table isn't there yet
-//   fail    loading progress fails (error state); window.__failNext = true fails the next write
+//   fail    loading progress fails (error state); window.__failNext = true: the next write is refused
 //   rich    lots of progress for me and one friend (realistic screenshots); full = both finished A2Z
 // Add friend: "nobody" is unknown, "full" has 50 friends. Email code: 123456. Password for deleting: "right".
 const flags = new URLSearchParams(location.search);
@@ -78,7 +78,7 @@ window.__channels = () => channels.map((c) => c.topic);
 const emit = (_t, type, row) => channels.filter((c) => c.topic === `progress:${row.user_id}`)
   .forEach((c) => c.cb({ payload: { [type === 'DELETE' ? 'del' : 'add']: [{ id: row.problem_id, at: row.done_at }] } }));
 
-const failed = () => { if (!window.__failNext) return null; window.__failNext = false; return { data: null, error: { code: '42501', message: 'simulated failure' } }; };
+const failed = () => { if (!window.__failNext) return null; window.__failNext = false; return { data: null, error: { code: '23514', message: 'simulated failure' } }; };
 function query(table) {
   let rows = (r) => true, one = false, op = null, arg = null;
   const and = (f) => { const g = rows; rows = (r) => g(r) && f(r); return q; };
@@ -193,36 +193,38 @@ window.fetch = async (url, opts) => {
 };
 
 let authCb = null;
-const session = () => ({ user: { id: ME, user_metadata: {} } });
+const session = () => ({ access_token: 'dev-token', user: { id: ME, user_metadata: {} } });
+let signedIn = !flags.has('auth') && !sessionStorage.mockSignedOut; // signing out starts the page again: this tab stays signed out
+const signIn = () => { signedIn = true; sessionStorage.removeItem('mockSignedOut'); setTimeout(() => authCb?.('SIGNED_IN', session()), 0); };
 export function createClient() {
   return {
     auth: {
       onAuthStateChange(cb) {
         authCb = cb;
-        setTimeout(() => cb(flags.has('auth') ? 'INITIAL_SESSION' : 'SIGNED_IN', flags.has('auth') ? null : session()), 0);
+        setTimeout(() => cb('INITIAL_SESSION', signedIn ? session() : null), 0);
         return { data: { subscription: { unsubscribe() {} } } };
       },
-      async signOut() { setTimeout(() => authCb?.('SIGNED_OUT', null), 0); return {}; },
+      async signOut() { signedIn = false; sessionStorage.mockSignedOut = 1; setTimeout(() => authCb?.('SIGNED_OUT', null), 0); return { error: null }; },
       async signInWithPassword({ password }) {
         await wait(500);
-        if (password === 'wrong') return { error: { message: 'Invalid login credentials' } };
-        setTimeout(() => authCb?.('SIGNED_IN', session()), 0);
+        if (password === 'wrong') return { error: { status: 400, code: 'invalid_credentials', message: 'Invalid login credentials' } };
+        signIn();
         return { error: null };
       },
       async updateUser() { await wait(300); return failed() || { error: null }; },
       async verifyOtp({ token_hash }) {
         await wait(300);
-        if (token_hash === 'old') return { error: { message: 'expired' } };
-        setTimeout(() => authCb?.('SIGNED_IN', session()), 0);
+        if (token_hash === 'old') return { error: { status: 403, code: 'otp_expired', message: 'expired' } };
+        signIn();
         return { data: { user: session().user }, error: null };
       },
-      async getSession() { return { data: { session: { access_token: 'dev-token' } } }; },
+      async getSession() { return { data: { session: signedIn ? session() : null } }; },
     },
     from: query,
     async rpc(name, args) { await wait(150); if (window.__offline || flags.has('offline')) return { data: null, error: { message: 'TypeError: Failed to fetch' } }; return failed() || { data: RPC[name](args), error: null }; },
     realtime: { async setAuth() {} },
-    channel(topic) { const ch = { topic, on(_t, _f, cb) { ch.cb = cb; return ch; }, subscribe() { channels.push(ch); return ch; } }; return ch; },
-    removeChannel(ch) { channels = channels.filter((c) => c !== ch); },
+    channel(topic) { const ch = { topic, on(_t, _f, cb) { ch.cb = cb; return ch; }, subscribe(cb) { channels.push(ch); ch.state = 'joined'; setTimeout(() => cb?.('SUBSCRIBED'), 0); return ch; } }; return ch; },
+    removeChannel(ch) { ch.state = 'closed'; channels = channels.filter((c) => c !== ch); },
   };
 }
 

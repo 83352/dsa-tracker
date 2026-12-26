@@ -7,11 +7,15 @@ const none = () => {};
 export const applog = window.applog || { step: none, report: none, caught: none }; // an ad blocker may stop steps.js
 const { step, report, caught } = applog;
 export { report, caught };
+// A request that never gets an answer is stopped, or everything waiting for it would wait forever.
+// (Not AbortSignal.timeout: supabase-js takes that for a network error and asks up to three more times.)
+export const limit = (ms) => { const stop = new AbortController(); setTimeout(() => stop.abort(), ms); return stop.signal; };
 async function logged(url, opts) {
-  const what = `${opts?.method || 'GET'} ${new URL(url, location.href).pathname.replace(/^\/(rest|functions)\/v1/, '')}`;
+  const { pathname } = new URL(url, location.href), method = opts?.method || 'GET';
+  const what = `${method} ${pathname.replace(/^\/(rest|functions)\/v1/, '')}`;
   const t = performance.now();
   let res;
-  try { res = await fetch(url, opts); } catch (err) { step(`${what} no answer: ${err.message}`); throw err; }
+  try { res = await fetch(url, { ...opts, signal: limit(pathname.startsWith('/functions/') ? 45e3 : method === 'GET' ? 30e3 : 15e3) }); } catch (err) { step(`${what} no answer: ${err.message}`); throw err; }
   step(`${what} ${res.status} ${Math.round(performance.now() - t)}ms`);
   if (res.status < 400) return res;
   const why = await res.clone().json().catch(() => ({}));
@@ -28,6 +32,10 @@ export const $ = (id) => document.getElementById(id);
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const icon = (name, cls = 'icon') => `<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// What to tell the person about an error. Without an answer the browser's own words are "Failed to fetch" and the like.
+export const plain = (err, status = err.status) => (status >= 500 || /fetch|network|load failed|abort|timed out/i.test(`${err.name} ${err.message}`)
+  ? "Couldn't reach the server. Check your connection and try again." : err.message);
 
 // localStorage can be full, blocked or hold something unreadable. None of that may break the app.
 export const store = {
@@ -36,11 +44,12 @@ export const store = {
   text(key) { try { return localStorage.getItem(key); } catch { return null; } },
   setText(key, value) { try { localStorage.setItem(key, value); } catch { /* kept for this visit only */ } },
   drop(key) { try { localStorage.removeItem(key); } catch { /* nothing to remove */ } },
+  keys() { try { return Object.keys(localStorage); } catch { return []; } },
 };
 
 export const state = {
   data: null,            // { sheets: [{ key, name, items, groups }] }
-  byId: new Map(),       // problem id -> problem (first sheet that has it)
+  byId: new Map(),       // problem id -> problem, as the sheet on screen has it (see sheetFirst)
   me: null,              // auth user
   profile: null,         // my row: { id, username, display_name, discoverable }
   people: [],            // everyone I'm connected to: { id, username, display_name, kind, solved, today } (kind: friend | received | sent | blocked)
@@ -49,7 +58,7 @@ export const state = {
   done: new Map(),       // user_id -> Set(problem_id)
   at: new Map(),         // `${user_id}|${problem_id}` -> time solved (ms)
   marks: new Map(),      // problem id -> { note, revisit_on, stage } (mine only)
-  marksOn: false,        // the marks table exists on this server
+  marksOn: false,        // my notes are known on this device, so they can be shown and changed
   links: { leetcode: new Map(), gfg: new Map() }, // site -> user_id -> { username, checked_at } (auto-tick)
   sheet: store.text('sheet') || 'a2z',
   open: new Set(), // sections unfolded on the sheet, as `sheet::section`; every visit starts folded
@@ -88,7 +97,7 @@ export const nameOf = (id) => state.profiles.get(id) || 'Friend';
 export const listNames = (names) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0] || '');
 // One letter each; two when a letter is taken twice, a number when even that is the same.
 export function initials(ids) {
-  const of = (id, n) => { const [a, b] = nameOf(id).trim().split(/\s+/).map((w) => [...w]); return (n === 1 ? a[0] : a[0] + ((b ? b[0] : a[1]) || '')).toUpperCase(); };
+  const of = (id, n) => { const [a, b] = nameOf(id).replace(/ \(@.*/, '').trim().split(/\s+/).map((w) => [...w]); return (n === 1 ? a[0] : a[0] + ((b ? b[0] : a[1]) || '')).toUpperCase(); };
   const one = ids.map((id) => of(id, 1));
   const two = ids.map((id, i) => (one.filter((x) => x === one[i]).length > 1 ? of(id, 2) : one[i]));
   return new Map(ids.map((id, i) => [id, two.filter((x) => x === two[i]).length > 1 ? one[i] + (two.slice(0, i).filter((x) => x === two[i]).length + 1) : two[i]]));
@@ -96,6 +105,8 @@ export function initials(ids) {
 export const atKey = (uid, pid) => `${uid}|${pid}`;
 export const solvedAt = (uid, pid) => state.at.get(atKey(uid, pid)) || 0;
 export const currentSheet = () => state.data.sheets.find((s) => s.key === state.sheet) || state.data.sheets[0];
+// The two sheets name some problems differently and put them in other sections: byId follows the sheet on screen.
+export const sheetFirst = () => { for (const p of currentSheet().items) state.byId.set(p.id, p); };
 export const DAY = 86400e3;
 export const startOfDay = (t = Date.now()) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
 // A calendar date in the person's own time zone, as the database stores it: 2026-12-22
@@ -228,7 +239,7 @@ export async function fnCall(name, body) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, ...(data.session ? { Authorization: `Bearer ${data.session.access_token}` } : {}) },
     body: JSON.stringify(body),
-  }).catch(() => { throw new Error("Couldn't reach the server. Check your connection and try again."); });
+  }).catch((err) => { throw new Error(plain(err)); });
   const out = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(out.error || `Request failed (${res.status}).`), { field: out.field });
   return out;

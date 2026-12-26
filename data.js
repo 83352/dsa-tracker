@@ -1,17 +1,17 @@
 // Everything the app loads and saves. Two rules:
 //   1. The screen never waits for the network. The last known state is kept on this device and shown first.
-//   2. A tick is never lost. It goes into a queue on this device and leaves the queue only once the server has it.
-import { sb, state, store, emit, toast, report, caught, friends, crew, crewMax, CREW_MAX, isGroup, hue, mine, doneSet, atKey, solvedAt, nameOf, currentSheet, startOfDay, dateKey, addDays } from './core.js';
+//   2. A tick or note is never lost. It goes into a queue on this device and leaves it only once the server has it.
+import { sb, state, store, limit, sheetFirst, emit, toast, report, caught, friends, crew, crewMax, CREW_MAX, isGroup, hue, mine, doneSet, atKey, solvedAt, nameOf, currentSheet, startOfDay, dateKey, addDays } from './core.js';
 
 const DIFF = { E: 'Easy', M: 'Medium', H: 'Hard' };
 const TIER = { B: 'Basic', C: 'Core', P: 'Pro' };
-const key = (name) => `${name}:${state.me.id}`;
+const key = (name, uid = state.me.id) => `${name}:${uid}`;
 const shownIds = () => [state.me.id, ...state.crew];
 
 // ---------- the problem list ----------
 let dataReady = null;
 export function loadData() {
-  dataReady ||= fetch('data/problems.json')
+  dataReady ||= fetch('data/problems.json', { signal: limit(30e3) })
     .then((r) => { if (!r.ok) throw new Error(`the problem list returned ${r.status}`); return r.json(); })
     .then((d) => {
       // compact rows: [id, title, diff, tier, sectionIndex, sub, tufSlug?, [site, url, access]?]
@@ -22,270 +22,351 @@ export function loadData() {
         }));
         s.groups = s.sections.map((name, idx) => ({ name, idx, items: s.items.filter((p) => p.sec === idx) })).filter((g) => g.items.length);
         s.has = new Set(s.items.map((p) => p.id));
-        for (const p of s.items) if (!state.byId.has(p.id)) state.byId.set(p.id, p);
+        for (const p of s.items) {
+          const other = state.byId.get(p.id);
+          if (!other) state.byId.set(p.id, p); else if (other.title !== p.title) { p.also = other.title; other.also = p.title; } // search finds both
+        }
       }
       state.data = d;
+      sheetFirst();
     })
     .catch((err) => { dataReady = null; throw err; });
   return dataReady;
 }
 
+// ---------- changes the server doesn't have yet ----------
+// By problem id, on this device; all windows of the same person share them.
+//   queue:<me>        { on, at, was }                           a tick or untick, and when it was solved before
+//   marks-queue:<me>  { at, note?, was?, revisit_on?, stage? }  the parts of a note or Revisit date that changed, and the
+//                                                               texts the person had in front of them
+// "at" is the time of the change. It tells a newer change from the one that was just sent.
+const memory = new Map(); // used only while this browser won't store anything
+const read = (name, uid) => memory.get(key(name, uid)) || store.get(key(name, uid)) || {};
+function write(name, q) { const k = key(name); if (store.set(k, q)) memory.delete(k); else memory.set(k, q); }
+function enqueue(name, id, change) {
+  const q = read(name), at = Math.max(Date.now(), (q[id]?.at || 0) + 1);
+  q[id] = { ...q[id], ...change, at, n: at }; // n: what windows still running the version before this one compare
+  write(name, q);
+  return at;
+}
+export const waiting = () => Object.keys(read('queue')).length + Object.keys(read('marks-queue')).length;
+// Until 2027 the queue for notes held only ids; the text was in the saved copy. Move it over, for everyone on this device.
+for (const k of store.keys()) if (k.startsWith('notes-queue:')) {
+  const uid = k.slice(12), text = new Map(store.get(key('copy', uid))?.marks), q = read('marks-queue', uid);
+  for (const id of store.get(k) || []) {
+    const m = text.get(id); // nothing here: what the server has stays
+    if (m) q[id] = { at: Date.now(), ...(m.note && { note: m.note }), ...(m.revisit_on && { revisit_on: m.revisit_on, stage: m.stage }), ...q[id] };
+  }
+  if (store.set(key('marks-queue', uid), q)) store.drop(k);
+}
+
 // ---------- the copy kept on this device ----------
 let saving;
-export function saveCopy() {
-  clearTimeout(saving);
-  saving = setTimeout(() => {
-    if (!state.me || !state.profile) return;
-    store.set(key('copy'), {
-      v: 2, profile: state.profile, people: state.people, crew: state.crew, marksOn: state.marksOn, marks: [...state.marks],
-      done: shownIds().map((uid) => [uid, [...doneSet(uid)].map((id) => [id, solvedAt(uid, id)])]),
-      links: Object.entries(state.links).map(([site, m]) => [site, [...m]]),
-    });
-  }, 400);
+export function saveCopy() { clearTimeout(saving); saving = setTimeout(writeCopy, 400); }
+function writeCopy() {
+  saving = clearTimeout(saving);
+  if (!people.known || !ticks.known) return; // an incomplete copy would open as an empty sheet
+  store.set(key('copy'), {
+    v: 2, profile: state.profile, people: state.people, crew: state.crew, marksOn: state.marksOn, marks: [...state.marks],
+    done: shownIds().map((uid) => [uid, [...doneSet(uid)].map((id) => [id, solvedAt(uid, id)])]),
+    links: Object.entries(state.links).map(([site, m]) => [site, [...m]]),
+  });
 }
+addEventListener('pagehide', () => { if (saving) writeCopy(); });
 export function openCopy() {
   const c = store.get(key('copy'));
+  state.crew = store.get(key('crew')) || c?.crew || [c?.compare || store.text(key('compare'))].filter(Boolean); // compare: one friend, until 2027
   if (c?.v !== 2 || !c.profile) return false;
-  setPeople(c.profile, c.people || [], store.get(key('crew')) || c.crew || [c.compare]);
-  state.marksOn = !!c.marksOn;
-  state.marks = new Map(c.marks || []);
+  land(people, [c.profile, c.people || []]);
   for (const [site, rows] of c.links || []) if (state.links[site]) state.links[site] = new Map(rows);
-  setProgress(c.done || []);
+  land(ticks, c.done || []);
+  if (c.marksOn) land(marks, c.marks || []);
   return true;
 }
-// Signed out: leave nothing readable behind, except changes the server doesn't have yet (they go out at the next sign-in).
-export function forgetCopy(uid) {
-  clearTimeout(saving);
-  touched.clear();
-  if (!store.get(`notes-queue:${uid}`, []).length) store.drop(`copy:${uid}`);
-  for (const k of ['queue', 'notes-queue']) if (!Object.keys(store.get(`${k}:${uid}`, {})).length) store.drop(`${k}:${uid}`);
-  store.drop(`opened:${uid}`);
+// Nobody is signed in: nothing readable stays on this device, except changes the server doesn't have yet (they go out
+// at the next sign-in) and which friends were on the sheet (only their ids).
+export function forgetCopies() {
+  for (const k of store.keys()) {
+    const [name, uid] = k.split(':');
+    if (name === 'copy' ? !store.get(key('notes-queue', uid)) : name === 'opened' || (name.endsWith('queue') && !Object.keys(store.get(k) || {}).length)) store.drop(k);
+  }
+}
+// The account is gone: so is everything about it here.
+export function forgetAll() {
+  people.known = false; // or the copy would be written once more on the way out
+  memory.clear();
+  for (const k of store.keys()) if (k.endsWith(`:${state.me.id}`)) store.drop(k);
 }
 
 // ---------- loading ----------
-function setPeople(profile, people, wanted) {
+// Answers can arrive in the wrong order, and an answer can be older than what happened while it was on its way. So only
+// the last question about a list counts (whoever asked before gets that answer too), and on top of the answer go the
+// changes the server confirmed or sent live since the question, then the ones still in the queue.
+let turn = 0; // counts questions and confirmed changes in the order they happened; a clock can stand still or jump
+const people = { since: [], use: ([profile, all]) => setPeople(profile, all) };
+const ticks = {
+  since: [], queue: 'queue', put: (id, e) => put(state.me.id, id, e.on, e.at),
+  use(lists) { state.done = new Map(); state.at = new Map(); for (const [uid, rows] of lists) for (const [id, at] of rows) put(uid, id, true, at); },
+};
+const marks = { since: [], queue: 'marks-queue', put: putMark, use(rows) { state.marks = new Map(rows); state.marksOn = true; } };
+const links = { since: [], use(rows) { state.links = Object.fromEntries(rows); } };
+function land(list, answer, asked = ++turn) {
+  list.use(answer);
+  list.known = true;
+  list.since = list.since.filter((c) => c.turn > asked);
+  for (const c of list.since) c.change();
+  if (list.queue) for (const [id, e] of Object.entries(read(list.queue))) list.put(id, e);
+}
+function ask(list, question) {
+  const asked = ++turn;
+  list.time = Date.now();
+  const last = list.last = signedIn().then(question).then(
+    (answer) => (list.last === last ? land(list, answer, asked) : list.last),
+    (err) => { if (list.last === last) throw err; return list.last; });
+  return last;
+}
+function known(list, change) { list.since.push({ turn: ++turn, change }); change(); } // the server has this change
+// Without my session a request would go out as a stranger, and the answer would be an empty list or a refusal.
+async function signedIn() {
+  const { data } = await sb.auth.getSession();
+  if (data.session?.user.id !== state.me.id) throw new Error("your sign-in couldn't be renewed");
+}
+const dataOf = ({ data, error }) => { if (error) throw error; return data; };
+
+function setPeople(profile, all) {
   state.profile = profile;
-  state.people = people;
-  state.profiles = new Map([[state.me.id, profile.display_name], ...friends().map((p) => [p.id, p.display_name])]);
-  const ids = friends().map((p) => p.id);
-  state.crew = wanted.filter((id) => ids.includes(id)).slice(0, CREW_MAX);
+  state.people = all;
+  const mates = friends(), ids = mates.map((p) => p.id);
+  for (const p of all) if (!/[^\s\p{DI}\u2800]/u.test(p.display_name)) p.display_name = p.username; // a name of invisible characters
+  const twice = (p) => mates.some((q) => q !== p && q.display_name === p.display_name);
+  state.profiles = new Map([[state.me.id, profile.display_name], ...mates.map((p) => [p.id, twice(p) ? `${p.display_name} (@${p.username})` : p.display_name])]);
+  state.crew = state.crew.filter((id) => ids.includes(id)).slice(0, CREW_MAX);
   if (!state.crew.length) state.crew = ids.slice(0, 1);
 }
 // Me, plus everyone I'm connected to (friends with totals, requests, people I blocked).
-export async function loadPeople() {
-  const [me, people] = await Promise.all([
+const loadPeople = () => ask(people, async () => {
+  const [me, all] = (await Promise.all([
     sb.from('profiles').select('id, username, display_name, discoverable').eq('id', state.me.id).maybeSingle(),
     sb.rpc('my_people', { p_since: new Date(startOfDay()).toISOString() }),
-  ]);
-  if (me.error || people.error) throw me.error || people.error;
-  if (!me.data) throw new Error("this account isn't fully set up");
-  setPeople(me.data, people.data || [], state.crew.length ? state.crew : store.get(key('crew')) || [store.text(key('compare'))]);
-  emit('people');
-}
+  ])).map(dataOf);
+  if (!me) throw new Error("this account isn't fully set up");
+  return [me, all || []];
+});
 // One request per person: a full sheet is 569 rows and Supabase returns at most 1,000 at a time.
-export async function loadProgress() {
-  const started = Date.now();
-  const lists = await Promise.all(shownIds().map(async (uid) => {
-    const { data, error } = await sb.from('progress').select('problem_id, done_at').eq('user_id', uid);
-    if (error) throw error;
-    return [uid, data.map((r) => [r.problem_id, r.done_at ? Date.parse(r.done_at) : 0])];
-  }));
-  setProgress(lists, started);
-}
-const touched = new Map(); // problem id -> { on, at, when }: my changes this visit, so an older answer can't undo a newer tick
-function setProgress(lists, started = 0) {
-  state.done = new Map();
-  state.at = new Map();
-  for (const [uid, rows] of lists) for (const [id, at] of rows) { doneSet(uid).add(id); if (at) state.at.set(atKey(uid, id), at); }
-  for (const [id, t] of touched) if (t.when >= started) put(state.me.id, id, t.on, t.at);
-  for (const [id, q] of Object.entries(readQueue())) put(state.me.id, id, q.on, q.at);
-}
-function put(uid, id, on, at = Date.now()) {
-  if (on) { doneSet(uid).add(id); state.at.set(atKey(uid, id), at); } else { doneSet(uid).delete(id); state.at.delete(atKey(uid, id)); }
-}
-export async function loadLinks() {
-  await Promise.all(Object.keys(state.links).map(async (site) => {
-    const { data, error } = await sb.from(`${site}_links`).select('user_id, username, checked_at').in('user_id', shownIds());
-    if (!error) state.links[site] = new Map(data.map((r) => [r.user_id, { username: r.username, checked_at: r.checked_at }])); // optional: the sheet works without it
-  }));
-}
-export async function loadAll() {
-  const guess = state.crew.join();
-  // Usually the friend hasn't changed since last time: ask for everything at once instead of one after the other.
-  const early = state.profile ? Promise.allSettled([loadProgress(), loadLinks(), loadMarks()]) : null;
-  await loadPeople();
-  const first = early && await early;
-  if (!first || guess !== state.crew.join()) await Promise.all([loadProgress(), loadLinks(), loadMarks()]);
-  else if (first[0].status === 'rejected') throw first[0].reason;
+const solvedBy = async (uid) => dataOf(await sb.from('progress').select('problem_id, done_at').eq('user_id', uid)).map((r) => [r.problem_id, Date.parse(r.done_at) || 0]);
+const loadProgress = () => ask(ticks, () => Promise.all(shownIds().map(async (uid) => [uid, await solvedBy(uid)])));
+const loadMarks = () => ask(marks, async () => dataOf(await sb.from('problem_marks').select('problem_id, note, revisit_on, stage').eq('user_id', state.me.id))
+  .filter((r) => r.note || r.revisit_on).map(({ problem_id, ...m }) => [problem_id, m]));
+const loadLinks = () => ask(links, () => Promise.all(Object.keys(state.links).map(async (site) => {
+  const { data, error } = await sb.from(`${site}_links`).select('user_id, username, checked_at').in('user_id', shownIds());
+  return [site, error ? state.links[site] : new Map(data.map(({ user_id, ...l }) => [user_id, l]))]; // optional: the sheet works without it
+})));
+const loadSheet = () => Promise.all([loadProgress(), loadLinks()]);
+export function setLink(site, link) {
+  known(links, () => { if (link) state.links[site].set(state.me.id, link); else state.links[site].delete(state.me.id); });
   saveCopy();
 }
+// Everything at once: usually the friends on the sheet are the same as last time. If not, their ticks are asked for again.
+// Throws without people or ticks. Without notes the app works, and the answer is false: ask again later.
+export async function loadAll() {
+  const guess = shownIds().join();
+  const notes = loadMarks().then(() => true, (err) => { caught('notes', err); return false; });
+  const early = loadSheet();
+  early.catch(() => {}); // looked at below
+  try { await loadPeople(); await (guess === shownIds().join() ? early : loadSheet()); } finally { saveCopy(); }
+  return notes;
+}
+// Who I know now. If that changes who is on the sheet, their ticks are loaded and followed too.
+export async function refreshPeople() {
+  const before = shownIds().join();
+  await loadPeople();
+  if (before !== shownIds().join()) { await loadSheet(); subscribe(); }
+  saveCopy();
+  emit('all');
+}
 // Tapping one friend's name: swaps the friend on the sheet, or joins the group when you're comparing several.
-export function putOnSheet(uid) {
-  if (!isGroup()) return setCrew([uid]);
-  if (crew().length >= crewMax()) { toast(`Your sheet shows up to ${crewMax()} friends here. Take someone off with Change friends.`, { ms: 5000 }); return false; }
-  return setCrew([...crew(), uid]);
+export async function putOnSheet(uid) {
+  try {
+    if (isGroup() && crew().length >= crewMax()) throw new Error(`Your sheet shows up to ${crewMax()} friends here. Take someone off with Change friends.`);
+    await setCrew(isGroup() ? [...crew(), uid] : [uid]);
+    return true;
+  } catch (err) { toast(err.message, { ms: 5000 }); return false; }
 }
 export async function setCrew(ids) {
-  const before = state.crew;
-  state.crew = ids.slice(0, CREW_MAX);
-  try { await Promise.all([loadProgress(), loadLinks()]); }
-  catch (err) { caught('friends on the sheet', err); state.crew = before; toast("Couldn't load your friends' progress. Check your connection and try again."); emit('all'); return false; }
+  const before = state.crew, now = state.crew = ids.slice(0, CREW_MAX);
+  try { await loadSheet(); } catch (err) {
+    caught('friends on the sheet', err);
+    if (state.crew !== now) return; // changed again meanwhile
+    state.crew = before;
+    emit('all');
+    throw new Error("Couldn't load your friends' progress. Check your connection and try again.", { cause: err });
+  }
+  if (state.crew !== now) return;
   store.set(key('crew'), state.crew);
   state.fresh.clear();
   saveCopy();
   emit('all');
   subscribe();
-  return true;
 }
 
 // ---------- live ticks: one private channel for me (my other devices), one for each friend on the sheet ----------
-let channels = [];
-export function unsubscribe() { channels.forEach((c) => sb.removeChannel(c)); channels = []; }
+const channels = new Map(); // user id -> channel
+let listening = false;
+function drop(uid) { sb.removeChannel(channels.get(uid)); channels.delete(uid); }
+export function unsubscribe() { listening = false; [...channels.keys()].forEach(drop); }
+// Follows whoever is on the sheet now, and leaves the channels that already do that alone.
 export async function subscribe() {
-  unsubscribe();
-  await sb.realtime.setAuth();
-  if (!state.me) return;
-  unsubscribe(); // a second call may have run while waiting
-  channels = shownIds().map((uid) => sb
+  listening = true;
+  for (const [uid, c] of [...channels]) if (!shownIds().includes(uid) || c.state === 'closed') drop(uid);
+  await sb.realtime.setAuth().catch(() => {}); // no session right now: the library joins again once there is one
+  if (!listening) return;
+  for (const uid of shownIds()) if (!channels.has(uid)) channels.set(uid, sb
     .channel(`progress:${uid}`, { config: { private: true } })
     .on('broadcast', { event: 'ticks' }, ({ payload }) => onTicks(uid, payload || {}))
-    .subscribe((status, err) => { if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') report('live ticks', `${status} ${err?.message || ''}`, 'warn'); }));
+    .subscribe((status, err) => {
+      if (status === 'SUBSCRIBED') joined();
+      if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') { broken = Date.now(); report('live ticks', `${status} ${err?.message || ''}`, 'warn'); }
+    }));
 }
-export const listening = () => channels.length > 0;
+export const live = () => shownIds().every((uid) => channels.get(uid)?.state === 'joined');
+// What is sent while a channel isn't joined is gone. So when one joins, ask for the ticks again, unless that was done just
+// now and nothing broke since: once for all channels, and at most every half minute on a bad connection.
+let broken = 0, missed, lastMissed = 0;
+function joined() {
+  if (ticks.time > broken && Date.now() - ticks.time < 5000) return;
+  clearTimeout(missed);
+  missed = setTimeout(() => { lastMissed = Date.now(); emit('missed'); }, Math.max(300, lastMissed + 30000 - Date.now()));
+}
 function onTicks(uid, { add = [], del = [] }) {
-  if (!state.me || !shownIds().includes(uid)) return;
-  const me = uid === state.me.id;
-  const waiting = me ? readQueue() : {};
-  const news = [];
-  const gone = [];
-  for (const { id, at } of add) {
-    if (waiting[id] || doneSet(uid).has(id)) continue; // my own tick coming back, or a newer change on its way out
-    put(uid, id, true, at ? Date.parse(at) : Date.now());
-    if (!me) state.fresh.add(id);
-    news.push(id);
-  }
-  for (const { id } of del) {
-    if (waiting[id] || !doneSet(uid).has(id)) continue;
-    put(uid, id, false);
-    if (!me) state.fresh.delete(id);
-    gone.push(id);
-  }
+  if (!shownIds().includes(uid)) return;
+  const me = uid === state.me.id, queued = me ? read('queue') : {}, news = [], gone = [];
+  const change = (on) => ({ id, at }) => {
+    const had = doneSet(uid).has(id), when = at ? +new Date(at) : Date.now(), newer = queued[id];
+    known(ticks, () => put(uid, id, on, when));
+    if (newer) put(uid, id, newer.on, newer.at); // changed on this device since, perhaps in another window
+    if (doneSet(uid).has(id) !== had) (had ? gone : news).push(id); // else it's my own tick coming back
+  };
+  add.forEach(change(true));
+  del.forEach(change(false));
+  if (!me) { news.forEach((id) => state.fresh.add(id)); gone.forEach((id) => state.fresh.delete(id)); }
   if (!news.length && !gone.length) return;
   saveCopy();
   emit('ticks', { ids: [...news, ...gone], landed: new Set(news), who: me ? 'me' : 'pt' });
-  const known = news.map((id) => state.byId.get(id)).filter(Boolean);
-  if (!me && known.length) toast(`${nameOf(uid)} solved ${known.length === 1 ? known[0].title : `${known.length} problems`}`, { ms: 3600, who: `pt${hue(uid)}` });
+  const titles = news.map((id) => state.byId.get(id)?.title).filter(Boolean);
+  if (!me && titles.length) toast(`${nameOf(uid)} solved ${titles.length === 1 ? titles[0] : `${titles.length} problems`}`, { ms: 3600, who: `pt${hue(uid)}` });
+}
+// Auto-tick ticked these on the server. The live channel has usually brought them by now; if not, look them up.
+export async function landed(ids) {
+  if (ids.every((id) => mine().has(id))) return;
+  try {
+    const all = await solvedBy(state.me.id);
+    onTicks(state.me.id, { add: all.filter(([id]) => ids.includes(id)).map(([id, at]) => ({ id, at })) });
+  } catch (err) { caught('auto-ticked problems', err); }
 }
 
 // ---------- ticking ----------
-// queue: problem id -> { on, at, was, n }, what this device still has to tell the server
-const queue = () => store.get(key('queue'), {});
-let count = 0;
-let memory = null; // used only when this browser won't store anything
-function readQueue() { return memory || queue(); }
-function writeQueue(q) { if (!store.set(key('queue'), q)) memory = q; }
-export const waiting = () => (state.me ? Object.keys(readQueue()).length : 0);
-
+function put(uid, id, on, at) {
+  if (on) { doneSet(uid).add(id); state.at.set(atKey(uid, id), at); } else { doneSet(uid).delete(id); state.at.delete(atKey(uid, id)); }
+}
 export function tick(id, on) {
   if (mine().has(id) === on) return;
-  const q = readQueue();
-  const at = Date.now();
-  q[id] = { on, at, was: q[id] ? q[id].was : solvedAt(state.me.id, id), n: ++count };
-  writeQueue(q);
-  touched.set(id, { on, at, when: at });
+  const at = enqueue('queue', id, { on, was: read('queue')[id]?.was ?? solvedAt(state.me.id, id) });
   put(state.me.id, id, on, at);
   saveCopy();
   emit('ticks', { ids: [id], landed: new Set(on ? [id] : []), who: 'me', local: true });
   flush();
 }
 
-// The server said no (as opposed to not answering): only then is a tick taken back.
-const refused = (error) => !!error.code && !/^(PGRST00|PGRST30|08|53|57|40)/.test(error.code) && !(error.status >= 500);
-async function send(ids, on) {
-  // Without a session the request would go out as a stranger and be refused; wait for sign-in to come back instead.
-  const { data } = await sb.auth.getSession();
-  if (!data.session) return { message: 'not signed in yet' };
-  const call = on
-    ? sb.from('progress').upsert(ids.map((problem_id) => ({ user_id: state.me.id, problem_id })), { ignoreDuplicates: true })
-    : sb.from('progress').delete().eq('user_id', state.me.id).in('problem_id', ids);
-  const { error } = await Promise.resolve(call).catch((err) => ({ error: err }));
-  return error || null;
+// ---------- sending ----------
+// Only when the server judged the change itself and said no, it is taken back. Anything else (no answer, no session, a
+// busy or read-only database) is trouble on the way, and the change stays in the queue.
+const refused = (error) => /^(2[23]...|P0001)$/.test(error?.code);
+// Takes what was sent out of the queue. Returns the ones that weren't changed again, or sent by another window, meanwhile.
+function sent(name, batch) {
+  const q = read(name);
+  const same = batch.filter(([id, e]) => q[id]?.at === e.at);
+  for (const [id] of same) delete q[id];
+  write(name, q);
+  return same;
 }
-let sending = false;
-let retry;
-let pause = 4000;
-export async function flush() {
-  if (sending || !state.me) return;
-  clearTimeout(retry);
-  sending = true;
-  const uid = state.me.id;
-  let stuck = false;
-  const had = waiting() > 0 || Object.keys(store.get(key('notes-queue'), [])).length > 0;
-  try {
-    while (!stuck && state.me?.id === uid) {
-      const all = Object.entries(readQueue());
-      if (!all.length) break;
-      const { on } = all[0][1];
-      let batch = all.filter(([, e]) => e.on === on).slice(0, 100);
-      let error = await send(batch.map(([id]) => id), on);
-      if (error && refused(error) && batch.length > 1) { batch = batch.slice(0, 1); error = await send([batch[0][0]], on); } // find the bad one
-      if (state.me?.id !== uid) break;
-      if (error && !refused(error)) { stuck = true; break; }
-      const q = readQueue();
-      for (const [id, e] of batch) {
-        if (q[id]?.n !== e.n) continue; // changed again while this was on its way: keep the newer one queued
-        delete q[id];
-        if (!error) continue;
-        touched.delete(id);
-        put(uid, id, !on, e.was || Date.now());
-        emit('ticks', { ids: [id], landed: new Set(), who: 'me' });
-        toast(`The server didn't accept "${state.byId.get(id)?.title || 'that problem'}": ${error.message}`, { ms: 6000 });
-      }
-      writeQueue(q);
-      pause = 4000;
+async function sendTicks() {
+  let most = 100; // per request. One bad id refuses them all: halve until it stands alone.
+  for (;;) {
+    const all = Object.entries(read('queue'));
+    if (!all.length) return true;
+    const { on } = all[0][1], batch = all.filter(([, e]) => e.on === on).slice(0, most), ids = batch.map(([id]) => id);
+    const { error } = await (on
+      ? sb.from('progress').upsert(ids.map((problem_id) => ({ user_id: state.me.id, problem_id })), { ignoreDuplicates: true })
+      : sb.from('progress').delete().eq('user_id', state.me.id).in('problem_id', ids));
+    if (error && !refused(error)) return false;
+    if (error && ids.length > 1) { most = Math.ceil(ids.length / 2); continue; }
+    for (const [id, e] of sent('queue', batch)) {
+      known(ticks, () => (error ? put(state.me.id, id, !on, e.was || Date.now()) : put(state.me.id, id, on, e.at)));
+      if (!error) continue;
+      most = 100;
+      emit('ticks', { ids: [id], landed: new Set(), who: 'me' });
+      toast(`The server didn't accept "${state.byId.get(id)?.title || 'that problem'}": ${error.message}`, { ms: 6000 });
     }
-    if (!stuck) stuck = !(await flushMarks());
-  } finally { sending = false; }
-  if (stuck) { retry = setTimeout(flush, pause); pause = Math.min(pause * 2, 60000); }
-  if (had) setNet(!stuck); // with nothing to send, nothing was learned about the connection
+  }
 }
-function setNet(ok) { state.online = ok && navigator.onLine; emit('net'); }
+async function sendMarks() {
+  const table = () => sb.from('problem_marks'), me = state.me.id;
+  for (;;) {
+    const [first] = Object.entries(read('marks-queue'));
+    if (!first) return true;
+    const [id, { at, n, was, ...change }] = first;
+    let both = false;
+    if (was) {
+      // Changed on another device since the person last saw it here: keep both texts.
+      const there = await table().select('note').eq('user_id', me).eq('problem_id', id).maybeSingle();
+      if (there.error) return false;
+      const text = there.data?.note;
+      both = !!text && !was.includes(text) && !change.note.includes(text);
+      if (both) change.note = text.includes(change.note) ? text : `${text.slice(0, Math.max(0, 1998 - change.note.length))}\n\n${change.note}`.trim(); // 2,000 is the limit
+    }
+    const { error } = await table().upsert({ user_id: me, problem_id: id, ...change });
+    if (error && !refused(error)) return false;
+    if (!sent('marks-queue', [first]).length) continue;
+    if (error) { toast(`Couldn't save your note: ${error.message}`, { ms: 6000 }); continue; }
+    known(marks, () => putMark(id, change));
+    if (!both) continue;
+    saveCopy();
+    emit('marks', id);
+    toast(`Your note on "${state.byId.get(id)?.title || id}" was also changed on another device. Both texts are kept.`, { ms: 6000 });
+  }
+}
+let sending = null, retry, pause = 4000;
+export const flush = () => sending ||= waiting() ? send() : null; // a promise, or null when there is nothing to send
+async function send() {
+  clearTimeout(retry);
+  let ok = false;
+  try {
+    await signedIn();
+    do { const a = await sendTicks(), b = await sendMarks(); ok = a && b; } while (ok && waiting()); // something may have been added meanwhile
+  } catch (err) { caught('sending', err); }
+  sending = null;
+  setNet(ok);
+  if (ok) { pause = 4000; return; }
+  retry = setTimeout(flush, pause);
+  pause = Math.min(pause * 2, 60000);
+}
+export function setNet(ok) { state.online = ok && navigator.onLine; emit('net'); }
 addEventListener('online', () => { pause = 4000; if (state.me) flush(); });
 addEventListener('offline', () => setNet(false));
 
 // ---------- notes and Revisit (private to me) ----------
 export const STEPS = [3, 7, 21, 60]; // days until a problem comes back, each time you still remember it
-const EMPTY = { note: '', revisit_on: null, stage: 0 };
-export const markOf = (id) => state.marks.get(id) || EMPTY;
-export async function loadMarks() {
-  const { data, error } = await sb.from('problem_marks').select('problem_id, note, revisit_on, stage').eq('user_id', state.me.id);
-  if (error) { if (['42P01', 'PGRST205', '42501'].includes(error.code)) state.marksOn = false; return; } // this server has no notes yet: leave them out
-  const dirty = store.get(key('notes-queue'), []);
-  const kept = dirty.map((id) => [id, state.marks.get(id)]);
-  state.marksOn = true;
-  state.marks = new Map(data.map((r) => [r.problem_id, { note: r.note, revisit_on: r.revisit_on, stage: r.stage }]));
-  for (const [id, m] of kept) m ? state.marks.set(id, m) : state.marks.delete(id);
+export const markOf = (id) => state.marks.get(id) || { note: '', revisit_on: null, stage: 0 };
+function putMark(id, { note = markOf(id).note, revisit_on = markOf(id).revisit_on, stage = markOf(id).stage }) {
+  if (note || revisit_on) state.marks.set(id, { note, revisit_on, stage }); else state.marks.delete(id);
 }
-export function setMark(id, change) {
-  const m = { ...markOf(id), ...change };
-  if (!m.note && !m.revisit_on) state.marks.delete(id); else state.marks.set(id, m);
-  store.set(key('notes-queue'), [...new Set([...store.get(key('notes-queue'), []), id])]);
+// seen: with a new note, the text the person started from
+export function setMark(id, change, seen) {
+  enqueue('marks-queue', id, 'note' in change ? { ...change, was: [...(read('marks-queue')[id]?.was || []), seen] } : change);
+  putMark(id, change);
   saveCopy();
   emit('marks', id);
   flush();
-}
-async function flushMarks() {
-  for (const id of store.get(key('notes-queue'), [])) {
-    const m = state.marks.get(id);
-    const { error } = await Promise.resolve(m
-      ? sb.from('problem_marks').upsert({ user_id: state.me.id, problem_id: id, ...m })
-      : sb.from('problem_marks').delete().eq('user_id', state.me.id).eq('problem_id', id)).catch((err) => ({ error: err }));
-    if (error && !refused(error)) return false;
-    if (error) toast(`Couldn't save your note: ${error.message}`, { ms: 6000 });
-    if (state.marks.get(id) === m) store.set(key('notes-queue'), store.get(key('notes-queue'), []).filter((x) => x !== id));
-    else return flushMarks(); // edited while saving
-  }
-  return true;
 }
 export const revisitIn = (id, days, stage = 0) => setMark(id, { revisit_on: days ? dateKey(addDays(days)) : null, stage });
 export const isDue = (id) => { const d = markOf(id).revisit_on; return !!d && d <= dateKey(); };

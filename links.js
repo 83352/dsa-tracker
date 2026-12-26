@@ -1,8 +1,8 @@
 // Auto-tick from LeetCode and GeeksforGeeks (set up in Settings).
 // The "leetcode" Edge Function reads each linked account's public solves (LeetCode: last 20 accepted; GfG: all) and
 // ticks sheet problems. It runs every 15 min on the server and when the app opens. Code360 keeps its list private.
-import { $, esc, state, emit, on, fnCall, caught, toast, setBusy, plural } from './core.js';
-import { saveCopy } from './data.js';
+import { esc, state, emit, on, fnCall, caught, toast, setBusy, plural } from './core.js';
+import { saveCopy, setLink, landed } from './data.js';
 import { forgetOpened } from './sheet.js';
 
 export const SITES = {
@@ -29,18 +29,21 @@ export function linkRow(site) {
 const redraw = (site, focus) => { const el = document.querySelector(`.link-row[data-site="${site}"]`); if (!el) return; el.outerHTML = linkRow(site); if (focus) document.querySelector(`.link-row[data-site="${site}"] ${focus}`)?.focus(); };
 const titles = (ids) => (ids.length === 1 ? state.byId.get(ids[0])?.title || ids[0] : plural(ids.length, 'problem'));
 
-let busy = false;
-// site = the one whose button was pressed; without it (app opened) only new ticks are announced.
+let busy = false, asked = 0;
+// site = the one whose button was pressed. Without it (the app was opened or came back) only new ticks are announced,
+// and it is asked at most once a minute, as the server checks no more often than that.
 export async function syncLinks(site = null) {
-  if (busy || !state.me || !Object.values(state.links).some((m) => m.has(state.me.id))) return;
+  if (busy || (!site && Date.now() - asked < 60000) || !Object.values(state.links).some((m) => m.has(state.me.id))) return;
   busy = true;
+  asked = Date.now();
   try {
     const { results = [] } = await fnCall('leetcode', { action: 'sync' });
-    const own = results.filter((r) => r.user_id === state.me?.id);
+    const own = results.filter((r) => r.user_id === state.me.id);
     for (const r of own) { const link = state.links[r.site || 'leetcode'].get(r.user_id); if (link && !r.skipped && !r.error) link.checked_at = new Date().toISOString(); }
     const ticked = own.filter((r) => r.added?.length);
     if (ticked.length) {
       const ids = ticked.flatMap((r) => r.added);
+      await landed(ids);
       forgetOpened(ids);
       toast(`Ticked ${titles(ids)} from ${ticked.map((r) => SITES[r.site || 'leetcode'].name).join(' and ')}`, { ms: 3600, who: 'me' });
     } else if (site) {
@@ -61,16 +64,16 @@ document.addEventListener('click', async (e) => {
   if (what === 'sync') { setBusy(b, true, 'Checking…'); syncLinks(site); }
   if (what === 'unlink') {
     setBusy(b, true);
-    try { await fnCall('leetcode', { action: 'unlink', site }); state.links[site].delete(state.me.id); editing = null; redraw(site, '[data-link="edit"]'); saveCopy(); emit('all'); toast(`${SITES[site].name} disconnected. Your ticks stay.`); }
+    try { await fnCall('leetcode', { action: 'unlink', site }); setLink(site, null); editing = null; redraw(site, '[data-link="edit"]'); emit('all'); toast(`${SITES[site].name} disconnected. Your ticks stay.`); }
     catch (err) { caught('disconnect', err); setBusy(b, false); b.closest('form').querySelector('.note').textContent = err.message; }
   }
 });
 export async function connect(site, username) {
   const r = await fnCall('leetcode', { action: 'link', site, username });
-  state.links[site].set(state.me.id, { username: r.username, checked_at: new Date().toISOString() });
+  setLink(site, { username: r.username, checked_at: new Date().toISOString() });
   editing = null;
   redraw(site);
-  saveCopy();
+  await landed(r.added || []);
   emit('all');
   return r;
 }

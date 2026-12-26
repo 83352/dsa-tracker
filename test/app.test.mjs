@@ -193,3 +193,329 @@ describe('everyday use', { concurrency: 5 }, () => {
     assert.equal(me.password, 'brand-new-password');
   });
 });
+
+// ---------- nothing a person entered gets lost ----------
+describe('ticks and notes', { concurrency: 6 }, () => {
+  test('a note saved right before the page closes, without a connection', async (open) => {
+    const me = await s.person(), p = await open(me);
+    await section(p); const [a, b] = await firstIds(p, 2);
+    await s.note(me, b, 'old text'); await comeBack(p); await until('old note here', async () => (await stored(p, `copy:${me.id}`))?.includes('old text'));
+    const mend = s.cut(me);
+    await details(p, a); await p.fill('#d-note', 'new note'); await closeDetails(p);
+    await details(p, b); await p.fill('#d-note', 'new text'); await closeDetails(p);
+    await p.reload(); mend();
+    await until('both saved', async () => { const m = await s.marks(me); return m[a]?.note === 'new note' && m[b]?.note === 'new text'; }, 8000);
+  });
+
+  test('text still being typed when the page closes', async (open) => {
+    const me = await s.person(), p = await open(me);
+    await section(p); const [id] = await firstIds(p, 1);
+    await details(p, id); await p.locator('#d-note').pressSequentially('half written');
+    await p.reload();
+    await until('saved', async () => (await s.marks(me))[id]?.note === 'half written', 8000);
+  });
+
+  test('text still being typed when the session ends, sent after signing in again', async (open) => {
+    const me = await s.person(), p = await open(me), other = await open(me, { ctx: p.context(), url: '/#settings' });
+    await section(p); const [id] = await firstIds(p, 1);
+    await details(p, id); await p.locator('#d-note').pressSequentially('half written');
+    await other.locator('#settings-body [data-signout]').click();
+    await p.waitForSelector('#home:not(.hidden), #auth:not(.hidden)');
+    await go(p, '#signin'); await p.fill('#auth-user', me.username); await p.fill('#auth-pass', me.password); await p.click('#auth-submit');
+    await until('saved', async () => (await s.marks(me))[id]?.note === 'half written', 8000);
+    eq(p.errors, []);
+  });
+
+  test('a note written while the session cannot be renewed', async (open) => {
+    const me = await s.person(), p = await open(me, { clock: true });
+    await section(p); const [id] = await firstIds(p, 1);
+    await p.waitForTimeout(500);
+    const mend = s.fail(me, 'POST', /auth\/v1\/token/, 503);
+    await expire(p);
+    await details(p, id); await p.fill('#d-note', 'precious'); await closeDetails(p);
+    for (let i = 0; i < 12; i++) { await p.clock.runFor(4000); await wait(40); } // the library tries for 30 s, then goes on without a session
+    mend();
+    for (let i = 0; i < 30 && !(await s.marks(me))[id]; i++) { await p.clock.runFor(5000); await wait(60); }
+    assert.equal((await s.marks(me))[id]?.note, 'precious');
+  });
+
+  test('notes from two windows that were offline together', async (open) => {
+    const me = await s.person(), p = await open(me), q = await open(me, { ctx: p.context() });
+    await section(p); await section(q); const [a, b] = await firstIds(p, 2);
+    const mend = s.cut(me);
+    await details(p, a); await p.fill('#d-note', 'first window'); await closeDetails(p);
+    await details(q, b); await q.fill('#d-note', 'second window'); await closeDetails(q);
+    await wait(600); mend();
+    await until('both saved', async () => { const m = await s.marks(me); return m[a]?.note === 'first window' && m[b]?.note === 'second window'; }, 9000);
+    await wait(400); eq(Object.keys(await s.marks(me)).length, 2);
+  });
+
+  test('Revisit on a device that has not seen a newer note keeps that note', async (open) => {
+    const me = await s.person(), p = await open(me), q = await open(me);
+    await section(p); await section(q); const [id] = await firstIds(p, 1);
+    await details(p, id); await p.fill('#d-note', 'newer'); await closeDetails(p);
+    await until('note saved', async () => (await s.marks(me))[id]?.note === 'newer');
+    await details(q, id); await q.locator('#d-when label').nth(1).click(); await closeDetails(q);
+    await until('date saved', async () => (await s.marks(me))[id]?.revisit_on);
+    assert.equal((await s.marks(me))[id].note, 'newer');
+  });
+
+  test('closing the details without typing does not bring an older note back', async (open) => {
+    const me = await s.person(), p = await open(me);
+    await section(p); const [id] = await firstIds(p, 1);
+    await s.note(me, id, 'first'); await comeBack(p); await until('first note', async () => (await stored(p, `copy:${me.id}`))?.includes('first'));
+    await details(p, id); await s.note(me, id, 'second'); await comeBack(p);
+    await until('second note', async () => (await stored(p, `copy:${me.id}`))?.includes('second'));
+    await closeDetails(p); await wait(500);
+    assert.equal((await s.marks(me))[id].note, 'second');
+  });
+
+  test('the browser refuses to store anything: ticks and notes are still sent', async (open) => {
+    const me = await s.person(), p = await open(me);
+    await p.evaluate(() => { const real = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (/queue|copy/.test(k)) throw new DOMException('full', 'QuotaExceededError'); return real.call(this, k, v); }; });
+    await section(p); const [id] = await firstIds(p, 1);
+    await press(box(p, id)); await details(p, id); await p.fill('#d-note', 'kept'); await closeDetails(p);
+    await until('both on the server', async () => (await s.ticks(me)).includes(id) && (await s.marks(me))[id]?.note === 'kept');
+  });
+
+  test('a server in trouble does not take ticks and notes back', async (open) => {
+    const me = await s.person(), p = await open(me);
+    await section(p); const [id] = await firstIds(p, 1);
+    const mend = [s.fail(me, 'POST', /rest\/v1\/progress/, 405, { code: '25006', message: 'cannot execute INSERT in a read-only transaction' }), s.fail(me, 'POST', /problem_marks/, 500, { code: 'XX000', message: 'internal error' })];
+    await press(box(p, id)); await details(p, id); await p.fill('#d-note', 'kept'); await closeDetails(p);
+    await until('both tried', () => mend.every((m) => m.rule.hits)); await wait(200);
+    assert(await box(p, id).isChecked());
+    mend.forEach((f) => f()); await p.evaluate(() => dispatchEvent(new Event('online')));
+    await until('both on the server', async () => (await s.ticks(me)).includes(id) && (await s.marks(me))[id]?.note === 'kept', 9000);
+  });
+
+  test('a tick the server refuses for good is taken back, with a message', async (open) => {
+    const me = await s.person(), p = await open(me);
+    await section(p); const [id] = await firstIds(p, 1);
+    s.fail(me, 'POST', /rest\/v1\/progress/, 409, { code: '23503', message: 'no such problem' });
+    await press(box(p, id));
+    await until('taken back', async () => !(await box(p, id).isChecked()));
+    assert.match(await toast(p), /didn.t accept/);
+    eq(await stored(p, `queue:${me.id}`), '{}');
+  });
+
+  test('one tick the server refuses does not hold back the others', async (open) => {
+    const me = await s.person(), p = await open(me), late = 9;
+    await section(p, late); const ids = await p.locator('.coach').nth(late).locator('.line').evaluateAll((l) => l.slice(0, 7).map((x) => x.dataset.id));
+    await s.db.query('delete from public.problems where id = $1', [ids[4]]); // no other test uses this section
+    const mend = s.cut(me); for (const id of ids) await press(box(p, id));
+    mend(); await p.evaluate(() => dispatchEvent(new Event('online')));
+    await until('the others are saved', async () => (await s.ticks(me)).length === 6);
+    await until('taken back', async () => !(await box(p, ids[4]).isChecked())); assert.match(await toast(p), /didn.t accept/);
+    eq(await stored(p, `queue:${me.id}`), '{}');
+  });
+
+  test('what the server says decides: trouble keeps the tick, a refusal takes it back', async (open) => {
+    const me = await s.person(), p = await open(me); await section(p); const [id] = await firstIds(p, 1);
+    for (const [status, code, kept] of [[403, '42501', true], [429, undefined, true], [401, 'PGRST301', true], [503, '57014', true], [400, '23514', false], [400, 'P0001', false]]) {
+      const rule = s.fail(me, 'POST', /rest\/v1\/progress/, status, { code, message: 'from the test' });
+      await press(box(p, id)); await until(code, () => rule.rule.hits); await wait(80);
+      assert.equal(await box(p, id).isChecked(), kept, `${status} ${code}`);
+      if (kept) await press(box(p, id));
+      await until('nothing left', async () => (await stored(p, `queue:${me.id}`)) === '{}');
+      rule();
+    }
+  });
+
+  test('an older answer does not undo a newer tick, note or friend tick', async (open) => {
+    const me = await s.person(), ravi = await s.person('Ravi'); await s.befriend(me, ravi);
+    const p = await open(me);
+    await section(p); const [id, his] = await firstIds(p, 2);
+    await until('channels', () => s.listeners(me) && s.listeners(ravi)); await wait(400);
+    const post = s.hold(me, 'POST', /rest\/v1\/progress/, 'before'), lists = [me, ravi].map((who) => s.hold(me, 'GET', new RegExp(`progress.*${who.id}`))), notes = s.hold(me, 'GET', /problem_marks.*stage/);
+    await press(box(p, id)); await until('my tick sent', () => post.rule.hits);
+    await comeBack(p);
+    await until('older lists on their way', () => lists.every((h) => h.rule.hits) && notes.rule.hits);
+    post(); await details(p, id); await p.fill('#d-note', 'new'); await closeDetails(p); await s.solve(ravi, his);
+    await until('all on the server', async () => (await s.ticks(me)).includes(id) && (await s.marks(me))[id]?.note === 'new'); await wait(200);
+    lists.forEach((f) => f()); notes(); await wait(500);
+    assert(await box(p, id).isChecked(), 'my tick'); assert((await row(p, his).getAttribute('class')).includes('theirs'), 'his tick');
+    await details(p, id); assert.equal(await p.inputValue('#d-note'), 'new');
+  });
+
+  test('two windows: the answer to an older tick does not drop a newer untick', async (open) => {
+    const me = await s.person(), p = await open(me), q = await open(me, { ctx: p.context() });
+    await section(p); await section(q); const [id] = await firstIds(p, 1);
+    await until('channels', () => s.listeners(me) === 2);
+    const post = s.hold(me, 'POST', /rest\/v1\/progress/);
+    await press(box(p, id)); await until('sent', () => post.rule.hits); await until('seen in the other window', () => box(q, id).isChecked());
+    const mend = s.fail(me, 'DELETE', /progress/, 503);
+    await press(box(q, id)); await until('untick tried', () => mend.rule.hits);
+    post(); await wait(400); mend();
+    await q.evaluate(() => dispatchEvent(new Event('online')));
+    await until('unticked on the server', async () => !(await s.ticks(me)).includes(id), 8000);
+    assert(!(await box(q, id).isChecked()));
+  });
+
+  test('notes stay after one failed request', async (open) => {
+    const me = await s.person(), p = await open(me);
+    await section(p); const [id] = await firstIds(p, 1);
+    const mend = s.fail(me, 'GET', /problem_marks/, 401, { code: '42501', message: 'permission denied for table problem_marks' });
+    await comeBack(p); await until('asked', () => mend.rule.hits); await wait(300); mend();
+    await details(p, id); assert.equal(await p.locator('#d-note').count(), 1);
+  });
+
+  test('notes waiting to be sent by the previous version are sent, not deleted', async (open) => {
+    const me = await s.person(); await s.note(me, '3sum', 'on the server');
+    const p = await open(me);
+    await until('copy', async () => (await stored(p, `copy:${me.id}`))?.includes('on the server'));
+    s.cut(me);
+    // what the version before this one left behind: a list of ids, the text only in the copy ("jump-game" has none there)
+    await p.evaluate((id) => { const c = JSON.parse(localStorage[`copy:${id}`]); c.marks.push(['two-sum', { note: 'old queue', revisit_on: null, stage: 0 }]); localStorage[`copy:${id}`] = JSON.stringify(c); localStorage[`notes-queue:${id}`] = JSON.stringify(['two-sum', 'jump-game']); }, me.id);
+    await s.note(me, 'jump-game', 'newer on the server');
+    const ctx = p.context(); await p.close(); s.mend(me);
+    await open(me, { ctx });
+    await until('sent', async () => (await s.marks(me))['two-sum']?.note === 'old queue'); await wait(400);
+    const m = await s.marks(me); eq([m['3sum'].note, m['jump-game'].note], ['on the server', 'newer on the server']);
+  });
+});
+
+// ---------- opening, signing in and out, a bad connection ----------
+describe('session and connection', { concurrency: 6 }, () => {
+  test('a request that never gets an answer does not block the next tick', async (open) => {
+    const me = await s.person(), p = await open(me, { clock: true });
+    await section(p); const [a, b] = await firstIds(p, 2);
+    const post = s.hold(me, 'POST', /rest\/v1\/progress/, 'before');
+    await press(box(p, a)); await until('sent', () => post.rule.hits);
+    post.rule.method = 'none'; // only this first request hangs
+    await press(box(p, b));
+    for (let i = 0; i < 6; i++) { await p.clock.runFor(4000); await wait(100); }
+    await until('both ticks on the server', async () => (await s.ticks(me)).length === 2);
+  });
+
+  test('opened after more than an hour with no way to the server: the saved sheet at once', async (open) => {
+    const me = await s.person(); await s.solve(me, 'two-sum');
+    const p = await open(me); await until('copy', async () => (await stored(p, `copy:${me.id}`))?.includes('two-sum'));
+    s.cut(me); await expire(p); await p.reload();
+    await p.waitForSelector('#app:not(.hidden)', { timeout: 3000 });
+    assert.equal(await count(p, me), 1);
+  });
+
+  test('sign out ends this device only', async (open) => {
+    const me = await s.person(), p = await open(me, { url: '/#settings' }); await open(me);
+    assert.equal(s.sessions(me), 2);
+    await p.locator('#settings-body [data-signout]').click(); await p.waitForSelector('#home:not(.hidden)');
+    await until('one session left', () => s.sessions(me) === 1); await wait(200); assert.equal(s.sessions(me), 1);
+    assert.equal(await stored(p, TOKEN), null);
+  });
+
+  for (const [when, prepare] of [['', async () => {}], [' when the session has expired', expire]]) test(`sign out without a connection${when}`, async (open) => {
+    const me = await s.person(), p = await open(me, { url: '/#settings' });
+    await p.waitForSelector('#s-mail form'); s.cut(me); await prepare(p);
+    await p.locator('#settings-body [data-signout]').click();
+    await p.waitForSelector('#home:not(.hidden)');
+    await p.reload(); await p.waitForSelector('#home:not(.hidden)');
+    eq(await p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('copy:'))), []);
+  });
+
+  test('a failed refresh is tried again by itself', async (open) => {
+    const me = await s.person(), p = await open(me); await wait(500);
+    const mend = s.fail(me, 'POST', /rpc\/my_people/, 503, { message: 'busy' });
+    await comeBack(p); await p.waitForSelector('#net:not([hidden])'); mend();
+    await until('online again', async () => !(await p.locator('#net').isVisible()), 9000);
+  });
+
+  test('a friend\'s ticks made while the live connection was broken', async (open) => {
+    const me = await s.person(), ravi = await s.person('Ravi'); await s.befriend(me, ravi);
+    const p = await open(me); await section(p); const [id] = await firstIds(p, 1);
+    await until('channels', () => s.listeners(me) && s.listeners(ravi)); await wait(300);
+    s.drop(me); await until('dropped', () => !s.listeners(ravi)); await s.solve(ravi, id);
+    await until('his tick', async () => (await row(p, id).getAttribute('class')).includes('theirs'), 9000);
+  });
+
+  test('auto-tick shows what it ticked, also before the live channel is ready', async (open) => {
+    const me = await s.person(), name = `lc_${me.username}`; s.solves[name] = [['two-sum', 1766700000]];
+    await s.db.query('insert into leetcode_links (user_id, username) values ($1, $2)', [me.id, name]);
+    s.hold(me, 'JOIN', /./, 'before');
+    const p = await open(me);
+    await until('message', async () => /Two Sum/.test(await toast(p)));
+    assert.equal(await count(p, me), 1); assert.equal(await p.locator('#map .d.m[data-id="two-sum"]').count(), 1);
+  });
+
+  test('a friend who accepted while I had the app open is on the sheet, live', async (open) => {
+    const me = await s.person(), ravi = await s.person('Ravi'); await s.solve(ravi, 'two-sum');
+    await s.db.query('insert into friendships (a, b, requested_by) values (least($1::uuid, $2::uuid), greatest($1::uuid, $2::uuid), $1)', [me.id, ravi.id]);
+    const p = await open(me);
+    await s.db.query('update friendships set accepted_at = now() where $1 in (a, b)', [me.id]);
+    await go(p, '#friends'); await until('listed as friend', async () => /Your friends 1/.test(await p.locator('#v-people').innerText())); await go(p, '');
+    await until('his tick', async () => await count(p, ravi).catch(() => 0) === 1);
+    await until('live', () => s.listeners(ravi) === 1);
+  });
+
+  test('another friend on the sheet: live for them, my own channel stays as it is', async (open) => {
+    const me = await s.person(), two = [await s.person('Ravi'), await s.person('Anu')]; for (const f of two) await s.befriend(me, f);
+    const p = await open(me); await section(p); const [id] = await firstIds(p, 1);
+    await until('channels', () => s.listeners(me) === 1 && two.some(s.listeners));
+    const [now, next] = s.listeners(two[0]) ? two : two.toReversed(), joins = s.joins(me);
+    await p.selectOption('#compare', next.id); await until('follows the other', () => s.listeners(next) === 1 && !s.listeners(now));
+    eq([s.listeners(me), s.joins(me)], [1, joins]);
+    await s.solve(next, id); await until('their tick', async () => (await row(p, id).getAttribute('class')).includes('theirs'));
+  });
+
+  test('the first opening failed: the app opens by itself when the connection is back', async (open) => {
+    const me = await s.person(), p = await open(me); await wait(500); // the copy is written
+    await p.evaluate((k) => localStorage.removeItem(k), `copy:${me.id}`);
+    s.cut(me); await p.reload(); await p.waitForSelector('#fail:not(.hidden)', { timeout: 13000 }); assert.match(await p.locator('#fail-msg').innerText(), /connection/);
+    s.mend(me); await p.evaluate(() => dispatchEvent(new Event('online')));
+    await p.waitForSelector('#app:not(.hidden)');
+  });
+
+  test('an invite link when the session has ended: sign in, then the invite', async (open) => {
+    const me = await s.person(), ravi = await s.person('Ravi'), p = await open(me);
+    s.endSessions(me); await expire(p); await p.goto(`${s.url}/how.html`); await p.goto(`${s.url}/#add=${ravi.username}`);
+    await p.waitForSelector('#auth:not(.hidden)');
+    await p.fill('#auth-user', me.username); await p.fill('#auth-pass', me.password); await p.click('#auth-submit');
+    await until('the invite', async () => (await p.locator('#v-people').innerText()).includes(ravi.username));
+  });
+
+  test('sign in without a connection: says so', async (open) => {
+    const me = await s.person(), p = await open(null, { url: '/#signin' }); s.cut(me);
+    await p.fill('#auth-user', me.username); await p.fill('#auth-pass', me.password); await p.click('#auth-submit');
+    await until('message', async () => /connection/i.test(await p.locator('#auth-msg').innerText()));
+  });
+
+  test('odd addresses open the app', async (open) => {
+    const me = await s.person();
+    for (const hash of ['#add=%', '#constructor', '#nothing-here']) { const p = await open(me, { url: `/${hash}` }); eq([await p.locator('main.page:visible').count(), p.errors], [1, []], hash); }
+  });
+
+  test('the next person on this page sees nothing of the one before', async (open) => {
+    const me = await s.person(), ravi = await s.person('Ravi'), other = await s.person('Bala'); await s.befriend(me, ravi);
+    const p = await open(me, { url: '/#discover' }); await p.waitForSelector('#results .prow');
+    const post = s.hold(me, 'POST', /rest\/v1\/progress/), notes = s.hold(me, 'GET', /problem_marks/); await s.note(me, 'two-sum', 'private');
+    await go(p, ''); await section(p); const [id] = await firstIds(p, 1); await press(box(p, id)); await until('sent', () => post.rule.hits);
+    await comeBack(p); await until('asked', () => notes.rule.hits);
+    await go(p, '#settings'); await p.locator('#settings-body [data-signout]').click(); await p.waitForSelector('#home:not(.hidden)');
+    assert(!(await p.evaluate(() => document.querySelector('#app').textContent)).includes(me.username), 'signed out: no trace in the page');
+    await go(p, '#signin'); await p.fill('#auth-user', other.username); await p.fill('#auth-pass', other.password); await p.click('#auth-submit'); await p.waitForSelector('#app:not(.hidden)');
+    post(); notes(); await wait(500);
+    eq(await count(p, other), 0); eq(await s.ticks(other), []); eq(await s.ticks(me), [id]);
+    assert(!(await stored(p, `copy:${other.id}`) || '').includes('private'));
+    eq(p.errors, []);
+  });
+
+  test('signed out elsewhere while the app was closed: the saved names and ticks go, unsent changes stay', async (open) => {
+    const me = await s.person(), p = await open(me); await section(p); const [id] = await firstIds(p, 1);
+    s.cut(me); await press(box(p, id)); await until('copy', async () => (await stored(p, `copy:${me.id}`))?.includes(me.username));
+    await p.evaluate((k) => localStorage.removeItem(k), TOKEN); await p.reload(); await p.waitForSelector('#home:not(.hidden)');
+    assert.equal(await stored(p, `copy:${me.id}`), null); assert((await stored(p, `queue:${me.id}`)).includes(id));
+  });
+
+  test('opening Settings asks for the recovery email once', async (open) => {
+    const me = await s.person(), p = await open(me), from = s.log.length;
+    await p.locator('a[data-page="settings"]').first().click(); await p.waitForSelector('#s-mail form'); await wait(300);
+    assert.equal(asked(me, from).filter((e) => e.path.includes('recovery_emails')).length, 1);
+    await p.goBack(); await p.waitForSelector('#v-sheet:not([hidden])'); await p.goForward(); await p.waitForSelector('#v-settings:not([hidden])');
+  });
+
+  test('back after a few seconds: nothing is loaded again', async (open) => {
+    const me = await s.person(), p = await open(me); await until('channels', () => s.listeners(me) === 1); await wait(500);
+    const from = s.log.length; await hide(p, 'hidden'); await wait(300); await hide(p, 'visible'); await wait(500);
+    eq(asked(me, from).map((e) => e.path), []);
+  });
+});

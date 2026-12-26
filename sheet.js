@@ -1,6 +1,6 @@
 // The sheet page: the two of you, Up next, the dot map, and every section as a list that folds open in place.
 import {
-  $, esc, icon, plural, state, store, on, emit, doneSet, mine, theirs, solvers, crew, crewMax, isGroup, isTrio, hue, slices, initials, listNames, partnerId, friends, byActivity, nameOf, atKey, solvedAt, currentSheet, startOfDay,
+  $, esc, icon, plural, state, store, sheetFirst, on, emit, doneSet, mine, theirs, solvers, crew, crewMax, isGroup, isTrio, hue, slices, initials, listNames, partnerId, friends, byActivity, nameOf, atKey, solvedAt, currentSheet, startOfDay,
   siteOf, openAttrs, NEW_TAB, SHORT, reduced, phoneMQ, openDialog, SPRING, OUT, EXIT, enter, setNum, toast,
 } from './core.js';
 import { tick, nextProblem, setCrew, putOnSheet, isDue, dueList, remembered, revisitIn, markOf } from './data.js';
@@ -32,6 +32,7 @@ export function selectSheet(key) {
   if (key === currentSheet().key) return;
   state.sheet = key;
   store.setText('sheet', key);
+  sheetFirst();
   for (const b of $('switch').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.sheet === key);
   placeThumb();
   renderSheet();
@@ -49,7 +50,6 @@ function renderDuo() {
   const pid = partnerId(), group = isGroup();
   badge = initials(crew());
   const total = currentSheet().items.length;
-  const label = (p) => esc(p.display_name) + (all.some((q) => q !== p && q.display_name === p.display_name) ? ` (@${esc(p.username)})` : '');
   const linked = (uid) => Object.entries({ leetcode: 'LeetCode', gfg: 'GeeksforGeeks' }).filter(([site]) => state.links[site].has(uid))
     .map(([site, name]) => `<p class="p-lc">${name} <b>${esc(state.links[site].get(uid).username)}</b></p>`).join('');
   const who = (uid, cls, name) => `<div class="person ${cls}" data-uid="${uid}">
@@ -59,13 +59,13 @@ function renderDuo() {
   $('duo').innerHTML = who(state.me.id, 'me', `<span class="nm">${esc(nameOf(state.me.id))}</span><span class="you">you</span>`) + (group
     ? `<div class="crew"><ul>${crew().map((uid) => `<li class="${hue(uid)}" data-uid="${uid}"><span class="in on" aria-hidden="true">${esc(badge.get(uid))}</span><span class="nm">${esc(nameOf(uid))}</span><span class="c-today"><span data-today>0</span> today</span><b data-n></b></li>`).join('')}</ul><button class="link" type="button" data-crew>Change friends</button></div>`
     : pid ? who(pid, 'pt', all.length > 1
-      ? `<span class="pick"><select id="compare" aria-label="Friend on your sheet">${all.map((p) => `<option value="${p.id}"${p.id === pid ? ' selected' : ''}>${label(p)}</option>`).join('')}</select>${icon('down')}</span>`
+      ? `<span class="pick"><select id="compare" aria-label="Friend on your sheet">${all.map((p) => `<option value="${p.id}"${p.id === pid ? ' selected' : ''}>${esc(nameOf(p.id))}</option>`).join('')}</select>${icon('down')}</span>`
       : `<span class="nm">${esc(nameOf(pid))}</span>`).replace(/<\/div>$/, all.length > 1 ? '<p><button class="link" type="button" data-crew>Compare several</button></p></div>' : '</div>')
     : '<div class="person"><p class="p-name"><i class="d" aria-hidden="true"></i>Your friend</p><p class="p-wait">Add a friend to see their dots next to yours.</p><p><a class="btn" href="#friends">Find friends</a></p></div>');
 }
 $('duo').addEventListener('change', async (e) => {
   if (e.target.id !== 'compare') return;
-  await setCrew([e.target.value]);
+  await putOnSheet(e.target.value);
   $('compare')?.focus();
 });
 $('duo').addEventListener('click', (e) => { if (e.target.closest('[data-crew]')) chooseCrew(); });
@@ -95,8 +95,7 @@ function chooseCrew() {
     if (!on.size) return;
     const b = form.querySelector('[type="submit"]');
     b.disabled = true; b.textContent = 'Loading…';
-    const done = await setCrew([...on]);
-    if (done) dlg.close(); else { b.disabled = false; b.textContent = 'Show on sheet'; }
+    try { await setCrew([...on]); dlg.close(); } catch (err) { b.disabled = false; b.textContent = 'Show on sheet'; note.textContent = err.message; }
   });
 }
 

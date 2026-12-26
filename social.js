@@ -1,7 +1,7 @@
 // Friends, Discover and Settings. app.js decides which page is open and calls open() here.
 // Pages live at #friends, #discover and #settings; an invite link is #add=<username>.
-import { sb, state, store, $, esc, plural, toast, setBusy, friends, byActivity, crew, isGroup, hue, fnCall, caught, emit, openDialog, solvedAt } from './core.js';
-import { loadPeople, loadProgress, loadLinks, putOnSheet, subscribe, saveCopy } from './data.js';
+import { sb, state, store, $, esc, plain, plural, toast, setBusy, friends, byActivity, crew, isGroup, hue, fnCall, caught, emit, openDialog, solvedAt } from './core.js';
+import { refreshPeople, putOnSheet, saveCopy, forgetAll } from './data.js';
 import { SITES, linkRow } from './links.js';
 
 export function initSocial() {
@@ -20,9 +20,9 @@ export function initSocial() {
   const byId = (id) => state.people.find((p) => p.id === id) || found.rows.find((p) => p.id === id);
   let edits = 0; // requests, removals and blocks made here: a list asked for before one of them is out of date
   async function rpc(name, args) {
-    const { data, error } = await sb.rpc(name, args);
+    const { data, error, status } = await sb.rpc(name, args);
     if (name !== 'discover') edits++;
-    if (error) throw new Error(/fetch|network/i.test(error.message) ? "Couldn't reach the server. Check your connection and try again." : error.message);
+    if (error) throw new Error(plain(error, status));
     return data;
   }
 
@@ -35,10 +35,10 @@ export function initSocial() {
     wanted = '';
     if (found.q) found = { q: '', page: 0, rows: [], more: false, busy: false };
     renderPeople();
-    loadPeople().then(() => { if (pane === 'friends') renderLists(); }).catch(() => {});
+    refreshPeople().catch(() => {});
     search('', true); // from Friends too: Discover is one tap away, so its list is ready by then
   }
-  function invited(username) { invite = username.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20); }
+  function invited(username) { invite = username.toLowerCase().replace(/%[0-9a-f]{0,2}|[^a-z0-9_]/g, '').slice(0, 20); }
 
   function badge() {
     const n = kind('received').length;
@@ -158,21 +158,12 @@ export function initSocial() {
   });
 
   // ---------- actions ----------
-  // After any change: reload who I know, and redraw the sheet too when the friend shown on it changed.
-  async function sync() {
-    const before = state.crew.join();
-    await loadPeople();
-    if (before !== state.crew.join()) { await Promise.all([loadProgress(), loadLinks()]); subscribe(); }
-    saveCopy();
-    emit('all');
-    renderLists();
-  }
   async function add(username, name = username) {
     const r = await rpc('add_friend', { p_username: username });
     const p = found.rows.find((x) => x.username === username);
     if (p && r === 'sent') p.kind = 'sent';
     if (p && r === 'accepted') p.kind = 'friend';
-    if (r === 'sent' || r === 'accepted') await sync();
+    if (r === 'sent' || r === 'accepted') await refreshPeople();
     return { ok: r === 'sent' || r === 'accepted', text: ADD[r](name) };
   }
   view.addEventListener('submit', async (e) => {
@@ -217,17 +208,17 @@ export function initSocial() {
       if (what === 'accept') {
         const r = await rpc('accept_friend', { p_user: id });
         if (r === 'accepted') { const f = found.rows.find((x) => x.id === id); if (f) f.kind = 'friend'; }
-        await sync();
+        await refreshPeople();
         toast(r === 'accepted' ? ADD.accepted(p.display_name) : ADD[r](p.display_name), { who: r === 'accepted' ? 'pt' : null });
       }
       if (what === 'remove') {
         await rpc('remove_friend', { p_user: id });
         const f = found.rows.find((x) => x.id === id); if (f) f.kind = 'none';
-        await sync();
+        await refreshPeople();
         toast(p.kind === 'friend' ? `${p.display_name} removed.` : p.kind === 'sent' ? 'Request cancelled.' : 'Request declined.');
       }
-      if (what === 'block') { await rpc('block_user', { p_user: id }); found.rows = found.rows.filter((x) => x.id !== id); await sync(); toast(`${p.display_name} blocked.`); }
-      if (what === 'unblock') { await rpc('unblock_user', { p_user: id }); await sync(); toast(`${p.display_name} unblocked.`); }
+      if (what === 'block') { await rpc('block_user', { p_user: id }); found.rows = found.rows.filter((x) => x.id !== id); await refreshPeople(); toast(`${p.display_name} blocked.`); }
+      if (what === 'unblock') { await rpc('unblock_user', { p_user: id }); await refreshPeople(); toast(`${p.display_name} unblocked.`); }
     } catch (err) { caught('friend action', err); toast(err.message, { ms: 5000 }); }
     if (el?.isConnected) setBusy(el, false);
     if (pane === 'discover') renderResults();
@@ -274,9 +265,10 @@ export function initSocial() {
 
   // ---------- settings ----------
   async function setListed(on) {
-    const { error } = await sb.from('profiles').update({ discoverable: on }).eq('id', state.me.id);
-    if (error) throw new Error(error.message);
+    const { error, status } = await sb.from('profiles').update({ discoverable: on }).eq('id', state.me.id);
+    if (error) throw new Error(plain(error, status));
     state.profile.discoverable = on;
+    saveCopy();
   }
   const row2 = (title, text, body) => `<div class="set"><div class="set-t"><h3>${title}</h3>${text ? `<p>${text}</p>` : ''}</div><div>${body}</div></div>`;
   const part = (title, ...rows) => `<section class="part"><h2>${title}</h2>${rows.join('')}</section>`;
@@ -357,8 +349,8 @@ export function initSocial() {
       const name = input.value.trim();
       if (!name) { say('Enter a name.'); return input.focus(); }
       return run('Saving…', async () => {
-        const { error } = await sb.from('profiles').update({ display_name: name }).eq('id', state.me.id);
-        if (error) throw new Error(error.message);
+        const { error, status } = await sb.from('profiles').update({ display_name: name }).eq('id', state.me.id);
+        if (error) throw new Error(plain(error, status));
         state.profile.display_name = name;
         state.profiles.set(state.me.id, name);
         saveCopy();
@@ -371,7 +363,7 @@ export function initSocial() {
       if ($('s-pass1').value !== $('s-pass2').value) { say("Passwords don't match."); return $('s-pass2').focus(); }
       return run('Saving…', async () => {
         const { error } = await sb.auth.updateUser({ password: $('s-pass1').value });
-        if (error) throw new Error(error.message);
+        if (error) throw new Error(plain(error));
         form.reset();
         toast('Password changed.');
       });
@@ -399,10 +391,8 @@ export function initSocial() {
       setBusy(b, true, 'Deleting…');
       try {
         await fnCall('account', { action: 'delete', password: $('del-pass').value });
-        dlg.close();
-        history.replaceState(null, '', location.pathname + location.search);
-        await sb.auth.signOut({ scope: 'local' });
-        toast('Your account is deleted.');
+        forgetAll();
+        emit('gone', 'Your account is deleted.');
       } catch (err) { caught('delete account', err); setBusy(b, false, 'Delete account'); $('del-msg').textContent = err.message; $('del-pass').focus(); }
     };
   };

@@ -1,20 +1,27 @@
 // One problem, up close: who solved it and when, when it should come back, and a private note.
-import { $, esc, icon, state, mine, crew, hue, doneSet, nameOf, solvedAt, siteOf, openAttrs, NEW_TAB, dayName, onDay, openDialog } from './core.js';
+import { $, esc, icon, state, on, mine, crew, hue, doneSet, nameOf, solvedAt, siteOf, openAttrs, NEW_TAB, onDay, openDialog } from './core.js';
 import { tick, markOf, setMark, revisitIn, STEPS } from './data.js';
+
+let shown = null; // while the dialog is open: { save, news }
+const save = () => shown?.save();
+addEventListener('pagehide', save);
+document.addEventListener('visibilitychange', save);
+on('marks', () => shown?.news());
+on('all', () => shown?.news());
 
 export function openDetails(id) {
   const p = state.byId.get(id);
   const back = document.activeElement;
-  const m = markOf(id);
+  let seen = markOf(id).note; // the text the note box was filled with
   const when = (uid) => { const t = solvedAt(uid, id); return t ? ` ${onDay(t)}` : ''; };
   const facts = () => `<p><i class="d ${mine().has(id) ? 'm' : ''}" aria-hidden="true"></i>${mine().has(id) ? `You solved this${when(state.me.id)}` : "You haven't solved this yet"}</p>
     ${crew().map((uid) => `<p class="${hue(uid)}"><i class="d ${doneSet(uid).has(id) ? 'p' : ''}" aria-hidden="true"></i>${esc(nameOf(uid))} ${doneSet(uid).has(id) ? `solved this${when(uid)}` : "hasn't solved this yet"}</p>`).join('')}`;
   const dlg = openDialog(`<h2 id="sheet-t" tabindex="-1" autofocus>${esc(p.title)}<span>${[p.section, p.diff || p.tier].filter(Boolean).map(esc).join(' · ')}</span></h2>
     <div class="facts" id="d-facts">${facts()}</div>
     ${state.marksOn ? `<fieldset class="choice"><legend>Revisit</legend><div class="seg-row" id="d-when"></div><p class="hint" id="d-next" role="status"></p></fieldset>
-      <div class="field"><label for="d-note">Note</label><textarea id="d-note" rows="4" maxlength="2000" placeholder="The idea, in your own words">${esc(m.note)}</textarea><p class="hint">Only you can see this.</p></div>` : ''}
+      <div class="field"><label for="d-note">Note</label><textarea id="d-note" rows="4" maxlength="2000" placeholder="The idea, in your own words">${esc(seen)}</textarea><p class="hint">Only you can see this.</p></div>` : ''}
     <div class="sheet-acts row"><a class="btn primary" ${openAttrs(p)}>Open on ${esc(siteOf(p))}${icon('out')}${NEW_TAB}</a><button class="btn" type="button" id="d-tick"></button><button class="btn quiet" type="button" data-close>Close</button></div>`,
-  { onClose: () => { saveNote(); (back?.isConnected ? back : null)?.focus({ preventScroll: true }); } });
+  { onClose: () => { save(); shown = null; (back?.isConnected ? back : null)?.focus({ preventScroll: true }); } });
   function paint() {
     $('d-tick').textContent = mine().has(id) ? 'Untick' : 'Mark solved';
     if (!state.marksOn) return;
@@ -23,11 +30,15 @@ export function openDetails(id) {
       .map(([d, label, i]) => `<label><input type="radio" name="when" value="${d}"${(on ? i === stage : !d) ? ' checked' : ''}><span>${label}</span></label>`).join('');
     $('d-next').textContent = on ? `Comes back ${onDay(Date.parse(`${on}T00:00`))}. Each time you remember it, the gap grows.` : 'Pick when this should come back, so you don’t forget it.';
   }
-  const saveNote = () => { const note = $('d-note')?.value.trim(); if (note !== undefined && note !== markOf(id).note) setMark(id, { note }); };
+  const box = $('d-note');
+  shown = {
+    save() { const note = box?.value.trim(), was = seen; if (box && note !== was) { seen = note; setMark(id, { note }, was); } },
+    news() { if (box?.value.trim() === seen && markOf(id).note !== seen) box.value = seen = markOf(id).note; }, // changed elsewhere, untouched here
+  };
   paint();
   dlg.onchange = (e) => {
     if (e.target.name === 'when') { const d = +e.target.value; revisitIn(id, d, Math.max(0, STEPS.indexOf(d))); paint(); $('d-when').querySelector(':checked').focus(); }
-    if (e.target.id === 'd-note') saveNote();
+    if (e.target === box) save();
   };
   $('d-tick').onclick = () => { tick(id, !mine().has(id)); $('d-facts').innerHTML = facts(); paint(); };
 }

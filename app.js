@@ -1,9 +1,9 @@
 // DSA Mates: signing in, starting up and moving between pages. The pages themselves are in sheet.js, progress.js,
 // social.js (Friends, Discover, Settings) and home.js; data.js loads and saves.
 import { TURNSTILE_KEY } from './config.js';
-import { sb, $, state, on, emit, reduced, OUT, enter, toast, setBusy, fnCall, applog, report, caught } from './core.js';
-import { loadData, loadAll, openCopy, forgetCopy, subscribe, unsubscribe, listening, flush, waiting } from './data.js';
-import { syncSheet, renderSheet, placeNextbar, showAsk, hideAsk } from './sheet.js';
+import { sb, $, state, store, on, emit, reduced, OUT, enter, toast, setBusy, plural, plain, sleep, dateKey, fnCall, applog, report, caught } from './core.js';
+import { loadData, loadAll, openCopy, forgetCopies, subscribe, unsubscribe, live, flush, setNet, waiting } from './data.js';
+import { syncSheet, placeNextbar, showAsk } from './sheet.js';
 import { renderProgress } from './progress.js';
 import { syncLinks } from './links.js';
 import { initSocial } from './social.js';
@@ -18,6 +18,8 @@ function show(id) {
   if (id === 'auth' || id === 'fail') enter($(id).querySelector('.gate-inner'), { y: 10 });
   placeNextbar();
 }
+const shown = (id) => !$(id).classList.contains('hidden');
+const isOpen = () => shown('app');
 
 // ---------- auth ----------
 // Accounts are <username>@dsa.tejam.tech, created by the "signup" Edge Function.
@@ -80,11 +82,12 @@ const captcha = {
   reset() { this.token = ''; if (this.id !== null) window.turnstile?.reset(this.id); },
 };
 $('auth-toggle').onclick = () => {
-  const leaving = mode === 'reset';
+  const user = mode === 'reset' && storedUser(); // opened a reset link while still signed in
   resetToken = null;
+  if (user) return who(user);
+  if (booted === undefined) booted = null;
   setAuthMode(MODES[mode].to);
   $('auth-user').focus();
-  if (leaving && state.me) boot(); // opened a reset link while still signed in
 };
 
 // Show or hide what's typed, in both password boxes at once.
@@ -103,12 +106,10 @@ function authMsg(text, field) {
 
 // The email given at sign-up only counts once its code is entered, in Settings.
 async function sendCode(email) {
-  const who = state.me?.id;
   const go = () => { if (page !== 'settings') history.pushState(null, '', '#settings'); route(); $('s-mail')?.scrollIntoView({ block: 'center' }); };
   let msg = `We sent a code to ${email}.`, label = 'Enter code';
   try { await fnCall('recover', { action: 'set', email }); }
   catch (err) { caught('sign-up email', err); msg = `Your account is ready, but your email wasn't added. ${err.message}`; label = 'Settings'; }
-  if (!state.me || (who && who !== state.me.id)) return;
   toast(msg, { ms: 15000, action: { label, run: go } });
 }
 
@@ -139,14 +140,11 @@ $('auth-form').onsubmit = async (e) => {
     }
     if (mode === 'reset') {
       const { data, error } = await sb.auth.verifyOtp({ token_hash: resetToken, type: 'recovery' });
-      if (error) { done(); return authMsg('That link has expired or was already used. Ask for a new one.'); }
+      if (error) { done(); return authMsg(error.status === 403 ? 'That link has expired or was already used. Ask for a new one.' : plain(error)); }
       const saved = await sb.auth.updateUser({ password });
       resetToken = null;
-      state.me = data.user;
-      booted = data.user.id;
-      done();
-      toast(saved.error ? `You're signed in, but the password wasn't saved: ${saved.error.message} Try again in Settings.` : 'Password saved.', { ms: 5000 });
-      return boot();
+      who(data.user);
+      return toast(saved.error ? `You're signed in, but the password wasn't saved. ${plain(saved.error)} Set it in Settings.` : 'Password saved.', { ms: 5000 });
     }
     if (mode === 'up') {
       try { await fnCall('signup', { username: user, password, captcha: captcha.token }); }
@@ -155,30 +153,64 @@ $('auth-form').onsubmit = async (e) => {
     const { error } = await sb.auth.signInWithPassword({ email: toEmail(user), password });
     if (error) {
       done();
-      return authMsg(error.message === 'Invalid login credentials' ? 'Wrong username or password.' : error.message, 'auth-pass');
+      if (mode === 'up') { setAuthMode('in'); return authMsg(`Your account is ready, but signing in didn't work. ${plain(error)}`); }
+      return error.code === 'invalid_credentials' ? authMsg('Wrong username or password.', 'auth-pass') : authMsg(plain(error));
     }
     // success: the auth listener switches views; keep the button busy until then
     if (mail) sendCode(mail);
   } catch (err) {
     caught(`sign-in form (${mode})`, err);
     done();
-    authMsg(err?.message || "Couldn't reach the server. Check your connection and try again.");
+    authMsg(plain(err));
   }
 };
 
-const signOut = () => { hideAsk(); history.replaceState(null, '', location.pathname + location.search); sb.auth.signOut(); };
-document.addEventListener('click', (e) => { if (e.target.closest('[data-signout]')) signOut(); });
-$('fail-retry').onclick = () => (state.me ? boot() : location.reload());
+// One page belongs to one person. When that changes the page starts again, so nothing of the last person stays in memory.
+let booted;          // undefined until we know who it is; then their id, or null for nobody
+let leaving = false; // signing out: start again at the end of that, not in the middle
+function startAgain(note = '') {
+  history.replaceState({ note }, '', location.pathname + location.search);
+  location.reload();
+}
+function who(user) {
+  const uid = user?.id || null;
+  if (uid === booted) return;
+  if (booted) return startAgain();
+  clearTimeout(authWatch);
+  booted = uid;
+  if (!uid) { forgetCopies(); return showSignedOut(); }
+  state.me = user;
+  if (/^#sign(in|up)$/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+  document.title = 'DSA Mates';
+  setTimeout(boot, 0); // outside the auth callback (supabase-js recommends not awaiting inside it)
+}
+const SESSION = /^sb-.+-auth-token$/;
+function storedUser() { return store.get(store.keys().find((k) => SESSION.test(k)))?.user || null; }
+async function leave(note) {
+  leaving = true;
+  await Promise.race([sb.auth.signOut({ scope: 'local' }), sleep(4000)]); // without a connection the library may wait half a minute
+  store.keys().filter((k) => SESSION.test(k)).forEach(store.drop);
+  startAgain(note);
+}
+on('gone', leave); // the account was deleted
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-signout]');
+  if (!b) return;
+  setBusy(b, true, 'Signing out…');
+  await Promise.race([flush(), sleep(3000)]);
+  const n = waiting();
+  leave(n ? `${plural(n, 'change')} ${n === 1 ? "isn't" : "aren't"} on the server yet. ${n === 1 ? 'It goes' : 'They go'} out when you sign in here again.` : '');
+});
 
 // ---------- pages ----------
 const social = initSocial();
 const PAGES = { '': 'v-sheet', progress: 'v-progress', friends: 'v-people', discover: 'v-people', settings: 'v-settings' };
 let page = null;
 function route() {
-  if (!state.me || $('app').classList.contains('hidden')) return;
+  if (!isOpen()) return;
   let h = location.hash.slice(1);
-  if (h.startsWith('add=')) { social.invited(decodeURIComponent(h.slice(4))); h = 'friends'; history.replaceState(null, '', '#friends'); }
-  const next = h in PAGES ? h : '';
+  if (h.startsWith('add=')) { social.invited(h.slice(4)); h = 'friends'; history.replaceState(null, '', '#friends'); page = page && ''; }
+  const next = Object.hasOwn(PAGES, h) ? h : '';
   const changed = next !== page;
   const first = page === null;
   page = next;
@@ -187,6 +219,7 @@ function route() {
   for (const a of document.querySelectorAll('[data-page]')) (a.dataset.page === page || (page === 'discover' && a.dataset.page === 'friends')) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   document.title = page ? `${page[0].toUpperCase()}${page.slice(1)} · DSA Mates` : 'DSA Mates';
   if (page === 'progress') renderProgress();
+  if (!page && stale) { stale = false; syncSheet(); }
   social.open(page, changed);
   placeNextbar();
   if (!changed || first) return;
@@ -195,7 +228,7 @@ function route() {
   if (page) view.focus({ preventScroll: true });
   enter(view, { y: 8 });
 }
-addEventListener('hashchange', route);
+addEventListener('popstate', route); // also when a link or the app changes what follows #
 // Pressing the page you're already on takes you back to its top, as phone apps do.
 document.addEventListener('click', (e) => {
   const a = e.target.closest('[data-page]');
@@ -203,107 +236,123 @@ document.addEventListener('click', (e) => {
   if (a.dataset.page === page) { e.preventDefault(); scrollTo({ top: 0, behavior: reduced() ? 'auto' : 'smooth' }); }
   else if (!a.dataset.page) { e.preventDefault(); history.pushState(null, '', location.pathname + location.search); route(); }
 });
-addEventListener('popstate', route);
 
-on('all', () => { if (state.data && state.me) renderSheet(); });
-on('people', () => social.badge());
+// Anything may have changed: every page redraws what it shows. The sheet waits until it is on screen again.
+let stale = false;
+on('all', () => {
+  if (!isOpen()) return;
+  social.badge();
+  social.refresh();
+  if (page) stale = true; else syncSheet();
+});
 on('net', () => {
   const n = waiting();
   $('net').hidden = state.online || !state.me;
-  $('net').textContent = n ? `Offline. ${n} ${n === 1 ? 'change' : 'changes'} saved on this device` : 'Offline';
+  $('net').textContent = n ? `Offline. ${plural(n, 'change')} saved on this device` : 'Offline';
 });
 
 // ---------- starting up ----------
 // The last copy kept on this device goes on screen at once; the server's answer then updates it in place.
-let round = 0;
 async function boot() {
-  const mine = ++round;
-  const slow = setTimeout(() => { if (mine === round) show('boot'); }, 150); // quick starts never flash a loading screen
+  const slow = setTimeout(() => isOpen() || show('boot'), 150); // quick starts never flash a loading screen
+  const late = setTimeout(() => isOpen() || failBoot(new Error('The server took too long to answer')), 12000); // a later answer still opens the app
   try {
-    await within(loadData(), 'The problem list');
-    if (mine !== round) return;
-    const ready = openCopy();
-    if (ready) { clearTimeout(slow); social.badge(); open(); }
-    await refresh(!ready);
-    if (mine !== round) return;
-    if (!ready) open();
-  } catch (err) {
-    if (mine === round) failBoot(err);
-    return;
-  } finally { clearTimeout(slow); }
-  subscribe().catch(() => {});
-  flush();
-  Promise.race([syncLinks(), new Promise((r) => setTimeout(r, 2500))]).then(() => { showAsk(); nudge(); });
+    await loadData();
+    if (openCopy()) open();
+    await arrive();
+  } catch (err) { failBoot(err); } finally { clearTimeout(slow); clearTimeout(late); }
 }
-function open() { page = null; show('app'); syncSheet(); route(); }
-// needed = there's nothing on screen yet, so a failure has to be shown
-async function refresh(needed) {
-  try { await within(loadAll(), 'The server'); state.online = true; } catch (err) { caught('refresh', err); if (needed) throw err; state.online = false; }
-  emit('net');
-  if (needed || !state.me) return;
-  syncSheet();
-  if (page === 'progress') renderProgress();
-  social.refresh();
-}
-const within = (promise, what, ms = 12000) => Promise.race([promise, new Promise((_, no) => setTimeout(() => no(new Error(`${what} took too long to answer`)), ms))]);
+function open() { page = null; show('app'); social.badge(); syncSheet(); route(); }
 function failBoot(err) {
+  const why = plain(err);
+  $('fail-msg').textContent = why.includes('connection') ? why : `${why[0].toUpperCase()}${why.slice(1).replace(/\.$/, '')}. Check your connection, then try again.`;
+  if (shown('fail')) return;
   report('could not load', err);
-  const why = err?.message ? `${err.message[0].toUpperCase()}${err.message.slice(1).replace(/\.$/, '')}. ` : '';
-  $('fail-msg').textContent = `${why}Check your connection, then try again.`;
   show('fail');
 }
+function tryAgain() {
+  if (!state.me) return location.reload();
+  show('boot');
+  boot();
+}
+$('fail-retry').onclick = tryAgain;
 
-// Catch up on anything missed while the tab was in the background.
-let returning = false;
-let napping; // stop listening half a minute after the tab is hidden: live connections are limited
-document.addEventListener('visibilitychange', async () => {
-  if (!state.me || $('app').classList.contains('hidden')) return;
-  clearTimeout(napping);
-  if (document.visibilityState !== 'visible') { napping = setTimeout(unsubscribe, 30000); return; }
-  returning = true;
-  const before = state.crew.join();
+// One way to catch up, whatever the reason: opened, came back, connection back, channels joined again, last try failed.
+let running = null, again = false, retry, pause = 5000, upToDate = 0;
+function refresh() {
+  if (running) again = true; // its questions may be older than the reason for this call
+  return running ||= catchUp().finally(() => { running = null; });
+}
+on('missed', refresh);
+async function catchUp() {
+  let all, failure;
+  do {
+    again = false;
+    clearTimeout(retry);
+    if (isOpen()) subscribe();
+    const slow = setTimeout(() => setNet(false), 12000); // say so, and keep waiting
+    try { all = await loadAll(); failure = null; } catch (err) { caught('refresh', err); all = false; failure = err; }
+    clearTimeout(slow);
+    setNet(!failure);
+    if (isOpen()) emit('all'); else if (failure) failBoot(failure); else open();
+    if (isOpen()) subscribe(); // who is on the sheet may have changed
+  } while (again);
+  if (all) { upToDate = Date.now(); pause = 5000; return; }
+  retry = setTimeout(() => document.hidden || arrive(), pause);
+  pause = Math.min(pause * 2, 60000);
+}
+// The app was opened or came back: get the latest state, send what waits, look for auto-ticks, and only then ask.
+let arriving = false, hiddenAt = 0;
+const caughtUp = () => state.online && !running && live() && Date.now() - upToDate < 3e5 && Date.now() - hiddenAt < 3e4;
+async function arrive() {
+  arriving = true;
   try {
-    await refresh(false);
-    if (state.online && (!listening() || before !== state.crew.join())) subscribe().catch(() => {});
+    if (!caughtUp()) await refresh();
     flush();
-    await Promise.race([syncLinks(), new Promise((r) => setTimeout(r, 2500))]);
-  } finally { returning = false; }
+    if (isOpen()) await Promise.race([syncLinks(), sleep(2500)]);
+  } finally { arriving = false; }
+  if (!isOpen()) return;
   showAsk();
   nudge();
-});
-// The connection came back: catch up, then listen again. (Waiting ticks are sent by data.js.)
-addEventListener('online', async () => {
-  if (!state.me || $('app').classList.contains('hidden')) return;
-  await refresh(false);
-  if (state.online) subscribe().catch(() => {});
+}
+function wake() { if (isOpen()) arrive(); else if (shown('fail')) tryAgain(); }
+addEventListener('online', wake);
+let napping; // stop listening half a minute after the tab is hidden: live connections are limited
+document.addEventListener('visibilitychange', () => {
+  clearTimeout(napping);
+  if (!document.hidden) return wake();
+  hiddenAt = Date.now();
+  if (isOpen()) napping = setTimeout(unsubscribe, 30000);
 });
 // Two windows side by side: coming back changes focus, not visibility.
-addEventListener('focus', () => setTimeout(() => { if (!returning) showAsk(); }, 400));
+addEventListener('focus', () => setTimeout(() => { if (!arriving) showAsk(); }, 400));
+// Left open past midnight: "today" starts again.
+let today = dateKey();
+setInterval(() => { if (!document.hidden && isOpen() && today !== dateKey()) { today = dateKey(); refresh(); } }, 60000);
 
 // ---------- signed out: the home page, or the form at #signin / #signup ----------
 // Invite and reset links, and the installed app, go straight to the form.
-const HOME_TITLE = document.title;
 const home = initHome();
 initInstall();
 $('home-join').hidden = !TURNSTILE_KEY; // no human check yet = sign-up can't work, so don't offer it
 $('home-closed').hidden = !!TURNSTILE_KEY;
 function showSignedOut() {
   const h = location.hash;
-  const form = resetToken || installed() || /^#(sign(in|up)$|add=)/.test(h);
-  if (!form) { show('home'); home.open(); return; }
-  if (!resetToken) setAuthMode(h === '#signup' ? 'up' : 'in');
+  if (!installed() && !/^#(sign(in|up)$|add=)/.test(h)) { show('home'); home.open(); return; }
+  setAuthMode(h === '#signup' ? 'up' : 'in');
   show('auth');
 }
 addEventListener('hashchange', () => {
-  if (booted !== null || state.me) return;
+  if (booted !== null) return;
   showSignedOut();
   scrollTo(0, 0);
-  if (!$('auth').classList.contains('hidden')) $('auth-user').focus();
+  if (shown('auth')) $('auth-user').focus();
 });
 $('auth-home').onclick = (e) => {
-  if (state.me || installed()) return;
+  if (storedUser() || installed()) return;
   e.preventDefault();
   resetToken = null;
+  booted = null;
   history.pushState(null, '', location.pathname + location.search);
   showSignedOut();
 };
@@ -311,44 +360,16 @@ $('auth-home').onclick = (e) => {
 // No auth answer at all (supabase-js didn't load or hung): say so after 12 s.
 const authWatch = setTimeout(() => { if (booted === undefined) failBoot(new Error('Sign-in check took too long')); }, 12000);
 
-let booted; // undefined until the first auth event, so a signed-out start still shows the login form
-// Offline with an expired session, supabase-js reports "nobody". The session is still stored, so keep the person in.
-function storedUser() {
-  try { return JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => /^sb-.+-auth-token$/.test(k)))).user || null; } catch { return null; }
-}
 sb.auth.onAuthStateChange((event, session) => {
   applog.token = session?.access_token || '';
-  if (!session && event === 'INITIAL_SESSION' && !resetToken) { const user = storedUser(); if (user) session = { user }; }
-  const uid = session?.user?.id || null;
-  if (uid === booted) return;
-  clearTimeout(authWatch);
-  booted = uid;
-  if (!session) {
-    if (state.me) forgetCopy(state.me.id); // signed out: leave nothing of theirs on this device
-    round++;
-    state.me = state.profile = null;
-    state.done.clear(); state.at.clear(); state.marks.clear();
-    document.querySelectorAll('dialog[open]').forEach((d) => d.close());
-    state.fresh.clear();
-    state.people = [];
-    state.crew = [];
-    unsubscribe();
-    hideAsk();
-    $('toast').hidden = true;
-    $('auth-form').reset();
-    setAuthMode(resetToken ? 'reset' : 'in');
-    document.title = HOME_TITLE;
-    setBusy($('auth-submit'), false, MODES[mode].button);
-    showSignedOut();
-    return;
-  }
-  state.me = session.user;
-  if (/^#sign(in|up)$/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
-  document.title = 'DSA Mates';
-  if (resetToken) { setAuthMode('reset'); show('auth'); return; }
-  // run outside the auth callback (supabase-js recommends not awaiting inside it)
-  setTimeout(boot, 0);
+  if (resetToken || leaving) return;
+  // Offline with an expired session, supabase-js reports "nobody". The session is still stored, so keep the person in.
+  who(session?.user || (event === 'INITIAL_SESSION' && storedUser()));
 });
+if (resetToken) { clearTimeout(authWatch); setAuthMode('reset'); show('auth'); }
+// Start at once with the stored session. Links that need the form if that session has ended wait for the library.
+else if (!/^#(add=|sign)/.test(location.hash) && storedUser()) who(storedUser());
+if (history.state?.note) { toast(history.state.note, { ms: 8000 }); history.replaceState(null, ''); }
 
 // Installable app: the service worker caches the site so it opens from the home screen, even offline.
 if ('serviceWorker' in navigator) {
