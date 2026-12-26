@@ -27,7 +27,7 @@ function search(q) {
   const out = [];
   for (const p of state.byId.values()) {
     const title = p.title.toLowerCase();
-    const all = ` ${[p.title, p.section, p.sub, p.diff, p.id, p.also].join(' ').toLowerCase().replace(GAP, ' ')}`;
+    const all = p.words ??= ` ${[p.title, p.section, p.sub, p.diff, p.id, p.also].join(' ').toLowerCase().replace(GAP, ' ')}`; // the same at every key
     if (!words.every((w) => all.includes(` ${w}`) || (w.length > 2 && title.includes(w)))) continue;
     out.push([title.startsWith(words[0]) ? 0 : title.split(/[\s(-]+/).some((w) => w.startsWith(words[0])) ? 1 : title.includes(words[0]) ? 2 : 3, p]);
   }
