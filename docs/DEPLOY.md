@@ -4,7 +4,7 @@ Site on Vercel, everything else on Supabase (project `dsa-tracker`, region `ap-s
 
 ## First launch, in this order
 
-1. Save a local copy of the live data in `backup/` (git ignores it).
+1. Save a copy of the live data (see Backup).
 2. Apply `supabase/migrations/20261222_public.sql`, with the line `--@@problems@@` replaced by the contents of `supabase/problems.sql`. The old site keeps working: its two accounts become friends.
 3. Create the Vercel project `dsamates` from the GitHub repo (`vercel.json` holds the build and headers). Do this **before** step 4: the functions trust that address.
 4. Deploy the five Edge Functions (`log` needs `20261226_error_log.sql` first), each together with `_shared/kit.ts` and with JWT verification off (they check the caller themselves).
@@ -32,13 +32,30 @@ Also turn off "Allow new users to sign up" in Supabase Auth settings (accounts a
 
 - Site: `node scripts/build-site.mjs` builds `dist/`; Vercel runs it on every push. Its production branch is `main`, so until `public` is merged into `main`, pushing `public` makes only a preview and production is deployed by hand from `public`.
 - Problem lists: rerun `node scripts/problems-sql.mjs` and apply `supabase/problems.sql` **before** deploying the site.
-- Supabase's old `service_role` key stops working at the end of 2026. The deployed functions already read the new `SUPABASE_SECRET_KEYS` first.
+- Database: save a backup, then apply the new files in `supabase/migrations/` in date order. `supabase/schema.sql` and the files before it are already live and are never run again.
+- Functions: always all five together, because they share `_shared/kit.ts`: `supabase functions deploy signup recover account leetcode log --no-verify-jwt`. Then try one of each: a sign-up, "Check now" in Settings, a recovery code.
+- Database, functions and site can go live in any order: each works with the version before it (tested by running the tests with `SERVER_DIR` or `SITE_DIR` pointing at an older version).
+- Supabase switches off the old `anon` and `service_role` keys in early 2027. The functions read the new `SUPABASE_SECRET_KEYS` and `SUPABASE_PUBLISHABLE_KEYS` first; if one of them still needs an old key, its log in Supabase says so.
+
+## Backup
+
+The free plan makes none. Before every database change, and about once a week, with the [Supabase CLI](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore) and Docker, and the session pooler's connection string from Supabase → Connect:
+
+```sh
+supabase db dump --remote="[CONNECTION_STRING]" -f roles.sql --role-only
+supabase db dump --remote="[CONNECTION_STRING]" -f schema.sql
+supabase db dump --remote="[CONNECTION_STRING]" -f data.sql --use-copy --data-only
+```
+
+- Keep the files outside the project folder. `data.sql` holds everyone's password hashes, notes and recovery emails.
+- Not included: the timed jobs (`cron.schedule` lines in the migrations), the Edge Functions and their secrets.
+- Try restoring once, into an empty project; the page above has the command.
 
 ## Testing safely
 
 - `npm install` once, then `npm test` before every deploy. Nothing in it reaches the internet or the live project:
   - `test/db.test.mjs`: what each person may see and change, with the real SQL in an in-memory Postgres.
-  - `test/functions.test.mjs`: the Edge Functions with a fake database and fake outside sites.
+  - `test/functions.test.mjs`: the Edge Functions with the real SQL and fake outside sites (LeetCode, GeeksforGeeks, Turnstile, Resend).
   - `test/app.test.mjs`: the built site in a real browser (Chrome, Edge or Playwright's Chromium), with the real SQL and functions behind it (`test/backend.mjs`).
 - By hand: `dev.html` (mock backend), see the README.
 - On the live database: impersonate a member in SQL inside a transaction that is rolled back.

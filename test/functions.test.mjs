@@ -1,176 +1,245 @@
-// Edge Function test: runs the real function code in Node with a fake Supabase client and fake outside sites.
-import * as esbuild from 'esbuild';
-import path from 'node:path';
-import os from 'node:os';
+// The Edge Functions: the real code on the project's real SQL (backend.mjs), with only the rights a new Supabase project gives.
 import fs from 'node:fs';
+import { start } from './backend.mjs';
 
-let T, users, hits, mails, outside, links;
-const env = { SUPABASE_URL: 'http://fake', SUPABASE_SECRET_KEYS: '{"default":"sb_secret_x"}', SUPABASE_PUBLISHABLE_KEYS: '{"default":"sb_publishable_x"}' };
-function reset() {
-  for (const k of ['TURNSTILE_SECRET', 'RESEND_API_KEY']) delete env[k];
-  users = [{ id: 'u1', email: 'teja@dsa.tejam.tech', pw: 'pw-teja-1' }];
-  T = { app_config: [{ key: 'signup_cap', value: '5' }, { key: 'sync_secret', value: 'S3' }], profiles: [{ id: 'u1', username: 'teja', display_name: 'Teja' }], recovery_emails: [], progress: [], leetcode_links: [], gfg_links: [], error_log: [] };
-  hits = {}; mails = []; outside = []; links = 0;
-}
-globalThis.__fakeClient = () => {
-  const from = (t) => {
-    let rows = T[t], op = 'select', arg, one = false, count = false, opts = {};
-    const q = {
-      select(_c, o) { count = !!o?.count; return q; }, eq(k, v) { rows = rows.filter((r) => r[k] === v); return q; },
-      single() { one = true; return q; }, maybeSingle() { one = true; return q; },
-      insert(r) { op = 'insert'; arg = r; return q; }, upsert(r, o = {}) { op = 'upsert'; arg = r; opts = o; return q; }, update(r) { op = 'update'; arg = r; return q; }, delete() { op = 'delete'; return q; },
-      then(ok) {
-        const pk = t === 'progress' ? (a, b) => a.user_id === b.user_id && a.problem_id === b.problem_id : (a, b) => a.user_id === b.user_id;
-        let data = null, error = null;
-        if (op === 'select') data = one ? (rows[0] ? { ...rows[0] } : null) : rows.map((r) => ({ ...r }));
-        if (op === 'insert') { if (t === 'profiles' && arg.username.startsWith('admin')) error = { code: '23514' }; else T[t].push(...[].concat(arg)); }
-        if (op === 'upsert') { data = []; for (const r of [].concat(arg)) { const had = T[t].find((x) => pk(x, r)); if (!had) { T[t].push({ ...r }); data.push(r); } else if (!opts.ignoreDuplicates) Object.assign(had, r); } }
-        if (op === 'update') rows.forEach((r) => Object.assign(r, arg));
-        if (op === 'delete') T[t] = T[t].filter((r) => !rows.includes(r));
-        return Promise.resolve({ data, error, count: count ? rows.length : null }).then(ok);
-      },
-    };
-    return q;
-  };
-  return {
-    from,
-    async rpc(name, a) {
-      if (name === 'take_hit') { const k = `${a.p_kind}:${a.p_key}`; if ((hits[k] ?? 0) >= a.p_max) return { data: false }; hits[k] = (hits[k] ?? 0) + 1; return { data: true }; }
-      if (name === 'sync_due') return { data: T[`${a.p_site}_links`].slice(0, a.p_limit) };
-    },
-    auth: {
-      getUser: async (jwt) => ({ data: { user: users.find((u) => `jwt-${u.id}` === jwt) ?? null } }),
-      signInWithPassword: async ({ email, password }) => (users.some((u) => u.email === email && u.pw === password) ? {} : { error: {} }),
-      admin: {
-        createUser: async (u) => { const user = { id: `u${users.length + 1}`, email: u.email, pw: u.password }; users.push(user); return { data: { user } }; },
-        deleteUser: async (id) => { users = users.filter((u) => u.id !== id); return {}; },
-        generateLink: async () => { links++; return { data: { properties: { hashed_token: 'TOKEN' } } }; },
-      },
-    },
-  };
-};
-globalThis.fetch = async (url, o = {}) => {
-  url = String(url); outside.push(url);
-  const json = (b, status = 200) => new Response(JSON.stringify(b), { status });
-  if (url.includes('turnstile')) return json({ success: o.body.get('response') === 'good' });
-  if (url.includes('resend')) { mails.push(JSON.parse(o.body)); return json({}); }
-  if (url.includes('problems.json')) return json({ sheets: [{ rows: [['two-sum'], ['tuf-a', '', '', '', 0, '', 'a', ['GfG', 'https://www.geeksforgeeks.org/problems/a-slug/1', 'free']]] }] });
-  if (url.includes('leetcode')) { const { variables } = JSON.parse(o.body); if (variables.u.startsWith('broken')) return json({}, 429); return json({ data: { matchedUser: variables.u === 'nobody' ? null : { username: variables.u }, recentAcSubmissionList: [{ titleSlug: 'two-sum', timestamp: '1700000000' }, { titleSlug: 'not-on-sheet', timestamp: '1700000001' }] } }); }
-  if (url.includes('geeksforgeeks')) return json({ status: 'success', result: { Easy: { 1: { slug: 'a-slug', user_subtime: '2026-01-01 10:00:00' } } } });
-  throw new Error(`unexpected request ${url}`);
-};
-const realError = console.error; console.error = () => {};
-const realTimer = globalThis.setTimeout; globalThis.setTimeout = (f, ms, ...a) => realTimer(f, Math.min(ms ?? 0, 1), ...a);
+const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+const s = await start({ oldRights: false }), { db, env, mails, solves } = s;
+console.error = () => {}; // the functions print what went wrong
+const timer = globalThis.setTimeout; globalThis.setTimeout = (f, ms, ...a) => timer(f, ms === 400 ? 0 : ms, ...a); // the pause between two accounts
+const limitOf = AbortSignal.timeout; AbortSignal.timeout = (ms) => limitOf.call(AbortSignal, ms / 100); // "no answer" in 0.1 s
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fn-'));
-const fn = {};
-await Promise.all(['signup', 'account', 'recover', 'leetcode', 'log'].map((name) => esbuild.build({
-  entryPoints: [`supabase/functions/${name}/index.ts`], bundle: true, format: 'esm', outfile: path.join(dir, `${name}.mjs`), logLevel: 'error',
-  plugins: [{ name: 'fake', setup(b) { b.onResolve({ filter: /^npm:/ }, () => ({ path: 'fake', namespace: 'f' })); b.onLoad({ filter: /.*/, namespace: 'f' }, () => ({ contents: 'export const createClient = () => globalThis.__fakeClient();' })); } }],
-})));
-for (const name of ['signup', 'account', 'recover', 'leetcode', 'log']) {
-  globalThis.Deno = { env: { get: (k) => env[k] }, serve: (h) => { fn[name] = h; } };
-  await import(`file:///${path.join(dir, `${name}.mjs`).replace(/\\/g, '/')}`);
-}
-async function call(name, body, { as, headers = {}, method = 'POST' } = {}) {
-  const r = await fn[name](new Request('http://x', { method, headers: { 'cf-connecting-ip': '1.1.1.1', ...(as ? { authorization: `Bearer jwt-${as}` } : {}), ...headers }, body: method === 'POST' ? JSON.stringify(body) : undefined }));
-  return { s: r.status, h: r.headers, ...(await r.json().catch(() => ({}))) };
-}
 let good = 0, bad = 0;
 const ok = (name, got, want = true) => {
   if (JSON.stringify(got) === JSON.stringify(want)) { good++; return; }
   bad++;
   console.log(`FAIL ${name}  got ${JSON.stringify(got)} want ${JSON.stringify(want)}`);
 };
+const rows = async (sql, ...args) => (await db.query(sql, args)).rows;
+const val = async (sql, ...args) => Object.values((await rows(sql, ...args))[0] ?? {})[0];
+const logins = () => val('select count(*)::int from auth.users');
+const errors = () => rows('select side, level, place, message from error_log order by id');
+const forget = () => db.exec('truncate error_log; truncate private.hits');
+// Count a limit as used n times more, for the one who used it last.
+const use = (kind, n) => db.query('insert into private.hits (kind, key) select kind, key from (select kind, key from private.hits where kind = $1 order by at desc limit 1) h, generate_series(1, $2::int)', [kind, n]);
+const tokens = new Map();
+const token = (who) => { if (!tokens.has(who)) tokens.set(who, s.signIn(who).access_token); return tokens.get(who); };
+const until = async (what, f) => { for (let i = 0; i < 600; i++) { if (f()) return; await new Promise((r) => timer(r, 5)); } throw new Error(`waited 3 s for ${what}`); };
+let nets = 0;
+const network = () => `10.1.${++nets >> 8}.${nets & 255}`; // every call comes from a network of its own, unless it says which
+async function call(name, body, { as, from = network(), headers = {}, method = 'POST' } = {}) {
+  const r = await fetch(`${s.url}/functions/v1/${name}`, { method, headers: { 'cf-connecting-ip': from, ...(as ? { authorization: `Bearer ${token(as)}` } : {}), ...headers }, body: method === 'POST' ? JSON.stringify(body) : undefined });
+  return { s: r.status, h: r.headers, ...(await r.json().catch(() => ({}))) };
+}
+const teja = await s.person('Teja');
 
-// signup
-reset();
-const nu = { username: 'newbie', password: 'long-enough' };
-ok('signup closed without the captcha secret', (await call('signup', nu)).s, 503);
-env.TURNSTILE_SECRET = 'x';
-ok('bad captcha', (await call('signup', { ...nu, captcha: 'no' })).s, 400);
-ok('nothing created', users.length, 1);
-ok('dry run', [(await call('signup', { ...nu, dryRun: true })).s, users.length], [200, 1]);
+// ---------- signup ----------
+const nu = { username: 'newbie', password: 'long-enough', captcha: 'ok' };
+delete env.TURNSTILE_SECRET;
+ok('closed without the captcha secret', (await call('signup', nu)).s, 503);
+ok('a failure on our side is logged, without the form', [(await errors()).map((e) => [e.side, e.place]), JSON.stringify(await rows('select * from error_log')).includes('long-enough')], [[['server', 'signup']], false]);
+env.TURNSTILE_SECRET = 'x'; await forget();
+ok('a robot', (await call('signup', { ...nu, captcha: 'a robot' })).s, 400);
+ok('a robot learns nothing about names', (await call('signup', { ...nu, username: teja.username, captcha: 'a robot' })).error, (await call('signup', { ...nu, captcha: 'a robot' })).error);
+ok('dry run', [(await call('signup', { ...nu, captcha: '', dryRun: true })).s, await logins()], [200, 1]);
 ok('short password', (await call('signup', { ...nu, password: 'short' })).s, 400);
-ok('password contains username', (await call('signup', { ...nu, password: 'xxNewbie123' })).s, 400);
+ok('password contains the username', (await call('signup', { ...nu, password: 'xxNewbie123' })).s, 400);
 ok('bad username', (await call('signup', { ...nu, username: 'a b' })).s, 400);
-ok('taken', (await call('signup', { ...nu, username: 'TEJA' })).s, 409);
-ok('created with a profile', [(await call('signup', { ...nu, captcha: 'good' })).s, T.profiles.at(-1).username], [200, 'newbie']);
-ok('reserved name leaves no account behind', [(await call('signup', { ...nu, username: 'admin1', captcha: 'good' })).s, users.length], [400, 2]);
-T.app_config[0].value = '2';
-ok('cap reached', (await call('signup', { ...nu, username: 'third', captcha: 'good' })).s, 403);
-T.app_config[0].value = '999'; hits = {};
-let r; for (let i = 0; i < 21; i++) r = await call('signup', { username: `mass_${i}`, password: 'long-enough', captcha: 'good' });
-ok('20 accounts a day from one address', r.s, 429);
-ok('CORS: other sites are not allowed', (await call('signup', {}, { headers: { origin: 'https://evil.com' } })).h.get('access-control-allow-origin'), 'https://dsamates.vercel.app');
+ok('taken', (await call('signup', { ...nu, username: teja.username.toUpperCase() })).s, 409);
+ok('created with a profile', [(await call('signup', nu)).s, await val(`select display_name from profiles where username = 'newbie'`)], [200, 'Newbie']);
+ok('a reserved name leaves no login behind', [(await call('signup', { ...nu, username: 'admin1' })).s, await logins()], [400, 2]);
+await db.exec(`update app_config set value = '2' where key = 'signup_cap'`);
+ok('full', (await call('signup', { ...nu, username: 'third' })).s, 403);
+await db.exec(`update app_config set value = '1000' where key = 'signup_cap'`);
+const hostel = network();
+await call('signup', { ...nu, username: 'first_one' }, { from: hostel }); await use('signup', 59);
+ok('60 accounts a day from one network, and no login left behind', [(await call('signup', { ...nu, username: 'one_more' }, { from: hostel })).s, await logins()], [429, 3]);
+ok('others still can', (await call('signup', { ...nu, username: 'elsewhere' })).s, 200);
+ok('other sites are not allowed', (await call('signup', {}, { headers: { origin: 'https://evil.com' } })).h.get('access-control-allow-origin'), 'https://dsamates.vercel.app');
+// Auth breaks between the login and its profile, and while undoing it: docs/BUGS.md has the repair.
+const broken = [s.fail({}, 'POST', /profiles/, 500), s.fail({}, 'DELETE', /admin\/users/, 500)]; await forget();
+ok('half a sign-up: the usual text', (await call('signup', { ...nu, username: 'halfway' })).error, 'Something went wrong on our side. Try again in a minute.');
+broken.forEach((end) => end());
+ok('and one row to find it by', (await errors()).filter((e) => e.message.startsWith('login without a profile')).length, 1);
+const repair = read('docs/BUGS.md').match(/delete from auth\.users u[^;]+;/)[0].replace('<name>', 'halfway');
+ok('the repair leaves a login that was just made', await rows(repair), []);
+await db.exec(`update auth.users set created_at = now() - interval '2 days'`);
+ok('it removes this one', await rows(repair), [{ email: 'halfway@dsa.tejam.tech' }]);
+ok('and nobody who has a profile', await rows(repair.replaceAll('halfway', 'newbie')), []);
+const down = s.fail({}, 'POST', /admin\/users/, 503); await forget();
+ok('the sign-in service is down', [(await call('signup', { ...nu, username: 'later_on' })).s, (await errors()).length], [500, 1]);
+down();
 
-// account
-reset();
-ok('delete needs sign-in', (await call('account', { action: 'delete', password: 'pw-teja-1' })).s, 401);
-ok('delete needs the password', [(await call('account', { action: 'delete', password: 'x' }, { as: 'u1' })).s, users.length], [403, 1]);
-ok('delete', [(await call('account', { action: 'delete', password: 'pw-teja-1' }, { as: 'u1' })).s, users.length], [200, 0]);
+// ---------- what counts as one network ----------
+const keyOf = async (from) => { await call('signup', { ...nu, dryRun: true }, { from }); return val(`select key from private.hits where kind = 'signup-try' order by at desc limit 1`); };
+const home = await keyOf('2401:4900:1c2a:33ff::1');
+ok('IPv6: all addresses of one connection', [await keyOf('2401:4900:1C2A:33FF:abcd:1:2:3') === home, await keyOf('2401:4900:1c2a:3400::1') === home], [true, false]);
+ok('IPv6: the same address, written differently', await keyOf('2401:db8::7:0:0:0:1'), await keyOf('2401:0db8:0000:0007:0000:0000:0000:0001'));
+ok('IPv4 written as IPv6 is that one address', [await keyOf('::ffff:10.9.9.1') === await keyOf('10.9.9.1'), await keyOf('10.9.9.1') === await keyOf('10.9.9.2')], [true, false]);
+ok('no address is stored', JSON.stringify(await rows('select * from private.hits')).includes('10.9.9'), false);
 
-// recover
-reset();
-ok('email off without a key', (await call('recover', { action: 'set', email: 'a@b.com' }, { as: 'u1' })).s, 503);
+// ---------- account ----------
+const gone = await s.person('Gone');
+ok('delete needs sign-in', (await call('account', { action: 'delete', password: gone.password })).s, 401);
+ok('delete needs the password', [(await call('account', { action: 'delete', password: 'x' }, { as: gone })).s, (await call('account', { action: 'delete', password: {} }, { as: gone })).s], [403, 403]);
+const busy = s.fail(gone, 'POST', /token/, 503);
+ok('trouble at the sign-in service is not "wrong password"', (await call('account', { action: 'delete', password: gone.password }, { as: gone })).s, 500);
+busy();
+ok('delete', [(await call('account', { action: 'delete', password: gone.password }, { as: gone })).s, await val('select count(*)::int from auth.users where id = $1', gone.id)], [200, 0]);
+
+// ---------- recover ----------
+const reset = (who, o) => call('recover', { action: 'reset', username: who.username }, o);
+const to = () => mails.at(-1)?.to[0];
+delete env.RESEND_API_KEY;
+ok('email off without a key', (await call('recover', { action: 'set', email: 'a@b.com' }, { as: teja })).s, 503);
 env.RESEND_API_KEY = 'x';
 ok('set needs sign-in', (await call('recover', { action: 'set', email: 'a@b.com' })).s, 401);
-ok('bad address', (await call('recover', { action: 'set', email: 'a@b' }, { as: 'u1' })).s, 400);
-await call('recover', { action: 'set', email: 'A@b.com' }, { as: 'u1' });
+ok('bad address', [(await call('recover', { action: 'set', email: 'a@b' }, { as: teja })).s, (await call('recover', { action: 'set', email: ['a@b.com'] }, { as: teja })).s], [400, 400]);
+await call('recover', { action: 'set', email: 'A@b.com' }, { as: teja });
 const code = mails[0].text.match(/\d{6}/)[0];
-ok('unverified address gets no reset link', [(await call('recover', { action: 'reset', username: 'teja' })).s, mails.length], [200, 1]);
-ok('wrong code', (await call('recover', { action: 'verify', code: code === '000000' ? '000001' : '000000' }, { as: 'u1' })).s, 400);
-ok('right code', (await call('recover', { action: 'verify', code }, { as: 'u1' })).email, 'a@b.com');
-ok('code works once', (await call('recover', { action: 'verify', code }, { as: 'u1' })).s, 400);
-ok('reset mails a link', [(await call('recover', { action: 'reset', username: 'teja' })).s, mails.at(-1).to, mails.at(-1).text.includes('dsamates.vercel.app/#reset=TOKEN')], [200, ['a@b.com'], true]);
-const known = await call('recover', { action: 'reset', username: 'teja' }), ghost = await call('recover', { action: 'reset', username: 'ghost' });
+ok('unverified address gets no reset link', [(await reset(teja)).s, mails.length], [200, 1]);
+ok('wrong code', (await call('recover', { action: 'verify', code: code === '000000' ? '000001' : '000000' }, { as: teja })).s, 400);
+ok('right code', (await call('recover', { action: 'verify', code }, { as: teja })).email, 'a@b.com');
+ok('code works once', (await call('recover', { action: 'verify', code }, { as: teja })).s, 400);
+ok('reset mails a link', [(await reset(teja)).s, to(), mails.at(-1).text.includes('dsamates.vercel.app/#reset=')], [200, 'a@b.com', true]);
+const known = await reset(teja), ghost = await reset({ username: 'ghost' });
 ok('same reply for an unknown account', [known.s, known.ok], [ghost.s, ghost.ok]);
-for (let i = 0; i < 6; i++) await call('recover', { action: 'reset', username: 'teja' });
-ok('three reset links an hour', links, 3);
-await call('recover', { action: 'set', email: 'new@b.com' }, { as: 'u1' });
-for (let i = 0; i < 6; i++) await call('recover', { action: 'verify', code: 'nope' }, { as: 'u1' });
-ok('code dies after 5 wrong tries', (await call('recover', { action: 'verify', code: mails.at(-1).text.match(/\d{6}/)[0] }, { as: 'u1' })).s, 400);
+for (let i = 0; i < 4; i++) await reset(teja);
+ok('three reset links an hour', mails.filter((m) => m.text.includes('#reset=')).length, 3);
+await call('recover', { action: 'set', email: 'new@b.com' }, { as: teja });
+for (let i = 0; i < 6; i++) await call('recover', { action: 'verify', code: 'nope' }, { as: teja });
+ok('code dies after 5 wrong tries', (await call('recover', { action: 'verify', code: mails.at(-1).text.match(/\d{6}/)[0] }, { as: teja })).s, 400);
+await call('recover', { action: 'set', email: 'new@b.com' }, { as: teja });
+await call('recover', { action: 'verify', code: mails.at(-1).text.match(/\d{6}/)[0] }, { as: teja });
+ok('the old address is told of a change', [to(), mails.at(-1).subject], ['a@b.com', 'Your DSA Mates recovery email was changed to another address']);
+await call('recover', { action: 'remove' }, { as: teja });
+ok('and of a removal', [to(), mails.at(-1).subject, await val('select count(*)::int from recovery_emails')], ['new@b.com', 'Your DSA Mates recovery email was removed', 0]);
+// The mails of a day: 80, of which 25 are kept for resets.
+await db.query(`insert into recovery_emails (user_id, email) values ($1, 'a@b.com')`, [teja.id]);
+await use('mail-other', 55);
+ok('codes used up', (await call('recover', { action: 'set', email: 'x@b.com' }, { as: teja })).s, 429);
+await db.exec(`delete from private.hits where kind = 'reset-user'`); mails.length = 0;
+await reset(teja); ok('a reset still goes out', to(), 'a@b.com');
+const campus = network();
+await db.exec(`delete from private.hits where kind = 'reset-user'`); await reset(teja, { from: campus }); await use('reset-net-day', 14);
+await db.exec(`delete from private.hits where kind = 'reset-user'`); mails.length = 0;
+await reset(teja, { from: campus }); ok('15 resets a day from one network', mails.length, 0);
+await reset(teja); ok('someone elsewhere still gets one', to(), 'a@b.com');
+await db.exec(`delete from private.hits where kind = 'mail-other'`); await use('code-day', 8);
+ok('8 codes a day', (await call('recover', { action: 'set', email: 'x@b.com' }, { as: teja })).s, 429);
 
-// leetcode
-reset();
-ok('sync refused without sign-in or secret', [(await call('leetcode', { action: 'sync' })).s, (await call('leetcode', { action: 'sync' }, { headers: { 'x-sync-secret': 'guess' } })).s], [401, 401]);
-ok('unknown site user', (await call('leetcode', { action: 'link', username: 'nobody' }, { as: 'u1' })).s, 404);
-ok('link ticks', (await call('leetcode', { action: 'link', username: 'me' }, { as: 'u1' })).added, ['two-sum']);
-ok('gfg link ticks', (await call('leetcode', { action: 'link', site: 'gfg', username: 'me' }, { as: 'u1' })).added, ['tuf-a']);
-ok('own sync within a minute is skipped', (await call('leetcode', { action: 'sync' }, { as: 'u1' })).results.map((x) => x.skipped), [true, true]);
-T.leetcode_links.push({ user_id: 'u2', username: 'other', watermark: null, checked_at: null });
-ok('my sync leaves others alone', [(await call('leetcode', { action: 'sync' }, { as: 'u1' })).results.every((x) => x.user_id === 'u1'), T.leetcode_links[1].checked_at], [true, null]);
-await call('leetcode', { action: 'sync' }, { headers: { 'x-sync-secret': 'S3' } });
-ok('background run syncs the others', T.progress.some((p) => p.user_id === 'u2'));
-T.progress = T.progress.filter((p) => p.user_id !== 'u2');
-await call('leetcode', { action: 'sync' }, { headers: { 'x-sync-secret': 'S3' } });
-ok('an untick stays unticked', T.progress.some((p) => p.user_id === 'u2'), false);
-T.leetcode_links = Array.from({ length: 40 }, (_, i) => ({ user_id: `b${i}`, username: `broken${i}`, watermark: null, checked_at: null })); T.gfg_links = []; outside = [];
-await call('leetcode', { action: 'sync' }, { headers: { 'x-sync-secret': 'S3' } });
-ok('stops after three failures in a row', outside.filter((u) => u.includes('leetcode')).length, 3);
-T.leetcode_links = Array.from({ length: 40 }, (_, i) => ({ user_id: `b${i}`, username: `fine${i}`, watermark: null, checked_at: null })); outside = [];
-await call('leetcode', { action: 'sync' }, { headers: { 'x-sync-secret': 'S3' } });
-ok('batch of 25', outside.filter((u) => u.includes('leetcode')).length, 25);
+// ---------- leetcode ----------
+const link = (who, username, site) => call('leetcode', { action: 'link', site, username }, { as: who });
+const sync = (who) => call('leetcode', { action: 'sync' }, { as: who });
+const again = () => db.exec(`update leetcode_links set checked_at = null; update gfg_links set checked_at = null`); // as if some time had passed
+const row = JSON.parse(read('data/problems.json')).sheets[0].rows.find((r) => r[7]?.[0] === 'GfG'), gfg = row[7][1].match(/problems\/([^/]+)/)[1];
+const T = 1766700000; // a moment on 26 December 2025
+await forget();
+ok('needs sign-in or the secret', [(await call('leetcode', { action: 'sync' })).s, (await call('leetcode', { action: 'sync' }, { headers: { 'x-sync-secret': 'guess' } })).s, (await call('leetcode', { action: {}, site: {} })).s], [401, 401, 401]);
+ok('no such site or action', [(await call('leetcode', { action: 'sync', site: 'constructor' }, { as: teja })).s, (await call('leetcode', { action: 'x' }, { as: teja })).s], [400, 400]);
+ok('nobody by that name', [(await link(teja, 'nobody')).s, (await link(teja, 'nobody', 'gfg')).s, (await link(teja, { a: 1 })).s], [404, 404, 400]);
+ok('none of this is an error of ours', await errors(), []);
+solves.Teja_LC = [['two-sum', T], ['not-on-the-sheet', T + 1]]; solves.teja_gfg = [[gfg, T]];
+ok('connecting ticks', (await link(teja, 'teja_lc')).added, ['two-sum']);
+ok('GfG too', (await link(teja, 'teja_gfg', 'gfg')).added, [row[0]]);
+ok('with the time it was solved', await val(`select extract(epoch from done_at)::int from progress where user_id = $1 and problem_id = 'two-sum'`, teja.id), T);
+ok('within a minute it is not asked again', (await sync(teja)).results.map((x) => x.skipped), [true, true]);
+solves.kmp = [['find-the-index-of-the-first-occurrence-in-a-string', T]];
+const pat = await s.person('Pat');
+ok('a problem LeetCode has renamed', (await link(pat, 'kmp')).added, ['implement-strstr']);
 
-// error log
-reset();
+await s.unsolve(teja, 'two-sum', row[0]); await again();
+ok('unticked stays unticked', [(await sync(teja)).results.map((x) => x.added), await s.ticks(teja)], [[[], []], []]);
+ok('also when the same name is saved again', [(await link(teja, 'TEJA_LC')).added, (await link(teja, 'Teja_GfG', 'gfg')).added], [[], []]);
+await call('leetcode', { action: 'unlink' }, { as: teja });
+ok('disconnecting and connecting brings the ticks back', (await link(teja, 'teja_lc')).added, ['two-sum']);
+
+solves.Teja_LC = 429; await again(); await forget();
+ok('a check that fails says so', (await sync(teja)).results.find((x) => x.site === 'leetcode').error, 'LeetCode answered 429');
+ok('and is logged', (await errors()).map((e) => [e.level, e.place]), [['warn', 'own sync:leetcode']]);
+solves.fresh = 429; await forget();
+const first = await link(pat, 'fresh');
+ok('connected, but the first check fails', [first.s, first.pending, (await errors()).map((e) => e.level)], [200, true, ['warn']]);
+solves.fresh = [['3sum', T]]; await again();
+ok('the next one ticks', (await sync(pat)).results[0].added, ['3sum']);
+solves.fresh = null; await again();
+ok('no list is not an error', !(await sync(pat)).results[0].error);
+delete solves.fresh; await again();
+ok('a name that is gone is', (await sync(pat)).results[0].error, 'no LeetCode user called “fresh”');
+solves.fresh = []; await again(); await forget();
+const stuck = s.fail({}, 'PATCH', /leetcode_links/, 500, { message: 'permission denied for table leetcode_links' });
+ok('our own trouble is not theirs to read', [(await sync(pat)).results[0].error, (await errors()).map((e) => e.level)], ['Something went wrong on our side. Try again in a minute.', ['error']]);
+stuck();
+s.hangs.add('fresh');
+ok('no answer at all', (await sync(pat)).results[0].error.length > 0);
+s.hangs.clear();
+
+// the background run
+const eve = await s.person('Eve');
+solves.eve_lc = [['two-sum', T]]; await link(eve, 'eve_lc'); await s.unsolve(eve, 'two-sum');
+solves.eve_lc = [['two-sum', T], ['jump-game', T + 9]]; solves.fresh = [['3sum', T], ['4sum', T + 5]]; await again();
+s.visits.length = 0; await sync(eve);
+ok('my own check leaves others alone', [await s.ticks(eve), (await s.ticks(pat)).includes('4sum')], [['jump-game'], false]);
+await s.unsolve(eve, 'jump-game'); await again(); await s.cron();
+ok('the background run ticks for everyone, and what was unticked stays so', [await s.ticks(eve), (await s.ticks(pat)).includes('4sum')], [[], true]);
+// It reads its list first and can reach a person a minute later.
+solves.eve_lc = [['two-sum', T], ['jump-game', T + 9], ['4sum', T + 20]]; await again();
+let go = s.hold({}, 'POST', /rpc\/sync_due/), run = s.cron();
+await until('the list', () => go.rule.hits);
+await sync(eve); await s.unsolve(eve, '4sum'); go(); await run;
+ok('unticked while the run was busy', await s.ticks(eve), []);
+solves.other_name = [['3sum', T + 1]]; await again();
+let answer; solves.eve_lc = new Promise((r) => { answer = r; }); run = s.cron(); s.visits.length = 0;
+await until('LeetCode', () => s.visits.includes('leetcode.com'));
+await link(eve, 'other_name'); answer([['two-sum', T + 5000]]); await run;
+solves.other_name = [['3sum', T + 1], ['jump-game', T + 50]]; await again();
+ok('another name saved while the run was busy keeps its own place', (await sync(eve)).results[0].added, ['jump-game']);
+
+await db.exec('truncate leetcode_links, gfg_links');
+const crowd = (name) => db.exec(`insert into auth.users (id, email) select gen_random_uuid(), '${name}_' || i || '@dsa.tejam.tech' from generate_series(1, 30) i;
+  insert into profiles (id, username, display_name) select id, split_part(email, '@', 1), 'U' from auth.users where email like '${name}\\_%';
+  insert into leetcode_links (user_id, username) select id, username from profiles where username like '${name}\\_%'`);
+await crowd('down'); for (let i = 1; i <= 30; i++) solves[`down_${i}`] = 503;
+s.visits.length = 0; await forget(); await s.cron();
+ok('stops after three failures in a row, with one report', [s.visits.filter((v) => v === 'leetcode.com').length, (await errors()).map((e) => e.place)], [3, ['background sync:leetcode']]);
+await db.exec('truncate leetcode_links');
+await crowd('fine'); for (let i = 1; i <= 30; i++) solves[`fine_${i}`] = [];
+s.hangs.add('fine_1'); s.visits.length = 0; await s.cron(); s.hangs.clear();
+ok('25 at a time; one that never answers does not hold up the others', [s.visits.filter((v) => v === 'leetcode.com').length, await val('select count(*)::int from leetcode_links where checked_at is null')], [25, 5]);
+await db.exec('truncate leetcode_links');
+
+// ---------- the sign-in check itself is down ----------
+await forget();
+const out = s.fail(teja, 'GET', /auth\/v1\/user/, 503);
+ok('is not "sign in first"', [(await sync(teja)).s, (await call('account', { action: 'delete', password: 'x' }, { as: teja })).s], [500, 500]);
+await forget();
+ok('reports are still taken', [(await call('log', { events: [{ message: 'boom' }] }, { as: teja })).s, (await errors()).map((e) => e.side)], [200, ['app']]);
+out();
+await forget();
+s.endSessions(teja);
+ok('a session that has ended is', [(await sync(teja)).s, (await call('leetcode', { action: 'sync' }, { headers: { authorization: 'Bearer nonsense' } })).s, (await errors()).length], [401, 401, 0]);
+tokens.delete(teja);
+
+// ---------- log ----------
+await forget();
 const ev = (o) => ({ events: [{ place: 'app.js', message: 'boom', ...o }] });
-ok('signed-out report is stored', [(await call('log', ev())).s, T.error_log.length, T.error_log[0].side, T.error_log[0].user_id], [200, 1, 'app', null]);
-await call('log', ev({ side: 'server', user_id: 'u9', message: 'bad for a.b@c.com at https://x.com/y?name=zed#reset=abc eyJhbGci.abc.def sb_secret_abcdefgh "Ravi"', trail: ['open /#add=someone', 7, 'reset=QQQ'] }), { as: 'u1' });
-const got = T.error_log[1];
-ok('sender cannot fake who or where', [got.side, got.user_id], ['app', 'u1']);
-ok('private things are taken out', /a\.b|c\.com|zed|abc|Ravi|someone|QQQ/.test(JSON.stringify(got)), false);
-await call('log', { events: Array.from({ length: 50 }, () => ({ message: 'x'.repeat(9000), stack: 'y'.repeat(9000) })) });
-ok('ten at a time, cut to size', [T.error_log.length, T.error_log.at(-1).message.length, T.error_log.at(-1).stack.length], [12, 500, 3000]);
-ok('junk is ignored', [(await call('log', { events: [null, 4, {}, { message: {} }] })).s, (await call('log', {})).s, T.error_log.length], [200, 200, 12]);
-for (let i = 0; i < 130; i++) await call('log', ev());
-ok('120 reports an hour from one address', T.error_log.length <= 12 + 120, true);
-reset(); env.TURNSTILE_SECRET = '';
-await call('signup', { username: 'newbie', password: 'long-enough' });
-ok('server failures are logged without the form', [T.error_log.length, T.error_log[0].side, JSON.stringify(T.error_log).includes('long-enough')], [1, 'server', false]);
-await call('signup', { username: 'a b', password: 'long-enough' });
-ok('ordinary refusals are not', T.error_log.length, 1);
+const logged = () => rows('select side, user_id, message, stack, trail, page from error_log order by id');
+ok('signed-out report is stored', [(await call('log', ev())).s, (await logged()).map((e) => [e.side, e.user_id])], [200, [['app', null]]]);
+await call('log', ev({ side: 'server', user_id: pat.id, message: 'bad for a.b@c.com at https://x.com/y?name=zed#reset=abc eyJhbGci.abc.def sb_secret_abcdefgh "Ravi"', trail: ['open /#add=someone', 7, 'reset=QQQ'] }), { as: teja });
+const got = (await logged())[1];
+ok('sender cannot fake who or where', [got.side, got.user_id], ['app', teja.id]);
+ok('private things are taken out', /a\.b|c\.com|zed|abc|Ravi|someone|QQQ/.test(JSON.stringify({ ...got, user_id: '' })), false);
+await call('log', ev({ message: `${'x '.repeat(330)}someone.with.a.long.name@example.com` }));
+ok('also when the text is cut in the middle of them', /someone/.test(JSON.stringify(await logged())), false);
+await forget();
+await call('log', { events: Array.from({ length: 50 }, () => ({ message: 'x '.repeat(4500), stack: 'y '.repeat(4500) })) });
+ok('ten at a time, cut to size', (await logged()).map((e) => [e.message.length, e.stack.length]), Array(10).fill([500, 3000]));
+ok('junk is ignored', [(await call('log', { events: [null, 4, {}, { message: {} }] })).s, (await call('log', {})).s, (await logged()).length], [200, 200, 10]);
+const loop = network(); await call('log', ev(), { from: loop }); await use('log', 119);
+ok('120 reports an hour from one network, with the same answer', [(await call('log', ev(), { from: loop })).s, (await logged()).length], [200, 11]);
 
-fs.rmSync(dir, { recursive: true, force: true });
+// ---------- together ----------
+ok('the functions and the site use the same supabase-js', fs.readdirSync(new URL('../vendor', import.meta.url)).some((f) => f.includes(read('supabase/functions/_shared/kit.ts').match(/supabase-js@([\d.]+)'/)[1])), true);
+
 console.log(`edge functions: ${good} checks passed, ${bad} failed`);
+await s.stop();
 process.exit(bad ? 1 : 0);

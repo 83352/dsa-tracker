@@ -2,13 +2,13 @@
 // POST {action:"link", site?, username}  (member) check the user exists on that site, save it, sync now.
 // POST {action:"unlink", site?}          (member) stop syncing that site.
 // POST {action:"sync"}                   (member) sync the caller's own accounts, at most once a minute;
-//                                        with the x-sync-secret header (pg_cron, every 15 min): a batch of the
+//                                        with the x-sync-secret header (pg_cron, every 5 min): a batch of the
 //                                        longest-waiting accounts of people who used the app in the last 14 days.
 //   site is "leetcode" (default) or "gfg".
 // Sync reads public solves (LeetCode: last 20 accepted; GfG: every solved problem, no login on either) and ticks
 // the ones on a sheet and newer than the stored watermark, so a problem you untick never comes back by itself.
 // Code360 is not here: its solved list is private to the signed-in owner.
-import { caller, limit, record, Refused, serve, SITE } from '../_shared/kit.ts';
+import { caller, limit, must, OURS, record, Refused, serve, SITE, text } from '../_shared/kit.ts';
 
 const SITE_DATA = `${SITE}/data/problems.json`;
 const BATCH = 25; // accounts per site per background run
@@ -19,10 +19,10 @@ type Solve = { slug: string; at: number }; // at = unix seconds
 
 // Problem slug on each site -> sheet ids it ticks. A GfG problem can stand in for more than one row.
 type Lookup = Record<Site, Map<string, string[]>>;
-let lookup: Lookup | null = null;
-async function sheetLookup(): Promise<Lookup> {
-  if (lookup) return lookup;
-  const data = await fetch(SITE_DATA).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+let lookup: Promise<Lookup> | null = null; // kept while this worker lives
+const sheetLookup = () => (lookup ??= loadLookup().catch((e) => { lookup = null; throw e; }));
+async function loadLookup() {
+  const data = await fetch(SITE_DATA, { signal: AbortSignal.timeout(10_000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   if (!data?.sheets) throw new Error('the problem list did not load');
   const out: Lookup = { leetcode: new Map(), gfg: new Map() };
   const put = (m: Map<string, string[]>, slug: string, id: string) => {
@@ -34,15 +34,17 @@ async function sheetLookup(): Promise<Lookup> {
     if (!id.startsWith('tuf-')) put(out.leetcode, id, id);
     const gfg = r[7]?.[0] === 'GfG' && String(r[7][1]).match(/\/problems\/([^/]+)/)?.[1];
     if (gfg) put(out.gfg, gfg, id);
+    const renamed = r[7]?.[0] === 'LeetCode' && String(r[7][1]).match(/\/problems\/([^/]+)/)?.[1]; // LeetCode's new name for it
+    if (renamed) put(out.leetcode, renamed, id);
   }
-  return (lookup = out);
+  return out;
 }
 
 async function leetcode(query: string, variables: Record<string, unknown>) {
   const res = await fetch('https://leetcode.com/graphql', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Referer: 'https://leetcode.com', 'User-Agent': 'Mozilla/5.0 (dsa-tracker sync)' },
-    body: JSON.stringify({ query, variables }),
+    body: JSON.stringify({ query, variables }), signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) throw new Error(`LeetCode answered ${res.status}`);
   const body = await res.json();
@@ -55,7 +57,7 @@ async function gfgSolves(handle: string): Promise<Solve[] | null> {
   const res = await fetch('https://practiceapi.geeksforgeeks.org/api/v1/user/problems/submissions/', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0 (dsa-tracker sync)' },
-    body: JSON.stringify({ handle, requestType: '', year: '', month: '' }),
+    body: JSON.stringify({ handle, requestType: '', year: '', month: '' }), signal: AbortSignal.timeout(10_000),
   });
   if (res.status === 406) return null; // no such user
   if (!res.ok) throw new Error(`GeeksforGeeks answered ${res.status}`);
@@ -75,9 +77,11 @@ const SITES: Record<Site, {
     name: 'LeetCode', table: 'leetcode_links', username: /^[A-Za-z0-9_-]{1,40}$/,
     find: async (u) => (await leetcode('query($u:String!){matchedUser(username:$u){username}}', { u })
       .catch((e) => { if (/does not exist/i.test(e.message)) return {}; throw e; })).matchedUser?.username ?? null,
-    solves: async (u) =>
-      ((await leetcode('query($u:String!,$n:Int!){recentAcSubmissionList(username:$u,limit:$n){titleSlug timestamp}}', { u, n: 20 }))
-        .recentAcSubmissionList ?? []).map((s: { titleSlug: string; timestamp: string }) => ({ slug: s.titleSlug, at: Number(s.timestamp) })),
+    async solves(u) {
+      const { recentAcSubmissionList: list } = await leetcode('query($u:String!,$n:Int!){recentAcSubmissionList(username:$u,limit:$n){titleSlug timestamp}}', { u, n: 20 });
+      if (!list && !(await this.find(u))) throw new Error(`no LeetCode user called “${u}”`); // renamed or deleted there
+      return (list ?? []).map((s: { titleSlug: string; timestamp: string }) => ({ slug: s.titleSlug, at: Number(s.timestamp) }));
+    },
   },
   gfg: {
     name: 'GeeksforGeeks', table: 'gfg_links', username: /^[A-Za-z0-9_.-]{1,60}$/,
@@ -92,18 +96,21 @@ const SITES: Record<Site, {
 
 serve(async (c) => {
   const { req, body, reply, admin } = c;
-  const action = String(body.action ?? 'sync');
-  const site = String(body.site ?? 'leetcode') as Site;
+  const action = text(body.action) || 'sync';
+  const site = (text(body.site) || 'leetcode') as Site;
   if (!Object.hasOwn(SITES, site)) return reply(400, { error: 'Unknown site.' });
   const me = (await caller(c))?.id ?? null;
 
   async function syncOne(from: Site, link: Link, minGapMs: number) {
     const base = { user_id: link.user_id, site: from };
     if (link.checked_at && Date.now() - Date.parse(link.checked_at) < minGapMs) return { ...base, skipped: true, added: [] as string[] };
-    const { table, solves } = SITES[from];
-    const list = await solves(link.username);
+    const { table } = SITES[from];
+    // Uses up its turn first, so a check that fails or hangs goes to the back of the queue, and reads the watermark as it is now.
+    const { data: now } = must(await admin.from(table).update({ checked_at: new Date().toISOString() }).eq('user_id', link.user_id).eq('username', link.username).select('watermark').maybeSingle());
+    if (!now) return { ...base, skipped: true, added: [] as string[] }; // renamed or disconnected in the meantime
+    const list = await SITES[from].solves(link.username).catch((e) => { throw new Refused(502, e.message); });
     const ids = (await sheetLookup())[from];
-    const mark = link.watermark ?? 0;
+    const mark = now.watermark ?? 0;
     const rows = new Map<string, string>();
     for (const s of list) {
       if (s.at <= mark) continue;
@@ -111,78 +118,72 @@ serve(async (c) => {
     }
     let added: string[] = [];
     if (rows.size) {
-      const { data, error } = await admin.from('progress')
+      const { data } = must(await admin.from('progress')
         .upsert([...rows].map(([problem_id, done_at]) => ({ user_id: link.user_id, problem_id, done_at })), { onConflict: 'user_id,problem_id', ignoreDuplicates: true })
-        .select('problem_id');
-      if (error) throw new Error(error.message);
-      added = (data ?? []).map((r) => r.problem_id);
+        .select('problem_id'));
+      added = data!.map((r) => r.problem_id);
     }
     const newest = list.reduce((m, s) => Math.max(m, s.at), mark);
-    await admin.from(table).update({ watermark: newest || null, checked_at: new Date().toISOString() }).eq('user_id', link.user_id);
+    must(await admin.from(table).update({ watermark: newest || null }).eq('user_id', link.user_id).eq('username', link.username));
     return { ...base, skipped: false, added };
   }
 
-  try {
-    if (action === 'link') {
-      if (!me) return reply(401, { error: 'Sign in first.' });
-      await limit(c, 'link', me, 20, 3600, 'Too many tries. Wait an hour.');
-      const { name, table, username: pattern, find } = SITES[site];
-      const wanted = String(body.username ?? '').trim();
-      if (!pattern.test(wanted)) return reply(400, { error: `That doesn’t look like a ${name} username.` });
-      const username = await find(wanted);
-      if (!username) return reply(404, { error: `No ${name} user called “${wanted}”.` });
-      const link = { user_id: me, username, watermark: null, checked_at: null };
-      const { error } = await admin.from(table).upsert({ ...link, linked_at: new Date().toISOString() });
-      if (error) throw new Error(error.message);
-      const result = await syncOne(site, link, 0);
-      return reply(200, { ok: true, username, added: result.added });
-    }
+  if (action === 'link') {
+    if (!me) return reply(401, { error: 'Sign in first.' });
+    await limit(c, 'link', me, 20, 3600, 'Too many tries. Wait an hour.');
+    const { name, table, username: pattern, find } = SITES[site];
+    const wanted = text(body.username).trim();
+    if (!pattern.test(wanted)) return reply(400, { error: `That doesn’t look like a ${name} username.` });
+    const username = await find(wanted).catch((e) => { throw new Refused(502, `Couldn't sync with ${name}: ${e.message}`); });
+    if (!username) return reply(404, { error: `No ${name} user called “${wanted}”.` });
+    // Saving the same name again keeps the watermark, so what was unticked stays unticked.
+    const { data: old } = must(await admin.from(table).select('username, watermark').eq('user_id', me).maybeSingle());
+    const link = { user_id: me, username, watermark: old?.username.toLowerCase() === username.toLowerCase() ? old.watermark : null, checked_at: null };
+    must(await admin.from(table).upsert({ ...link, linked_at: new Date().toISOString() }));
+    const first = await syncOne(site, link, 0).catch(async (e) => { await record(admin, [{ side: 'server', level: 'warn', place: `first sync:${site}`, message: e.message, user_id: me }]); return null; });
+    return reply(200, { ok: true, username, added: first?.added ?? [], pending: !first });
+  }
 
-    if (action === 'unlink') {
-      if (!me) return reply(401, { error: 'Sign in first.' });
-      const { error } = await admin.from(SITES[site].table).delete().eq('user_id', me);
-      if (error) throw new Error(error.message);
-      return reply(200, { ok: true });
-    }
+  if (action === 'unlink') {
+    if (!me) return reply(401, { error: 'Sign in first.' });
+    must(await admin.from(SITES[site].table).delete().eq('user_id', me));
+    return reply(200, { ok: true });
+  }
 
-    if (action === 'sync') {
-      const results: unknown[] = [];
-      if (me) {
-        await admin.from('profiles').update({ last_seen: new Date().toISOString() }).eq('id', me);
-        await Promise.all((Object.keys(SITES) as Site[]).map(async (from) => {
-          const { data, error } = await admin.from(SITES[from].table).select('user_id, username, watermark, checked_at').eq('user_id', me).maybeSingle();
-          if (error) { results.push({ site: from, user_id: me, error: error.message }); return; }
-          if (!data) return;
-          try { results.push(await syncOne(from, data as Link, 60_000)); }
-          catch (e) { results.push({ user_id: me, site: from, error: (e as Error).message }); await record(admin, [{ side: 'server', place: `own sync:${from}`, message: (e as Error).message, user_id: me }]); }
-        }));
-        return reply(200, { ok: true, results });
-      }
-
-      const { data: secret } = await admin.from('app_config').select('value').eq('key', 'sync_secret').single();
-      if (!secret?.value || req.headers.get('x-sync-secret') !== secret.value) return reply(401, { error: 'Sign in first.' });
+  if (action === 'sync') {
+    const results: unknown[] = [];
+    if (me) {
       await Promise.all((Object.keys(SITES) as Site[]).map(async (from) => {
-        const { data, error } = await admin.rpc('sync_due', { p_site: from, p_limit: BATCH });
-        if (error) { results.push({ site: from, error: error.message }); await record(admin, [{ side: 'server', place: `background sync:${from}`, message: error.message }]); return; }
-        let failed = 0;
-        for (const link of (data ?? []) as Link[]) {
-          try { await syncOne(from, link, 0); failed = 0; }
-          catch (e) {
-            console.error(from, (e as Error).message);
-            // back of the queue, so one broken account can't hold up the rest
-            await admin.from(SITES[from].table).update({ checked_at: new Date().toISOString() }).eq('user_id', link.user_id);
-            if (++failed >= 3) { results.push({ site: from, stopped: 'three failures in a row' }); await record(admin, [{ side: 'server', place: `background sync:${from}`, message: (e as Error).message }]); break; } // the site is down or limiting us: wait for the next run
-          }
-          await new Promise((r) => setTimeout(r, 400));
+        try {
+          const { data } = must(await admin.from(SITES[from].table).select('user_id, username, watermark, checked_at').eq('user_id', me).maybeSingle());
+          if (data) results.push(await syncOne(from, data as Link, 60_000));
+        } catch (e) {
+          const theirs = e instanceof Refused, message = (e as Error).message;
+          results.push({ user_id: me, site: from, error: theirs ? message : OURS });
+          await record(admin, [{ side: 'server', level: theirs ? 'warn' : 'error', place: `own sync:${from}`, message, user_id: me }]);
         }
-        results.push({ site: from, accounts: data?.length ?? 0 });
       }));
       return reply(200, { ok: true, results });
     }
 
-    return reply(400, { error: 'Unknown action.' });
-  } catch (e) {
-    if (e instanceof Refused) throw e;
-    return reply(502, { error: `Couldn't sync with ${SITES[site].name}: ${(e as Error).message}` });
+    const { data: secret } = must(await admin.from('app_config').select('value').eq('key', 'sync_secret').single());
+    if (!secret?.value || req.headers.get('x-sync-secret') !== secret.value) return reply(401, { error: 'Sign in first.' });
+    await Promise.all((Object.keys(SITES) as Site[]).map(async (from) => {
+      const { data, error } = await admin.rpc('sync_due', { p_site: from, p_limit: BATCH });
+      if (error) { results.push({ site: from, error: error.message }); await record(admin, [{ side: 'server', place: `background sync:${from}`, message: error.message }]); return; }
+      let failed = 0;
+      for (const link of (data ?? []) as Link[]) {
+        try { await syncOne(from, link, 0); failed = 0; }
+        catch (e) {
+          console.error(from, (e as Error).message);
+          if (++failed >= 3) { results.push({ site: from, stopped: 'three failures in a row' }); await record(admin, [{ side: 'server', place: `background sync:${from}`, message: (e as Error).message }]); break; } // the site is down or limiting us: wait for the next run
+        }
+        await new Promise((r) => setTimeout(r, 400));
+      }
+      results.push({ site: from, accounts: data?.length ?? 0 });
+    }));
+    return reply(200, { ok: true, results });
   }
+
+  return reply(400, { error: 'Unknown action.' });
 });

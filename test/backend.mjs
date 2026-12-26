@@ -11,18 +11,23 @@ import * as esbuild from 'esbuild';
 import { WebSocketServer } from 'ws';
 import { makeDb } from './db.mjs';
 
-const REPO = fileURLToPath(new URL('..', import.meta.url));
+const REPO = fileURLToPath(new URL('..', import.meta.url)), SERVER = process.env.SERVER_DIR || REPO; // see db.mjs
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', woff2: 'font/woff2', png: 'image/png', svg: 'image/svg+xml' };
 const PUBLIC_KEY = 'sb_publishable_test', SECRET_KEY = 'sb_secret_test';
+// Headers a browser or this test server adds by itself.
+const BROWSER = /^(host|connection|content-length|origin|referer|user-agent|accept|accept-(language|encoding)|sec-.*|cookie|priority|pragma|cache-control|transfer-encoding|cf-connecting-ip|x-sync-secret)$/;
 
-export async function start({ root = process.env.SITE_DIR || path.join(REPO, 'dist') } = {}) {
-  const db = await makeDb();
+// Give it another build with SITE_DIR, another server version with SERVER_DIR: the two are never updated at the same moment.
+export async function start({ root = process.env.SITE_DIR || path.join(REPO, 'dist'), oldRights } = {}) {
+  const db = await makeDb({ oldRights });
   await db.exec(`update app_config set value = '1000' where key = 'signup_cap'; insert into app_config values ('sync_secret', 'cron') on conflict (key) do update set value = 'cron'`);
   const people = new Map();   // user id -> { id, email, password }
   const sessions = new Map(); // session id -> { user, refresh }
   const otps = new Map();     // hashed reset token -> user id
   const key = randomBytes(16);
-  const s = { db, log: [], mails: [], solves: {}, hangs: new Set() }; // solves: LeetCode or GfG username -> [[slug, unix time]]
+  // solves: LeetCode or GfG username -> [[slug, unix time]], null = the list isn't given, a number = that HTTP status instead;
+  // or a promise of one of these. hangs: usernames and hosts that never answer. visits: every outside address asked for.
+  const s = { db, log: [], mails: [], solves: {}, hangs: new Set(), visits: [] };
 
   // ---------- people and their sessions ----------
   const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
@@ -109,7 +114,7 @@ export async function start({ root = process.env.SITE_DIR || path.join(REPO, 'di
         if (req.method === 'GET') return one(await rows(`select ${cols} from public.${q(table)} t${where(params, args)}`, args));
         if (req.method === 'HEAD') return [200, null, { 'content-range': `*/${(await tx.query(`select count(*)::int as n from public.${q(table)} t${where(params, args)}`, args)).rows[0].n}` }];
         const answer = async (sql) => {
-          if (prefer.includes('return=representation')) return one(JSON.parse((await tx.query(`with t as (${sql} returning *) select coalesce(json_agg(x), '[]')::text as j from (select ${cols} from t) x`, args)).rows[0].j));
+          if (prefer.includes('return=representation')) return one(JSON.parse((await tx.query(`with t as (${sql} returning t.*) select coalesce(json_agg(x), '[]')::text as j from (select ${cols} from t) x`, args)).rows[0].j));
           await tx.query(sql, args);
           return [req.method === 'POST' ? 201 : 204];
         };
@@ -219,13 +224,17 @@ export async function start({ root = process.env.SITE_DIR || path.join(REPO, 'di
   // ---------- the outside world ----------
   async function outside(url, o) {
     const json = (b, status = 200) => new Response(JSON.stringify(b), { status });
-    if (url.includes('turnstile')) return json({ success: true });
+    const { hostname } = new URL(url), { query = '', variables, handle = variables?.u } = typeof o.body === 'string' ? JSON.parse(o.body) : {};
+    s.visits.push(hostname);
+    if (s.hangs.has(hostname) || s.hangs.has(handle)) return new Promise((_, no) => o.signal?.addEventListener('abort', () => no(o.signal.reason)));
+    if (url.includes('turnstile')) return json({ success: o.body.get('response') !== 'a robot' });
     if (url.includes('resend')) { s.mails.push(JSON.parse(o.body)); return json({}); }
-    if (url.includes('problems.json')) return json(JSON.parse(fs.readFileSync(path.join(REPO, 'data/problems.json'), 'utf8')));
-    const { variables, handle = variables?.u } = JSON.parse(o.body);
-    if (s.hangs.has(handle)) return new Promise((_, no) => o.signal?.addEventListener('abort', () => no(o.signal.reason)));
-    const solved = s.solves[handle];
-    if (url.includes('leetcode.com')) return json({ data: { matchedUser: solved ? { username: handle } : null, recentAcSubmissionList: (solved || []).map(([titleSlug, timestamp]) => ({ titleSlug, timestamp })) } });
+    if (url.includes('problems.json')) return json(JSON.parse(fs.readFileSync(path.join(SERVER, 'data/problems.json'), 'utf8')));
+    const username = Object.keys(s.solves).find((n) => n.toLowerCase() === handle.toLowerCase()); // both sites ignore upper and lower case
+    if (query.includes('matchedUser')) return json({ data: { matchedUser: username ? { username } : null } });
+    const solved = await s.solves[username];
+    if (typeof solved === 'number') return json({}, solved);
+    if (url.includes('leetcode.com')) return json({ data: { recentAcSubmissionList: solved?.map(([titleSlug, timestamp]) => ({ titleSlug, timestamp })) ?? null } });
     if (url.includes('geeksforgeeks')) return solved ? json({ status: 'success', result: { Easy: Object.fromEntries(solved.map(([slug, t], i) => [i, { slug, user_subtime: new Date((t + 19800) * 1000).toISOString().slice(0, 19).replace('T', ' ') }])) } }) : json({}, 406);
     throw new Error(`the test server has no answer for ${url}`);
   }
@@ -233,12 +242,12 @@ export async function start({ root = process.env.SITE_DIR || path.join(REPO, 'di
   // ---------- Edge Functions: the real code, bundled with the site's own supabase-js ----------
   const handlers = {};
   async function loadFunctions(base) {
-    const env = { SUPABASE_URL: base, SUPABASE_SECRET_KEYS: JSON.stringify({ default: SECRET_KEY }), SUPABASE_PUBLISHABLE_KEYS: JSON.stringify({ default: PUBLIC_KEY }), TURNSTILE_SECRET: 'x', RESEND_API_KEY: 'x' };
+    const env = s.env = { SUPABASE_URL: base, SUPABASE_SECRET_KEYS: JSON.stringify({ default: SECRET_KEY }), SUPABASE_PUBLISHABLE_KEYS: JSON.stringify({ default: PUBLIC_KEY }), TURNSTILE_SECRET: 'x', RESEND_API_KEY: 'x' };
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsa-fn-'));
-    const names = fs.readdirSync(path.join(REPO, 'supabase/functions')).filter((n) => !n.startsWith('_'));
+    const names = fs.readdirSync(path.join(SERVER, 'supabase/functions')).filter((n) => !n.startsWith('_'));
     const lib = path.join(REPO, 'vendor', fs.readdirSync(path.join(REPO, 'vendor')).find((f) => f.startsWith('supabase-js')));
     await Promise.all(names.map((n) => esbuild.build({
-      entryPoints: [path.join(REPO, `supabase/functions/${n}/index.ts`)], bundle: true, format: 'esm', platform: 'node', outfile: path.join(dir, `${n}.mjs`), logLevel: 'error',
+      entryPoints: [path.join(SERVER, `supabase/functions/${n}/index.ts`)], bundle: true, format: 'esm', platform: 'node', outfile: path.join(dir, `${n}.mjs`), logLevel: 'error',
       plugins: [{ name: 'lib', setup(b) { b.onResolve({ filter: /^npm:@supabase\/supabase-js/ }, () => ({ path: lib })); } }],
     })));
     const real = globalThis.fetch;
@@ -282,8 +291,11 @@ export async function start({ root = process.env.SITE_DIR || path.join(REPO, 'di
         let out;
         if (stop) out = [stop.status, stop.body];
         else if (url.pathname.startsWith('/functions/')) {
-          const r = await handlers[url.pathname.split('/')[3]](new Request(`http://x${req.url}`, { method: req.method, headers: { ...req.headers, 'cf-connecting-ip': '10.0.0.1' }, body: text || undefined }));
-          out = [r.status, await r.json().catch(() => null)];
+          const r = await handlers[url.pathname.split('/')[3]](new Request(`http://x${req.url}`, { method: req.method, headers: { 'cf-connecting-ip': '10.0.0.1', ...req.headers }, body: text || undefined }));
+          // On the live site the functions are on another host, where the browser asks first whether it may send these.
+          const allowed = r.headers.get('access-control-allow-headers'), odd = Object.keys(req.headers).filter((h) => !BROWSER.test(h) && !allowed.includes(h));
+          if (odd.length) throw new Error(`the function doesn't allow the header ${odd}`);
+          out = [r.status, await r.json().catch(() => null), { 'access-control-allow-origin': r.headers.get('access-control-allow-origin') }];
         } else out = url.pathname.startsWith('/auth/') ? await auth(req, url, body) : await rest(req, url, body);
         entry.status = out[0];
         if (req.method !== 'GET') await relay();

@@ -8,9 +8,9 @@ DSA Mates is a static site talking directly to Supabase. There is no application
    ├──► Supabase Auth          username + password
    ├──► Postgres + RLS         profiles, progress, friendships, links
    ├──◄ Realtime               private channel per person: ticks, pushed live
-   └──► Edge Functions         signup, leetcode, recover, account
+   └──► Edge Functions         signup, leetcode, recover, account, log
                                    ▲
-              pg_cron, every 15 min ┘ ──► leetcode.com GraphQL (public data)
+              pg_cron, every 5 min ┘ ──► leetcode.com GraphQL (public data)
 ```
 
 ## Problem data
@@ -54,8 +54,8 @@ Unticking deletes the `progress` row. `done_at` drives "Today" (ticks since loca
 
 ## Sign-up, recovery, deletion
 
-- `signup`: Turnstile check, limit per network address (stored hashed, two days), reserved names, account cap.
-- `recover`: confirms a recovery email with a 6-digit code, and sends reset links through Resend. The reply is the same whether or not the account exists. The link opens `#reset=<token>`; the token works once.
+- `signup`: limits per network address (stored hashed, two days; one home connection counts as one address, also with IPv6), Turnstile check, reserved names, account cap.
+- `recover`: confirms a recovery email with a 6-digit code, and sends reset links through Resend. The reply is the same whether or not the account exists. The link opens `#reset=<token>`; the token works once. When an address is changed or removed, the old one gets a mail about it.
 - `account`: deletes the caller's account after checking their password; every table cascades.
 
 ## Auto-tick (LeetCode and GeeksforGeeks)
@@ -64,10 +64,10 @@ Unticking deletes the `progress` row. `done_at` drives "Today" (ticks since loca
 
 | Action | Caller | Does |
 | --- | --- | --- |
-| `link` | signed-in member | checks the user exists on `site` (`leetcode`, the default, or `gfg`), saves it, syncs now |
+| `link` | signed-in member | checks the user exists on `site` (`leetcode`, the default, or `gfg`), saves it, syncs now. If the site then gives no list, the answer says `pending` and the timer tries again |
 | `unlink` | signed-in member | stops syncing that `site` |
 | `sync` | signed-in member (the app on open and on return) | syncs that member only |
-| `sync` with the timer secret | pg_cron every 15 min | syncs up to 25 accounts per site: the longest-waiting ones active in the last 14 days (`sync_due`), and stops after 3 failures in a row |
+| `sync` with the timer secret | pg_cron every 5 min | syncs up to 25 accounts per site: the longest-waiting ones active in the last 14 days (`sync_due`), and stops after 3 failures in a row |
 
 A sync reads the user's last 20 accepted submissions from LeetCode's public GraphQL (no LeetCode login) and ticks the ones that are on a sheet **and newer than the stored `watermark`**. That watermark is why a problem you untick by hand never comes back on the next sync. LeetCode never ticks `tuf-` problems.
 

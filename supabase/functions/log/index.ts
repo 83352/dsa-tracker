@@ -12,7 +12,7 @@ serve(async (c) => {
       await limit(c, 'log', await netKey(c.req), 120, 3600, 'limit');
       await limit(c, 'log-all', 'all', 3000, 86400, 'limit');
     } catch (e) { if (e instanceof Refused) return c.reply(200, { ok: true }); throw e; }
-    const user_id = (await caller(c))?.id ?? null;
+    const user_id = (await caller(c).catch(() => null))?.id ?? null;
     await record(c.admin, good.map((e) => ({ ...e, side: 'app' as const, browser: c.req.headers.get('user-agent'), user_id })));
   }
   return c.reply(200, { ok: true });
