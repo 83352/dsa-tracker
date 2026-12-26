@@ -21,17 +21,26 @@ DSA Mates is a static site talking directly to Supabase. There is no application
 | --- | --- |
 | `raw/a2z-all.txt` | Every practice problem of Striver's A2Z sheet: `tufSlug\|lcSlug\|title\|tier\|step\|sub` |
 | `raw/nc250.txt` | The NeetCode 250 tab of neetcode.io: `slug\|title\|E/M/H\|pattern` |
-| `raw/nc.json` | NeetCode's problem list, used only to look up LeetCode difficulty |
+| `raw/difficulty.txt` | LeetCode's difficulty of the A2Z problems that are not in `nc250.txt`: `slug\|E/M/H` |
 
 **Ids.** A problem's id is its LeetCode slug (`two-sum`). A problem in both sheets therefore has one id and one tick. A2Z problems with no LeetCode version get `tuf-<slug>` and link to takeuforward.org. When two different A2Z problems map to the same LeetCode problem (Inorder Traversal and Morris Inorder Traversal), the first keeps the LeetCode id and the second becomes a `tuf-` problem, so each sheet entry can be ticked on its own.
 
-**Link overrides.** `raw/links.txt` (`id|site|url|free or plus`) replaces a problem's link without touching its id, so ticks stay. It came from an access audit (Dec 2026): 21 LeetCode problems on the A2Z sheet are paid-only, and 19 of them link to the same problem on GeeksforGeeks; `implement-strstr` points at LeetCode's renamed slug; 2 have no free copy and are flagged `plus` (shown as TUF+). An override applies by id, so NC250 rows with the same id (Alien Dictionary, connected components) get it too. 77 of the 179 takeuforward problems carry takeuforward's `isPremium` flag: a free account can read them but Submit asks for TUF+. Each was matched on statement text: 64 link to GeeksforGeeks, 9 to Code360 (site `C360`, patterns 4, 6, 11, 14-18 and min-to-max heap, whose GfG copies are themselves paid), 4 have no free copy and are `plus`. A few free copies differ slightly (listed in a comment in links.txt). Later 85 of the 102 free TUF problems moved to GfG as well, so they can auto-tick; 17 had no real match. Totals: 184 overrides, 6 `plus`; by site 369 LeetCode, 168 GfG, 23 TUF, 9 Code360.
+**Link overrides.** `raw/links.txt` (`id|site|url|free or plus`) replaces a problem's link without touching its id, so ticks stay. It came from an access audit (Dec 2026): 21 LeetCode problems on the A2Z sheet are paid-only, and 19 of them link to the same problem on GeeksforGeeks; `implement-strstr` points at LeetCode's renamed slug; 2 have no free copy and are flagged `plus` (shown as TUF+). An override applies by id, so NC250 rows with the same id (Alien Dictionary, connected components) get it too. 77 of the 179 takeuforward problems carry takeuforward's `isPremium` flag: a free account can read them but Submit asks for TUF+. Each was matched on statement text: 64 link to GeeksforGeeks, 9 to Code360 (site `C360`, patterns 4, 6, 11, 14-18 and min-to-max heap, whose GfG copies are themselves paid), 4 have no free copy and are `plus`. A few free copies differ slightly (listed in a comment in links.txt). Later 85 of the 102 free TUF problems moved to GfG as well, so they can auto-tick; 17 had no real match. Four of them open on LeetCode instead, because they are the LeetCode problem itself and a variant higher up holds its id (Course Schedule I, Reverse a LL, Merge K sorted Lists, Left Rotate Array by K Places): one solve there ticks both rows. Totals: 184 overrides, 6 `plus`; by site 373 LeetCode, 164 GfG, 23 TUF, 9 Code360.
 
 A2Z problems without a LeetCode version have no difficulty, only takeuforward's tier (Basic / Core / Pro).
 
 ## Database
 
-[`supabase/schema.sql`](../supabase/schema.sql) is the original two-person database; [`supabase/migrations/20261222_public.sql`](../supabase/migrations/20261222_public.sql) turns it into the public one; [`20261223_marks.sql`](../supabase/migrations/20261223_marks.sql) adds notes and Revisit; [`20261224_listed_by_default.sql`](../supabase/migrations/20261224_listed_by_default.sql) lists new accounts in Discover. The app hides both if that table is missing.
+[`supabase/schema.sql`](../supabase/schema.sql) is the original two-person database. The files in [`supabase/migrations/`](../supabase/migrations) build on it, in date order:
+
+| File | Adds |
+| --- | --- |
+| `20261222_public.sql` | friends-only access, the database functions, live channels |
+| `20261223_marks.sql` | notes and Revisit (the app hides both if this table is missing) |
+| `20261224_listed_by_default.sql` | new accounts are listed in Discover |
+| `20261225_old_site_gone.sql` | removes the old site's live feed |
+| `20261226_error_log.sql` | the error log |
+| `20261227_limits_and_cleanup.sql` | rights spelled out, room limits, nightly clean-ups, auto-tick every 5 minutes |
 
 | Table | Holds | Written by |
 | --- | --- | --- |
@@ -43,6 +52,8 @@ A2Z problems without a LeetCode version have no difficulty, only takeuforward's 
 | `leetcode_links`, `gfg_links` | connected username, `watermark` | the `leetcode` function |
 | `recovery_emails` | optional email; readable only by its owner | the `recover` function |
 | `app_config` | `signup_cap`, `sync_secret` | by hand, in SQL |
+| `error_log` | what broke, with the steps before it; read through the view `private.bugs` | the functions; nobody signed in can read it |
+| `private.hits` | counts for the limits, by hashed network address or account; kept two days | the functions, through `take_hit` |
 
 Unticking deletes the `progress` row. `done_at` drives "Today" (ticks since local midnight) and "Up next" (the section of your most recent tick).
 
@@ -69,20 +80,24 @@ Unticking deletes the `progress` row. `done_at` drives "Today" (ticks since loca
 | `sync` | signed-in member (the app on open and on return) | syncs that member only |
 | `sync` with the timer secret | pg_cron every 5 min | syncs up to 25 accounts per site: the longest-waiting ones active in the last 14 days (`sync_due`), and stops after 3 failures in a row |
 
-A sync reads the user's last 20 accepted submissions from LeetCode's public GraphQL (no LeetCode login) and ticks the ones that are on a sheet **and newer than the stored `watermark`**. That watermark is why a problem you untick by hand never comes back on the next sync. LeetCode never ticks `tuf-` problems.
+A sync reads the user's last 20 accepted submissions from LeetCode's public GraphQL (no LeetCode login) and ticks the ones that are on a sheet **and newer than the stored `watermark`**. That watermark is why a problem you untick by hand never comes back on the next sync. LeetCode ticks a `tuf-` problem only when `raw/links.txt` opens it there.
 
-GeeksforGeeks works the same way through its public submissions endpoint (table `gfg_links`), which returns every solved problem with an IST time, so linking also ticks sheet problems solved earlier, dated when they were solved. A GfG slug ticks every row whose link override points at it. Code360 has a solved-problems endpoint too, but it answers 401 to anyone except the signed-in owner, so its 9 rows are manual. An account name is only typed in, not proven, so friends see it marked "not verified".
+GeeksforGeeks works the same way through its public submissions endpoint (table `gfg_links`), which returns every solved problem with an IST time, so linking also ticks sheet problems solved earlier, dated when they were solved. A GfG slug ticks every row whose link override points at it. Code360 has a solved-problems endpoint too, but it answers 401 to anyone except the signed-in owner, so its 9 rows are manual. An account name is only typed in, not proven.
 
 ## "Did you solve it?"
 
 Every problem link carries `data-open="<id>"`. A click stores `{id, at}` in localStorage (`opened:<user id>`, newest first, at most 5, dropped after 24 h). When the tab becomes visible or focused again, the app refreshes progress, gives the auto-tick sync up to 2.5 s, then asks about each opened problem that is still unticked: Solved, Solved with help (also sets Revisit to 3 days) or Not yet. Opening a solved problem that is due again asks whether you could still solve it.
+
+## Errors
+
+[`steps.js`](../steps.js) loads before everything else and remembers the last 25 steps, never what people type or their names. When something breaks, it sends the error with those steps to the `log` function, which cleans it again and writes it to `error_log`; the other functions write there themselves (`record()` in `kit.ts`). Only the live site sends: on localhost, look at `applog.sent` in the console. How to read the log: [BUGS.md](BUGS.md).
 
 ## Client
 
 Plain ES modules, no framework. `core.js` holds the shared state and a small event bus (`ticks`, `marks`, `all`, `people`, `net`, `install`); `data.js` changes state and emits; the page modules listen and draw. Pages are `#progress`, `#friends`, `#discover`, `#settings`; an invite link is `#add=<username>`.
 
 - **Opens from a copy.** The last loaded state is kept in localStorage (`copy:<user id>`) and drawn at once; the server's answer then updates it in place. Signing out removes it.
-- **Ticks can't get lost.** A tick changes the screen, goes into a stored queue (`queue:<user id>`), then goes out in batches with retries from 4 to 60 s. It is taken back only when the server refuses it, never because the connection failed. Without a session the queue waits. Notes use the same idea (`notes-queue:<user id>`).
+- **Ticks can't get lost.** A tick changes the screen, goes into a stored queue (`queue:<user id>`), then goes out in batches with retries from 4 to 60 s. It is taken back only when the server refuses it, never because the connection failed. Without a session the queue waits. Notes and Revisit dates use the same idea (`marks-queue:<user id>`).
 - **Sections fold open in place.** `state.open` holds which, for this visit only: every visit starts with all of them folded; a section's rows are built the first time it opens. The dot map jumps to a section; filters search the whole sheet. Finished groups fold into one line.
 - **Rows update in place**, so keyboard focus survives your own and live ticks.
 - **Up to six friends on the sheet.** `state.crew` holds their ids (localStorage `crew:<user id>`); phones show the first four. Each is loaded and followed live separately. Progress shows one of them at a time. One request per person, because Supabase returns at most 1,000 rows and two full sheets are 1,138.

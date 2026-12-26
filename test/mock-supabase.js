@@ -1,4 +1,4 @@
-// In-memory stand-in for supabase-js, used only by dev.html (built by test/make-dev.mjs).
+// In-memory stand-in for supabase-js, used only by dev.html (made by scripts/dev.mjs).
 // Lets the UI be exercised without real accounts. window.__partner(id, done, who) simulates a friend ticking live.
 // URL flags (dev.html?auth&slow ...):
 //   auth    start signed out (any username/password signs in; password "wrong" fails)
