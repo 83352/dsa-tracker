@@ -82,7 +82,7 @@ Unticking deletes the `progress` row. `done_at` drives "Today" (ticks since loca
 
 A sync reads the user's last 20 accepted submissions from LeetCode's public GraphQL (no LeetCode login) and ticks the ones that are on a sheet **and newer than the stored `watermark`**. That watermark is why a problem you untick by hand never comes back on the next sync. LeetCode ticks a `tuf-` problem only when `raw/links.txt` opens it there.
 
-GeeksforGeeks works the same way through its public submissions endpoint (table `gfg_links`), which returns every solved problem with an IST time, so linking also ticks sheet problems solved earlier, dated when they were solved. A GfG slug ticks every row whose link override points at it. Code360 has a solved-problems endpoint too, but it answers 401 to anyone except the signed-in owner, so its 9 rows are manual. An account name is only typed in, not proven.
+GeeksforGeeks works the same way through its public submissions endpoint (table `gfg_links`), which returns every solved problem with an IST time, so linking also ticks sheet problems solved earlier, dated when they were solved. A GfG slug ticks every row whose link override points at it. Code360 has a solved-problems endpoint too, but it answers 401 to anyone except the signed-in owner, so its 10 rows are manual. An account name is only typed in, not proven.
 
 ## "Did you solve it?"
 
@@ -94,7 +94,7 @@ Every problem link carries `data-open="<id>"`. A click stores `{id, at}` in loca
 
 ## Client
 
-Plain ES modules, no framework. `core.js` holds the shared state and a small event bus (`ticks`, `marks`, `all`, `people`, `net`, `install`); `data.js` changes state and emits; the page modules listen and draw. Pages are `#progress`, `#friends`, `#discover`, `#settings`; an invite link is `#add=<username>`.
+Plain ES modules, no framework. `core.js` holds the shared state and a small event bus (`ticks`, `marks`, `all`, `net`, `missed`, `gone`, `install`); `data.js` changes state and emits; the page modules listen and draw. Pages are `#progress`, `#friends`, `#discover`, `#settings`; an invite link is `#add=<username>`.
 
 - **Opens from a copy.** The last loaded state is kept in localStorage (`copy:<user id>`) and drawn at once; the server's answer then updates it in place. Signing out removes it.
 - **Ticks can't get lost.** A tick changes the screen, goes into a stored queue (`queue:<user id>`), then goes out in batches with retries from 4 to 60 s. It is taken back only when the server refuses it, never because the connection failed. Without a session the queue waits. Notes and Revisit dates use the same idea (`marks-queue:<user id>`).
@@ -102,7 +102,7 @@ Plain ES modules, no framework. `core.js` holds the shared state and a small eve
 - **Rows update in place**, so keyboard focus survives your own and live ticks.
 - **Up to six friends on the sheet.** `state.crew` holds their ids (localStorage `crew:<user id>`); phones show the first four. Each is loaded and followed live separately. Progress shows one of them at a time. One request per person, because Supabase returns at most 1,000 rows and two full sheets are 1,138.
 - **Revisit** steps are 3, 7, 21 and 60 days; "I remember it" moves to the next step and ends after the last.
-- **Boot steps** each have a timeout and name themselves on the error screen.
+- **A start that hangs** says so after 12 seconds, with what it was waiting for. An answer that comes later still opens the app.
 - **Motion** animates only `transform` and `opacity`, and is off under `prefers-reduced-motion`.
 
 The visual system ("morning muggulu": the sheet drawn as a kolam dot grid) is documented in [DESIGN.md](../DESIGN.md).
