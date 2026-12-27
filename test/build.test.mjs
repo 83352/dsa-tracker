@@ -57,6 +57,16 @@ describe('the problem data', () => {
   test('a problem on LeetCode has a difficulty', async (t) => {
     const r = await run(t, 'build-data.mjs', (edit) => edit('raw/difficulty.txt', /^triangle\|M\n/m, '')); assert.notEqual(r.code, 0); assert.match(r.out, /difficulty\.txt has no line for triangle/);
   });
+  test('a mistyped link', async (t) => {
+    const row = /^meeting-rooms\|GfG\|https:(.*)\|free$/m;
+    await Promise.all([
+      ['another problem', 'meeting-room|GfG|https:$1|free', /unknown id meeting-room\b/],
+      ['twice the same', '$&\n$&', /two lines for meeting-rooms/],
+      ['a site the app has no name for', 'meeting-rooms|GFG|https:$1|free', /meeting-rooms needs/],
+      ['not https', 'meeting-rooms|GfG|http:$1|free', /meeting-rooms needs/],
+      ['neither free nor plus', 'meeting-rooms|GfG|https:$1|fre', /meeting-rooms needs/],
+    ].map(async ([what, line, why]) => { const r = await run(t, 'build-data.mjs', (edit) => edit('raw/links.txt', row, line)); assert.notEqual(r.code, 0, what); assert.match(r.out, why, what); }));
+  });
   test('an id does not move to another problem unnoticed', async (t) => {
     const change = (edit) => edit('raw/a2z-all.txt', /^(?=[^#])/m, 'pair-sum|two-sum|Pair With Given Sum|C|Arrays|Medium\n');
     const r = await run(t, 'build-data.mjs', change); assert.notEqual(r.code, 0); assert.match(r.out, /two-sum: "Two Sum" is now "Pair With Given Sum"/);

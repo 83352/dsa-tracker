@@ -11,12 +11,10 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (f) => fs.readFileSync(root + f, 'utf8');
 const stop = (why) => { throw new Error(why); };
 const lines = (f) => read(f).split(/\r?\n/).filter((l) => l && !l.startsWith('#')).map((l) => l.split('|').map((s) => s.trim()));
-const word = (words, letter, where) => words[letter] ?? stop(`${where}: "${letter}" is none of ${Object.keys(words)}`);
-const DIFF = { E: 'Easy', M: 'Medium', H: 'Hard' };
-const TIER = { B: 'Basic', C: 'Core', P: 'Pro' };
+const one = (letters, letter, where) => ([...letters].includes(letter) ? letter : stop(`${where}: "${letter}" is none of ${[...letters]}`));
 
-const lcDiff = Object.fromEntries(lines('raw/difficulty.txt').map(([id, d]) => [id, word(DIFF, d, id)]));
-const nc250 = lines('raw/nc250.txt').map(([id, title, d, section]) => ({ id, title, diff: lcDiff[id] = word(DIFF, d, id), section }));
+const lcDiff = Object.fromEntries(lines('raw/difficulty.txt').map(([id, d]) => [id, one('EMH', d, id)]));
+const nc250 = lines('raw/nc250.txt').map(([id, title, d, section]) => ({ id, title, diff: lcDiff[id] = one('EMH', d, id), section }));
 
 // A problem on LeetCode has LeetCode's slug as its id, shared between the sheets. The rest link to takeuforward's own page
 // and get the id "tuf-<slug>" (cleaned to fit the database's [a-z0-9-] rule). Some different problems there lead to the
@@ -30,10 +28,14 @@ for (const [tuf, lc, title, tier, section, sub] of lines('raw/a2z-all.txt')) {
   const id = useLc ? lc : tufId(tuf);
   if (seen.has(id)) continue; // the same problem listed twice
   seen.add(id);
-  a2z.push({ id, title, diff: lc ? lcDiff[lc] ?? stop(`raw/difficulty.txt has no line for ${lc}`) : null, tier: word(TIER, tier, tuf), section, sub, tuf: useLc ? null : tuf });
+  a2z.push({ id, title, diff: lc ? lcDiff[lc] ?? stop(`raw/difficulty.txt has no line for ${lc}`) : '', tier: one('BCP', tier, tuf), section, sub, tuf: useLc ? null : tuf });
 }
-const links = new Map(lines('raw/links.txt').map(([id, ...link]) => [id, link]));
-for (const id of links.keys()) if (!seen.has(id)) stop(`raw/links.txt: unknown id ${id}`);
+const links = new Map(), known = new Set([...seen, ...nc250.map((p) => p.id)]);
+for (const [id, ...link] of lines('raw/links.txt')) {
+  if (!known.has(id) || links.has(id)) stop(`raw/links.txt: ${known.has(id) ? 'two lines for' : 'unknown id'} ${id}`);
+  if (!/^(GfG|C360|TUF|LeetCode)\|https:\/\/[^|]+\|(free|plus)$/.test(link.join('|'))) stop(`raw/links.txt: ${id} needs site|https://...|free or plus`);
+  links.set(id, link);
+}
 
 // Compact rows: [id, title, difficulty letter, tier letter, section index, sub, tufSlug?, [site, url, free/plus]?]; data.js expands them.
 const pack = (items) => {
@@ -41,7 +43,7 @@ const pack = (items) => {
   return {
     sections,
     rows: items.map((p) => {
-      const r = [p.id, p.title, p.diff ? p.diff[0] : '', p.tier ? p.tier[0] : '', sections.indexOf(p.section), p.sub || ''];
+      const r = [p.id, p.title, p.diff, p.tier || '', sections.indexOf(p.section), p.sub || ''];
       const link = links.get(p.id);
       if (p.tuf || link) r.push(p.tuf || '');
       if (link) r.push(link);

@@ -1,4 +1,4 @@
-# A2Z link overrides: id|site|url|access   (audit 2026-12-21)
+# Link overrides for both sheets: id|site|url|access   (A2Z audit 2026-12-21, NeetCode 250 2026-12-27)
 # The id stays the progress key (ticks are untouched); only the link changes.
 # access: free = opens and submits without a subscription; plus = no exact free equivalent found, needs TUF+.
 # LeetCode paid-only problems, swapped for the same problem on GeeksforGeeks:
@@ -21,6 +21,12 @@ connecting-cities-with-minimum-cost|GfG|https://www.geeksforgeeks.org/problems/m
 number-of-islands-ii|GfG|https://www.geeksforgeeks.org/problems/number-of-islands/1|free
 longest-word-with-all-prefixes|GfG|https://www.geeksforgeeks.org/problems/longest-valid-word-with-all-prefixes/1|free
 number-of-distinct-substrings-in-a-string|GfG|https://www.geeksforgeeks.org/problems/count-of-distinct-substrings/1|free
+# The same for the paid-only problems that are only on the NeetCode 250 (GfG has no Walls and Gates):
+encode-and-decode-strings|GfG|https://www.geeksforgeeks.org/problems/encode-and-decode-strings/1|free
+graph-valid-tree|GfG|https://www.geeksforgeeks.org/problems/is-it-a-tree/1|free
+meeting-rooms|GfG|https://www.geeksforgeeks.org/problems/attend-all-meetings/1|free
+meeting-rooms-ii|GfG|https://www.geeksforgeeks.org/problems/attend-all-meetings-ii/1|free
+walls-and-gates|C360|https://www.naukri.com/code360/problems/walls-and-gates_1092887|free
 # LeetCode renamed the slug; the old id stays so ticks keep working:
 implement-strstr|LeetCode|https://leetcode.com/problems/find-the-index-of-the-first-occurrence-in-a-string/|free
 # These are the LeetCode problem itself, but its id belongs to a variant higher up in the sheet (Reverse a Doubly Linked List has
