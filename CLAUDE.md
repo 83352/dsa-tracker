@@ -2,7 +2,7 @@
 
 **V2:** full redesign, live since 2026-12-23 (branch `public`), overhauled 2026-12-27, see `docs/V2.md`; publishing steps in `docs/DEPLOY.md`.
 
-**Branches:** `public` = the live site, dsamates.vercel.app; sign-up open since 2026-12-23 with a cap of 100. `main` = the old two-person site (dsa.tejam.tech, retired 2026-12-23). Don't push `main` until `public` is merged into it: Vercel treats `main` as production. Steps in `docs/DEPLOY.md`.
+**Branches:** `main` and `public` hold the same code since 2026-12-27. **Pushing `main` puts it live** on dsamates.vercel.app at once (Vercel's production branch); pushing `public` makes only a preview. Push `public` first, try the preview, then fast-forward `main`. Sign-up open since 2026-12-23 with a cap of 100. Steps in `docs/DEPLOY.md`.
 
 Shared checklist for Striver's A2Z (all 453 problems) and NeetCode 250, for groups of friends; Teja and his partner are the first two accounts. Each problem opens on LeetCode, or on takeuforward.org when it has no LeetCode version (ids `tuf-<slug>`; also used when a second TUF problem maps to a LeetCode problem already in the sheet, e.g. Morris Inorder vs Inorder); ticks reach friends live.
 
@@ -22,7 +22,7 @@ Shared checklist for Striver's A2Z (all 453 problems) and NeetCode 250, for grou
 
 ## Services
 - Supabase project `dsa-tracker` (ref `sxcpqberkijtjymsdgvt`, ap-south-1, free tier). The publishable key in `config.js` is public by design.
-- Hosting: Vercel project `dsamates` (free plan), built by `scripts/build-site.mjs`; production is deployed by hand from `public`.
+- Hosting: Vercel project `dsamates` (free plan), built by `scripts/build-site.mjs`; production is built from every push to `main`.
 - Code: PUBLIC GitHub repo https://github.com/83352/dsa-tracker (`origin`).
 - Accounts: `<username>@dsa.tejam.tech`, made only by the Edge Function `signup`; how many is `app_config.signup_cap`. RLS (`public.is_member()`) only lets that domain in.
 - Edge Functions: `signup`, `recover`, `account`, `leetcode`, `log`. Deploy all five together (they share `_shared/kit.ts`), with `verify_jwt: false`: they check the caller themselves.

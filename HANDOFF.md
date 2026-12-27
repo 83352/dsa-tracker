@@ -15,10 +15,10 @@
 - **Tests:** `npm test` runs database, functions, build and the whole site in a real browser (before: no test of the site).
 
 ## If something is wrong
-Instant Rollback in Vercel brings back the site from before (`3181966`). The database and the functions can stay: the old site works with them.
+The old site is two production deployments back, so Instant Rollback isn't enough on the free plan: in Vercel's list of deployments, promote the production one of commit `3181966` (23 December). The database and the functions can stay: the old site works with them.
 
 ## Open
-- `main` is still the retired site, GitHub's default branch and Vercel's production branch. It can be fast-forwarded to `public`; until then don't push `main`.
+- `main` = `public` since 2026-12-27. A push to `main` goes live at once: push `public` first and try the preview.
 - Delete the `dsa` DNS record of tejam.tech, if it is still there.
 - Decide: "Tick all" for a group, for people with many old solves (it would date them all today and tell friends).
 - Before 1,000 accounts: the stage table in `docs/BUGS.md`.
