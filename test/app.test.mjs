@@ -677,10 +677,8 @@ describe('pages and keyboard', { concurrency: 5 }, () => {
     const me = await s.person();
     for (const viewport of [{ width: 1366, height: 768 }, { width: 683, height: 384 }]) { // the second: the same laptop at 200%
       const p = await open(me, { viewport }); await section(p, 2); await p.locator('.coach').nth(2).locator('.tick').nth(24).focus(); const under = [];
-      for (let i = 0; i < 30; i++) {
-        await p.keyboard.press('Shift+Tab');
-        under.push(...await p.evaluate(() => { const el = document.activeElement, r = el.getBoundingClientRect(), x = document.elementFromPoint(r.left + Math.min(r.width / 2, 20), r.top + 1); return el.closest('.line') && x?.closest('.coach-h, .top') ? [`${el.closest('.line').dataset.id} at ${Math.round(r.top)}`] : []; }));
-      }
+      const covered = () => p.evaluate(() => { const el = document.activeElement, r = el.getBoundingClientRect(), x = document.elementFromPoint(r.left + Math.min(r.width / 2, 20), r.top + 1); return el.closest('.line') && x?.closest('.coach-h, .top') ? [`${el.closest('.line').dataset.id} at ${Math.round(r.top)}`] : []; });
+      for (let i = 0; i < 30; i++) { await p.keyboard.press('Shift+Tab'); if ((await covered()).length) { await wait(100); under.push(...await covered()); } } // Safari scrolls a moment later
       eq(under, [], `${viewport.width} px`);
     }
   });
@@ -991,7 +989,7 @@ describe('dialogs and start', { concurrency: 5 }, () => {
     const me = await s.person(), mates = await Promise.all([...'ABCDEFGHIJ'].map((x) => s.person(`Mate ${x}`))); await Promise.all(mates.map((x) => s.befriend(me, x)));
     const p = await open(me, { ...PHONE, url: '/#friends' }), more = p.locator('[data-act="more"]').nth(5), close = p.locator('#sheet [data-close]'); await more.waitFor();
     const mid = async (b) => { const r = await b.boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
-    const twice = async (b) => { const at = await mid(b); await p.touchscreen.tap(...at); await wait(200); await p.touchscreen.tap(...at); await wait(400); };
+    const twice = async (b) => { const at = await mid(b); await p.touchscreen.tap(...at); await wait(100); await p.touchscreen.tap(...at); await wait(400); };
     await more.click(); await wait(400); const [, y] = await mid(p.locator('#sheet [data-do="remove"]')); await close.click();
     await p.evaluate((by) => scrollBy(0, by), (await mid(more))[1] - y); await twice(more); eq((await sheet(p)).open, true); await close.click(); // the second tap was on "Remove friend"
     await more.focus(); await holdEnter(p); eq((await sheet(p)).open, true); await close.click();
