@@ -543,6 +543,13 @@ describe('session and connection', { concurrency: 6 }, () => {
     assert(!JSON.stringify(r).includes(me.username));
   });
 
+  test('a file of ours is missing: reported; an ad blocker stopping the visit counter is not', async (open) => {
+    const me = await s.person(), p = await open(me, { live: true });
+    await p.evaluate(() => Promise.all(['/_vercel/insights/script.js', '/gone.js'].map((src) => new Promise((onerror) => { document.head.append(Object.assign(document.createElement('script'), { src, onerror })); }))));
+    const rows = await until('the report', async () => { const r = await s.db.query('select level, message from error_log where user_id = $1', [me.id]); return r.rows.length && r.rows; });
+    eq(rows, [{ level: 'warn', message: '/gone.js' }]);
+  });
+
   test('a friend who accepted while I had the app open is on the sheet, live', async (open) => {
     const me = await s.person(), ravi = await s.person('Ravi'); await s.solve(ravi, 'two-sum');
     await s.db.query('insert into friendships (a, b, requested_by) values (least($1::uuid, $2::uuid), greatest($1::uuid, $2::uuid), $1)', [me.id, ravi.id]);

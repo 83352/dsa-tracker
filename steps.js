@@ -35,8 +35,8 @@
   }
   function report(place, err, level) {
     var message = clean((err && err.message) || err || 'no message', 500), stack = clean(err && err.stack, 2500);
-    // Not ours: browser extensions, and a harmless browser notice.
-    if (/(chrome|moz|safari-web)-extension:/.test(stack + message) || /ResizeObserver loop|^Script error\.?$/.test(message)) return;
+    // Not ours: browser extensions, a harmless browser notice, and the visit counter (ad blockers stop it, nobody misses it).
+    if (/(chrome|moz|safari-web)-extension:/.test(stack + message) || /ResizeObserver loop|^Script error\.?$|^\/_vercel\//.test(message)) return;
     var key = place + '|' + message.replace(/\d+/g, '#');
     if (seen[key] || count >= MAX) return;
     seen[key] = true; count++;
