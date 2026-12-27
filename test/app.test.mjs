@@ -710,6 +710,144 @@ describe('pages and keyboard', { concurrency: 5 }, () => {
   });
 });
 
+// ---------- account, auto-tick and friends ----------
+describe('settings and friends', { concurrency: 5 }, () => {
+  const T = 1766700000; // a moment on 26 December 2025
+  const one = async (sql, ...args) => (await s.db.query(sql, args)).rows[0];
+
+  test('Settings: name, Discover, theme, password and the download', async (open) => {
+    const me = await s.person(); await s.solve(me, 'two-sum'); await s.note(me, '3sum', 'two pointers');
+    const p = await open(me, { url: '/#settings' }), note = (form) => p.locator(`${form} .note`).innerText(), told = (what) => until(what, async () => (await toast(p)).includes(what));
+    await p.fill('#s-name-in', ' '); await p.keyboard.press('Enter'); eq(await note('#s-name'), 'Enter a name.');
+    await p.fill('#s-name-in', 'Asha Rao'); await p.keyboard.press('Enter'); await told('Name saved');
+    await p.locator('.switch-row').click(); await told('no longer listed');
+    await go(p, '#discover'); await p.locator('[data-act="list-me"]').click(); await told("You're listed");
+    eq(await one('select display_name, discoverable from profiles where id = $1', me.id), { display_name: 'Asha Rao', discoverable: true });
+    await go(p, ''); await until('my new name on the sheet', async () => /Asha Rao/.test(await p.locator('#duo').innerText()));
+    await go(p, '#settings'); await p.locator('.seg-row label', { hasText: 'Dark' }).click(); await p.reload(); await p.waitForSelector('#app:not(.hidden)');
+    eq(await p.evaluate(() => document.documentElement.dataset.theme), 'dark');
+    const [file] = await Promise.all([p.waitForEvent('download'), p.locator('[data-export]').click()]), data = JSON.parse(fs.readFileSync(await file.path(), 'utf8'));
+    eq([data.username, data.solved.map((x) => x.problem), data.notes.map((x) => x.note)], [me.username, ['two-sum'], ['two pointers']]);
+    await p.fill('#s-pass1', 'another-password'); await p.fill('#s-pass2', 'anoter-password'); await p.keyboard.press('Enter'); eq(await note('#s-pass'), "Passwords don't match.");
+    await p.fill('#s-pass2', 'another-password'); await p.keyboard.press('Enter'); await told('Password changed');
+    await p.locator('#settings-body [data-signout]').click(); await p.waitForSelector('#home:not(.hidden)'); await go(p, '#signin');
+    await p.fill('#auth-user', me.username); await p.fill('#auth-pass', 'another-password'); await p.click('#auth-submit'); await p.waitForSelector('#app:not(.hidden)'); eq(p.errors, []);
+  });
+
+  test('recovery email: a wrong code, sent again, confirmed, used for a forgotten password, removed', async (open) => {
+    const me = await s.person(), p = await open(me, { url: '/#settings' }), mail = p.locator('#s-mail'), field = mail.locator('input'), to = 'asha@example.com';
+    const mails = (what) => s.mails.filter((m) => m.to[0] === to && what.test(m.text)), code = () => mails(/Your code is/).at(-1).text.match(/\d{6}/)[0];
+    await field.fill(to); await p.keyboard.press('Enter'); await mail.locator('[data-mail-form="verify"]').waitFor();
+    await field.fill(code() === '000000' ? '111111' : '000000'); await p.keyboard.press('Enter'); await until('refused', async () => /Wrong code/.test(await mail.locator('.note').innerText()));
+    await mail.locator('[data-mail="edit"]').click(); eq(await field.inputValue(), to); // "send again" does not ask for the address again
+    await p.keyboard.press('Enter'); await mail.locator('[data-mail-form="verify"]').waitFor(); await field.fill(code()); await p.keyboard.press('Enter');
+    await until('confirmed', async () => /asha@example\.com/.test(await mail.innerText()) && await field.count() === 0);
+    const q = await open(null, { url: '/#signin' }); await q.click('#auth-forgot'); await q.fill('#auth-user', me.username); await q.click('#auth-submit');
+    await until('the answer', async () => /a reset link is on its way/.test(await q.locator('#auth-msg').innerText())); await until('the link', () => mails(/#reset=/).length === 1);
+    await mail.locator('[data-mail="remove"]').click(); await until('removed', async () => await field.count() === 1 && !await one('select 1 from recovery_emails where user_id = $1', me.id));
+  });
+
+  test('sign-up with a recovery email: the message leads to the place for the code', async (open) => {
+    const p = await open(null, { url: '/#signup' }), name = `mail_${Date.now() % 1e6}`, to = `${name}@example.com`;
+    await p.fill('#auth-user', name); await p.fill('#auth-pass', 'a-long-password'); await p.fill('#auth-pass2', 'a-long-password'); await p.fill('#auth-mail', to); await wait(100); await p.click('#auth-submit');
+    await p.waitForSelector('#app:not(.hidden)'); await until('the message', async () => (await toast(p)).includes(to)); await p.locator('#toast button').click();
+    await p.locator('[data-mail-form="verify"] input').fill(s.mails.find((m) => m.to[0] === to).text.match(/\d{6}/)[0]); await p.keyboard.press('Enter');
+    await until('confirmed', async () => (await one('select email from recovery_emails r join profiles p on p.id = r.user_id where username = $1', name))?.email === to); eq(p.errors, []);
+  });
+
+  test('the sign-up form says what is missing and goes to that field', async (open) => {
+    const p = await open(null, { url: '/#signup' });
+    for (const [fields, says, at] of [[{}, /^Enter your username/, 'user'], [{ user: 'a b' }, /^Usernames are 3/, 'user'], [{ user: 'good_name' }, /^Enter your password/, 'pass'], [{ pass: 'short' }, /^Use at least 8/, 'pass'],
+      [{ pass: 'long-enough', pass2: 'long-enouhg' }, /^Passwords don't match/, 'pass2'], [{ pass2: 'long-enough', mail: 'me@nowhere' }, /look like an email/, 'mail']]) {
+      for (const [id, v] of Object.entries(fields)) await p.fill(`#auth-${id}`, v);
+      await p.click('#auth-submit'); assert.match(await p.locator('#auth-msg').innerText(), says); eq(await p.evaluate(() => document.activeElement.id), `auth-${at}`);
+    }
+    await p.click('#auth-show'); eq(await p.locator('#auth-form input[type="password"]').count(), 0);
+  });
+
+  test('auto-tick in Settings: a wrong name, connected, checked, disconnected', async (open) => {
+    const me = await s.person(), p = await open(me, { url: '/#settings' }), line = p.locator('.link-row[data-site="leetcode"]'), use = (what) => line.locator(`[data-link="${what}"]`).click();
+    const note = (what) => until(String(what), async () => what.test(await line.locator('.note').innerText())), told = (what) => until(String(what), async () => what.test(await toast(p)));
+    s.solves.settings_lc = [['two-sum', T]];
+    await use('edit'); await p.keyboard.press('Enter'); await note(/^Enter your LeetCode username/);
+    await p.keyboard.type('no_such_one'); await p.keyboard.press('Enter'); await note(/No LeetCode user called “no_such_one”/);
+    await line.locator('input').fill('Settings_LC'); await p.keyboard.press('Enter'); await told(/Ticked Two Sum you already solved/); eq([await s.ticks(me), await count(p, me)], [['two-sum'], 1]);
+    await use('sync'); await told(/Checked less than a minute ago/); assert.match(await line.innerText(), /settings_lc · checked just now/);
+    await use('edit'); await use('cancel'); await use('edit'); await use('unlink'); await told(/LeetCode disconnected/);
+    eq([await s.ticks(me), await one('select 1 from leetcode_links where user_id = $1', me.id)], [['two-sum'], undefined]);
+  });
+
+  test('the prompts: usernames, one right and one wrong; on a phone first the installation', async (open) => {
+    const me = await s.person(), mine = `names:${me.id}`; s.solves.prompt_lc = [['two-sum', T]]; s.solves.prompt_gfg = [];
+    const ready = async (options, before = () => {}) => {
+      const p = await open(me, { clock: true, ...options }); await p.evaluate(() => localStorage.removeItem('nudges')); await p.reload(); await p.waitForSelector('#app:not(.hidden)');
+      await p.evaluate(before); await wait(200); await p.clock.fastForward(6000); await p.waitForSelector('#sheet[open]'); return p;
+    };
+    const p = await ready(), names = p.locator('#sheet .names'); await p.keyboard.press('Tab');
+    await names.locator('[type="submit"]').click(); assert.match(await p.locator('#nm-leetcode').innerText(), /at least one/);
+    await p.fill('#nu-leetcode', 'prompt_lc'); await p.fill('#nu-gfg', 'no_such_one'); await p.keyboard.press('Enter');
+    await until('one of two', async () => /No GeeksforGeeks user/.test(await p.locator('#nm-gfg').innerText()) && await p.locator('#nm-leetcode').innerText() === 'Connected');
+    await p.fill('#nu-gfg', 'prompt_gfg'); await p.keyboard.press('Enter'); await until('both', async () => /^Connected/.test(await toast(p)) && await p.locator('#sheet[open]').count() === 0);
+    eq([await s.ticks(me), JSON.parse(await stored(p, 'nudges'))[mine].n], [['two-sum'], 9]);
+    const phone = await ready(PHONE, () => dispatchEvent(Object.assign(new Event('beforeinstallprompt'), { prompt: async () => { window.asked = true; }, userChoice: Promise.resolve({ outcome: 'accepted' }) })));
+    await phone.locator('#sheet [data-go]').click(); await until('installed', async () => await phone.evaluate(() => window.asked) && JSON.parse(await stored(phone, 'nudges')).install.n === 9);
+  });
+
+  test('friends: ask, cancel, decline, report, block, unblock, remove, invite link', async (open) => {
+    const [me, bala, chitra, devi] = await Promise.all(['Asha', 'Bala', 'Chitra', 'Devi'].map((n) => s.person(n))); await s.befriend(me, chitra); await s.befriend(me, devi);
+    const p = await open(me, { url: '/#friends' }), told = (what, w = p) => until(what, async () => (await toast(w)).includes(what)), on = (act, who, w = p) => w.locator(`[data-act="${act}"][data-id="${who.id}"]`).click();
+    const ask = async (name, says) => { await p.fill('#add-name', name); await p.keyboard.press('Enter'); await until(String(says), async () => says.test(await p.locator('#add-msg').innerText())); };
+    await ask('x', /^Enter a username/); await ask('no_such_person', /^No one has/); await ask(me.username, /^That's you/); await ask(`@${bala.username.toUpperCase()}`, /^Request sent to bala/);
+    await on('remove', bala); await told('Request cancelled');
+    const late = s.hold(me, 'POST', /add_friend/); await p.fill('#add-name', bala.username); await p.keyboard.press('Enter'); await until('asked', () => late.rule.hits); await p.fill('#add-name', 'the_next_one');
+    late(); await until('the answer', async () => await p.locator('#add-form [type="submit"]').innerText() === 'Send request'); eq(await p.locator('#add-name').inputValue(), 'the_next_one'); // typed meanwhile await ask(bala.username, /^You're already friends/);
+    const q = await open(bala, { url: '/#friends' }); eq(await q.locator('#badge').innerText(), '1'); await on('remove', me, q); await told('Request declined', q); eq(await q.locator('#badge').isVisible(), false);
+    await on('more', chitra); await p.locator('[data-do="report"]').click(); await p.click('#sheet [type="submit"]'); assert.match(await p.locator('#why-msg').innerText(), /^Say briefly/);
+    await p.fill('#why', 'rude name'); await p.click('#sheet [type="submit"]'); await told('Report sent'); eq((await one('select reason from reports where reported = $1', chitra.id)).reason, 'rude name');
+    await on('more', chitra); await p.locator('[data-do="block"]').click(); await told('Chitra blocked'); await on('unblock', chitra); await told('Chitra unblocked');
+    await on('more', devi); await p.locator('[data-do="remove"]').click(); await told('Devi removed'); await until('nobody left', async () => /No friends yet/.test(await p.locator('#lists').innerText()));
+    await p.context().grantPermissions(['clipboard-read', 'clipboard-write']); await p.locator('[data-act="invite"]').click(); await told('Invite link copied');
+    eq(await p.evaluate(() => navigator.clipboard.readText()), `${s.url}/#add=${me.username}`); eq([...p.errors, ...q.errors], []);
+  });
+
+  test('Discover: a failure and trying again, asking from the list, nobody found', async (open) => {
+    const me = await s.person(); await s.person('Zoya Q'); const p = await open(me, { url: '/#discover' }), list = p.locator('#results'), shows = (what) => until(String(what), async () => what.test(await list.innerText()));
+    const down = s.fail(me, 'POST', /rpc\/discover/, 500); await p.fill('#find', '@zoya'); await shows(/Couldn't load people/); down();
+    await list.locator('[data-act="retry"]').click(); await shows(/^Zoya Q/); await list.locator('[data-act="ask"]').click(); await shows(/Request sent/);
+    await p.fill('#find', 'nobody has this name'); await shows(/No one found/);
+  });
+
+  test('Progress: another friend, earlier days, a day in the calendar, Revisit', async (open) => {
+    const [me, ravi, sita] = await Promise.all(['Asha', 'Ravi', 'Sita'].map((n) => s.person(n))); await s.befriend(me, ravi); await s.befriend(me, sita);
+    const solved = (who, id, days) => s.db.query('insert into progress (user_id, problem_id, done_at) values ($1, $2, now() - make_interval(days => $3))', [who.id, id, days]);
+    for (let d = 0; d < 12; d++) await solved(me, A2Z[d], d);
+    await solved(sita, A2Z[20], 3); await s.db.query('insert into problem_marks (user_id, problem_id, revisit_on, stage) values ($1, $2, current_date - 2, 1), ($1, $3, current_date - 1, 0)', [me.id, A2Z[0], A2Z[1]]);
+    const p = await open(me); await p.evaluate(([k, v]) => localStorage.setItem(k, v), [`crew:${me.id}`, JSON.stringify([ravi.id, sita.id])]); await p.reload(); await p.waitForSelector('#app:not(.hidden)');
+    await go(p, '#progress'); const days = p.locator('.dayrow'), cell = (d) => p.locator('[data-day]').nth(-1 - d);
+    await until('the friends', async () => await p.locator('#p-friend option').count() === 2); await p.selectOption('#p-friend', sita.id); assert.match(await p.locator('.paces').innerText(), /Sita\s+1 in the last 7 days/);
+    eq(await days.count(), 7); await cell(10).click(); await until('that day', async () => await days.count() === 11); await p.locator('[data-more-days]').click(); eq(await days.count(), 12);
+    const says = async (what, answer) => { await p.locator('.prow [data-rev]').first().waitFor(); await p.locator(`[data-rev="${what}"]`).first().click(); await until(answer, async () => (await toast(p)).includes(answer)); };
+    await says('still', 'Good. It comes back in 21 days.'); await wait(450); await says('again', 'It comes back in 3 days.'); eq(await p.locator('[data-rev]').count(), 0); eq(p.errors, []);
+  });
+
+  test('the keyboard on the sheet and in the search', async (open) => {
+    const me = await s.person(), p = await open(me); await section(p); const ids = await firstIds(p, 2), key = (k) => p.keyboard.press(k);
+    await key('j'); await key('j'); eq(await focus(p, '.line'), ids[1]); await key('k'); eq(await focus(p, '.line'), ids[0]);
+    await key('x'); await until('ticked', async () => (await s.ticks(me)).includes(ids[0]));
+    await key('e'); await p.waitForSelector('#sheet[open]'); await key('Escape'); eq(await focus(p, '.line'), ids[0]);
+    const [tab] = await Promise.all([p.context().waitForEvent('page'), key('o')]); await tab.close();
+    await key('Control+k'); await p.keyboard.type('sum'); const at = () => p.locator('#pal-list [aria-selected="true"]').getAttribute('id'); await until('results', async () => await p.locator('#pal-list li').count() > 3);
+    await key('ArrowDown'); await key('ArrowDown'); eq(await at(), 'pal-2'); await key('ArrowUp'); eq(await at(), 'pal-1'); await key('ArrowUp'); await key('ArrowUp'); assert.notEqual(await at(), 'pal-0'); // goes round
+    await key('Control+k'); eq(await p.locator('dialog[open]').count(), 0);
+  });
+
+  test('home page: the example can be tried', async (open) => {
+    const p = await open(null), mine = () => p.locator('#home-me').innerText().then(Number), first = p.locator('#home-rows .tick').first(); await first.waitFor({ state: 'attached' });
+    const n = await mine(), was = await first.isChecked(); await press(first); eq(await mine(), was ? n - 1 : n + 1);
+    await p.locator('#home-map .cl').last().click(); eq(await mine(), (was ? n - 1 : n + 1) + 1); assert.match(await p.locator('#home-said').textContent(), /solved\. You: \d+/);
+  });
+});
+
 // ---------- dialogs, touch and start ----------
 describe('dialogs and start', { concurrency: 5 }, () => {
   const sheet = (p) => p.evaluate(() => { const d = document.getElementById('sheet'), r = d.getBoundingClientRect(); return { open: d.open, x: r.x, y: r.y, end: Math.round(d.querySelector('.sheet-acts').getBoundingClientRect().bottom), page: Math.round(scrollY) }; });

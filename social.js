@@ -174,16 +174,17 @@ export function initSocial() {
   view.addEventListener('submit', async (e) => {
     if (e.target.id !== 'add-form') return;
     e.preventDefault();
-    const input = $('add-name');
-    const name = input.value.trim().replace(/^@/, '').toLowerCase();
+    const input = $('add-name'), typed = input.value;
+    const name = typed.trim().replace(/^@/, '').toLowerCase();
     const say = (t) => { if (pane === 'friends') $('add-msg').textContent = t; else toast(t); }; // the page may have been left meanwhile
     if (!/^[a-z0-9_]{3,20}$/.test(name)) { say('Enter a username: 3–20 letters, numbers or _.'); return input.focus(); }
     const b = e.target.querySelector('[type="submit"]');
     setBusy(b, true, 'Sending…');
+    say('');
     try {
       const r = await add(name);
       say(r.text);
-      if (r.ok) { input.value = ''; invite = ''; }
+      if (r.ok) { if (input.value === typed) input.value = ''; invite = ''; } // the next name may be there already
     } catch (err) { caught('add friend', err); say(err.message); }
     setBusy(b, false, 'Send request');
     input.focus();
@@ -320,8 +321,9 @@ export function initSocial() {
     const { data, error } = await sb.from('recovery_emails').select('email, pending_email').eq('user_id', state.me.id).maybeSingle();
     renderMail(error ? { error: true } : data || {});
   }
-  function renderMail({ email, pending_email: pending, error }, edit = false) {
-    const el = $('s-mail');
+  let mail = {}; // the recovery email as last shown
+  function renderMail(now, edit = false) {
+    const { email, pending_email: pending, error } = mail = now, el = $('s-mail');
     if (!el) return;
     if (error) { el.innerHTML = '<p class="note">Couldn\'t load this. <button class="link" type="button" data-mail="reload">Try again</button></p>'; return; }
     if (pending && !edit) el.innerHTML = `<form class="inline" data-mail-form="verify" novalidate><input aria-label="6-digit code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code"><button class="btn primary" type="submit">Confirm</button><p class="note" role="alert">We sent a code to ${esc(pending)}.</p></form><button class="link" type="button" data-mail="edit">Use another address or send again</button>`;
@@ -333,7 +335,7 @@ export function initSocial() {
     if (e.target.closest('[data-delete]')) askDelete();
     const what = e.target.closest('[data-mail]')?.dataset.mail;
     if (what === 'reload') loadMail();
-    if (what === 'edit') { renderMail({}, true); $('s-mail').querySelector('input').focus(); }
+    if (what === 'edit') { renderMail(mail, true); const input = $('s-mail').querySelector('input'); input.focus(); input.select(); }
     if (what === 'remove') {
       setBusy(e.target, true);
       try { await fnCall('recover', { action: 'remove' }); renderMail({}); toast('Recovery email removed.'); } catch (err) { caught('remove email', err); setBusy(e.target, false); toast(err.message, { ms: 5000 }); }
