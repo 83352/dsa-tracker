@@ -23,7 +23,10 @@ self.addEventListener('fetch', (e) => {
 
   const stamped = url.searchParams.has('v'), newer = stamped && url.search !== V; // newer: the next worker keeps that one
   if (stamped || /^\/(vendor|fonts|icons)\//.test(url.pathname)) {
-    e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => (newer ? res : keep(req, res))).catch(async (err) => {
+    e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => {
+      if (newer && !res.ok) throw new Error(`${url.pathname} ${res.status}`);
+      return newer ? res : keep(req, res);
+    }).catch(async (err) => {
       if (newer && Date.now() - missed > 60000) {
         missed = Date.now();
         const page = await clients.get(e.clientId);

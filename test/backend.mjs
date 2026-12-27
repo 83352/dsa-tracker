@@ -283,6 +283,7 @@ export async function start({ root = process.env.SITE_DIR || path.join(REPO, 'di
   const answer = async (req, res) => {
     const url = new URL(req.url, 'http://x'), site = sites.get(req.socket.localPort);
     if (site?.down || site?.lost?.test(url.pathname)) return req.socket.destroy();
+    if (site?.gone?.test(url.pathname)) { res.writeHead(404); return res.end(); }
     if (req.method === 'OPTIONS') { res.writeHead(204, { 'access-control-allow-origin': '*', 'access-control-allow-methods': '*', 'access-control-allow-headers': req.headers['access-control-request-headers'] }); return res.end(); }
     const end = (status, body = null, extra = {}) => { res.writeHead(status, { ...(body === null ? {} : { 'content-type': 'application/json' }), 'access-control-allow-origin': '*', ...extra }); res.end(body === null || req.method === 'HEAD' ? undefined : JSON.stringify(body)); };
     try {
@@ -325,7 +326,7 @@ export async function start({ root = process.env.SITE_DIR || path.join(REPO, 'di
   headers = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(REPO, 'vercel.json'), 'utf8')).headers[0].headers.map((h) => [h.key, h.value.replace(/https:\/\/\w+\.supabase\.co/, s.url).replace(/wss:\/\/\w+\.supabase\.co/, `ws://${host}`)]));
   await loadFunctions(s.url);
   s.expireTokens = () => { expired = minted; };
-  // The site at an address of its own, as on the live site. Its files can be replaced (root), get lost on the way (lost: a pattern) or all stop coming (down).
+  // The site at an address of its own, as on the live site. Its files can be replaced (root), get lost on the way or be gone (lost, gone: a pattern) or all stop coming (down).
   s.site = async (dir = root) => {
     const own = http.createServer(answer); await new Promise((ok) => own.listen(0, '127.0.0.1', ok));
     const { port } = own.address(), site = { root: dir, url: `http://127.0.0.1:${port}`, stop: () => { own.closeAllConnections(); own.close(); } };

@@ -1125,11 +1125,11 @@ describe('installed', { concurrency: 3 }, () => {
     site.down = true; await p.reload(); await opens(p); assert.equal(await version(p), NEXT);
   });
 
-  test('a new version that arrives with a file missing: the old one opens, until everything is there', async (open) => {
+  for (const [what, how] of [['is lost on the way', 'lost'], ['is not on the server', 'gone']]) test(`a new version of which a file ${what}: the old one opens, until everything is there`, async (open) => {
     const [p, site] = await installed(open, await s.person());
-    site.root = next; site.lost = /sheet\.js/; await p.reload(); await opens(p); assert.equal(await version(p), VERSION);
+    site.root = next; site[how] = /sheet\.js/; await p.reload(); await opens(p); assert.equal(await version(p), VERSION);
     site.down = true; await p.reload(); await opens(p); assert.equal(await version(p), VERSION);
-    site.down = false; site.lost = null; await p.reload(); await opens(p);
+    site.down = false; site[how] = null; await p.reload(); await opens(p);
     await complete(p, NEXT); await p.reload(); await opens(p); assert.equal(await version(p), NEXT);
   });
 });
