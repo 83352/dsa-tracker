@@ -312,6 +312,16 @@ describe('ticks and notes', { concurrency: 6 }, () => {
     assert.equal((await s.marks(me))[id]?.note, 'precious');
   });
 
+  test('a second window writes its older list back: the newest tick is still sent, and only the newest', async (open) => {
+    const me = await s.person(), p = await open(me), q = await open(me, { ctx: p.context() }); await section(p); const [a, b] = await firstIds(p, 2);
+    const go = s.hold(me, 'POST', /rest\/v1\/progress/); await press(box(p, a)); await until('on its way', () => go.rule.hits);
+    const older = await stored(q, `queue:${me.id}`); await press(box(p, b));
+    await q.evaluate(([k, v]) => localStorage.setItem(k, v), [`queue:${me.id}`, older]); go(); // on a busy computer a window sees the other's changes a little late
+    await until('both ticks', async () => (await s.ticks(me)).length === 2); eq(await stored(p, `queue:${me.id}`), '{}');
+    for (let i = 0; i < 3; i++) await press(box(p, a)); // off, on, off
+    await wait(900); eq(await s.ticks(me), [b]);
+  });
+
   test('notes from two windows that were offline together, two of them on the same problem', async (open) => {
     const me = await s.person(), p = await open(me), q = await open(me, { ctx: p.context() });
     await section(p); await section(q); const [a, b, c] = await firstIds(p, 3), note = async (w, id, text) => { await details(w, id); await w.fill('#d-note', text); await closeDetails(w); };

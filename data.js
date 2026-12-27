@@ -43,10 +43,22 @@ export function loadData() {
 const memory = new Map(); // used only while this browser won't store anything
 const read = (name, uid) => memory.get(key(name, uid)) || store.get(key(name, uid)) || {};
 function write(name, q) { const k = key(name); if (store.set(k, q)) memory.delete(k); else memory.set(k, q); }
+// On a busy computer a window sees what another one stored up to a tenth of a second late, and may write the list back
+// without its newest change. So half a second later: is it gone, and wasn't sent from here? Then it goes back in.
+const unsure = new Map(); // which change of a problem is my newest, until it was sent from here
 function enqueue(name, id, change) {
-  const q = read(name), at = Math.max(Date.now(), (q[id]?.at || 0) + 1);
-  q[id] = { ...q[id], ...change, at, n: at }; // n: what windows still running the version before this one compare
+  const q = read(name), at = Math.max(Date.now(), (q[id]?.at || 0) + 1), mine = state.me;
+  const e = q[id] = { ...q[id], ...change, at, n: at }, k = name + id; // n: what windows still running the version before this one compare
   write(name, q);
+  unsure.set(k, at);
+  setTimeout(() => {
+    if (unsure.get(k) !== at) return;
+    unsure.delete(k);
+    const now = read(name);
+    if (state.me !== mine || now[id]?.at >= at) return;
+    write(name, { ...now, [id]: e });
+    flush();
+  }, 500);
   return at;
 }
 export const waiting = () => Object.keys(read('queue')).length + Object.keys(read('marks-queue')).length;
@@ -292,6 +304,7 @@ function sent(name, batch) {
   const q = read(name);
   const same = batch.filter(([id, e]) => q[id]?.at === e.at);
   for (const [id] of same) delete q[id];
+  for (const [id, e] of batch) if (unsure.get(name + id) === e.at) unsure.delete(name + id);
   write(name, q);
   return same;
 }
