@@ -272,7 +272,8 @@ export async function start({ root = process.env.SITE_DIR || path.join(REPO, 'di
   s.cut = (who) => { for (const c of sockets) if (c.who === who.id) c.ws.terminate(); return add({ who: who.id, when: 'before', cut: true }); };
   s.mend = (who) => { const mine = rules.filter((r) => r.who === who.id); rules = rules.filter((r) => r.who !== who.id); for (const r of mine) r.go?.(); };
   async function rule(who, method, path, when) {
-    for (const r of rules) if (r.who === who && r.when === when && (r.cut || (r.method === method && r.path.test(path)))) { r.hits++; await r.until; if (r.status || r.cut) return r; }
+    const seen = new Set(), next = () => rules.find((r) => !seen.has(r) && r.who === who && r.when === when && (r.cut || (r.method === method && r.path.test(path))));
+    for (let r; (r = next()); seen.add(r)) { r.hits++; await r.until; if (r.status || r.cut) return r; } // looked up again each time: the rules can change while one waits
     return null;
   }
 
