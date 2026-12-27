@@ -148,7 +148,7 @@ $('auth-form').onsubmit = async (e) => {
     let no;
     if (mode === 'up') await fnCall('signup', { username: user, password, captcha: captcha.token }).catch((err) => { caught('sign up', err); no = err; });
     // "Taken" can be this person's own account: the answer to an earlier try got lost. Then the password fits.
-    const { error } = no && no.status !== 409 ? { error: no } : await sb.auth.signInWithPassword({ email: toEmail(user), password });
+    const { error } = no && no.code !== 409 ? { error: no } : await sb.auth.signInWithPassword({ email: toEmail(user), password });
     if (error) {
       done();
       if (no) { captcha.reset(); return authMsg(no.message, no.field === 'password' ? 'auth-pass' : 'auth-user'); }

@@ -276,6 +276,6 @@ export async function fnCall(name, body) {
     body: JSON.stringify(body),
   }).catch((err) => { throw new Error(plain(err)); });
   const out = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(out.error || `Request failed (${res.status}).`), { field: out.field, status: res.status });
+  if (!res.ok) throw Object.assign(new Error(out.error || `Request failed (${res.status}).`), { field: out.field, code: res.status });
   return out;
 }

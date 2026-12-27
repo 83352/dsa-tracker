@@ -79,7 +79,7 @@ export async function connect(site, username) {
   return r;
 }
 export const sayConnected = (ids, pending) => toast(ids.length ? `Connected. Ticked ${titles(ids)} you already solved.`
-  : pending ? 'Connected. Your solved problems tick here in a few minutes.' : 'Connected. New solves tick here by themselves.', { ms: 4200, who: 'me' });
+  : pending ? 'Connected. Your solved problems tick here within 15 minutes.' : 'Connected. New solves tick here by themselves.', { ms: 4200, who: 'me' });
 document.addEventListener('submit', async (e) => {
   const row = e.target.closest('.link-row');
   if (!row) return;

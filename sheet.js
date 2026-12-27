@@ -403,7 +403,7 @@ function refreshCounts(roll = false) {
   // A group that was folded as all solved, and no longer is.
   for (const f of $('rows').querySelectorAll('.fold')) {
     const items = sheet.items.filter((p) => foldKey(p) === f.dataset.unfold);
-    if (!items.every((p) => me.has(p.id))) f.parentElement.outerHTML = rowsHTML(items, me, theirs(), partnerId());
+    if (!items.every((p) => me.has(p.id))) f.parentElement.outerHTML = rowsHTML(items, me, theirs(), partnerId(), true);
   }
   for (const g of groups()) {
     const a = g.items.filter((p) => me.has(p.id)).length, bs = ids.map((uid) => g.items.filter((p) => doneSet(uid).has(p.id)).length), b = bs[0] || 0, n = g.items.length;

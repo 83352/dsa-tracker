@@ -323,24 +323,23 @@ async function sendMarks() {
     const [first] = Object.entries(read('marks-queue'));
     if (!first) return true;
     const [id, { at, n, was, ...change }] = first;
-    let both = false;
+    let other = '';
     if (was) {
       // Changed on another device since the person last saw it here: keep both texts.
       const there = await table().select('note').eq('user_id', me).eq('problem_id', id).maybeSingle();
       if (there.error) return false;
       const text = there.data?.note;
-      both = !!text && !was.includes(text) && !change.note.includes(text);
-      if (both) change.note = merged(text, change.note);
+      if (text && !was.includes(text) && !change.note.includes(text)) { other = text; change.note = merged(text, change.note); }
     }
     const { error } = await table().upsert({ user_id: me, problem_id: id, ...change });
     if (error && !refused(error)) return false;
     if (!sent('marks-queue', [first]).length) continue;
     if (error) { toast(`Couldn't save your note: ${error.message}`, { ms: 6000 }); continue; }
     known(marks, () => putMark(id, change));
-    if (!both) continue;
+    if (!other) continue;
     saveCopy();
     emit('marks', id);
-    toast(`Your note on "${state.byId.get(id)?.title || id}" was also changed on another device. Both texts are kept.`, { ms: 6000 });
+    toast(`Your note on "${state.byId.get(id)?.title || id}" was also changed on another device. ${change.note.includes(other.trim()) ? 'Both texts are kept.' : 'There was no room for all of the other text: a note holds 2,000 characters.'}`, { ms: 8000 });
   }
 }
 let sending = null, retry, pause = 4000;

@@ -217,7 +217,9 @@ describe('everyday use', { concurrency: 5 }, () => {
     const me = await s.person();
     await s.db.query('insert into recovery_emails (user_id, email) values ($1, $2)', [me.id, `${me.username}@example.com`]);
     const p = await open(null, { url: '/#signin' });
-    await p.click('#auth-forgot'); await p.fill('#auth-user', me.username); await p.click('#auth-submit');
+    await p.click('#auth-forgot'); await p.fill('#auth-user', me.username);
+    await p.route('**/functions/v1/recover', (r) => r.fulfill({ status: 500, json: { error: 'Something went wrong on our side.' } }), { times: 1 });
+    await p.click('#auth-submit'); await until('our fault', async () => /on our side/.test(await p.locator('#auth-msg').innerText())); await p.click('#auth-submit');
     const mail = await until('mail', () => s.mails.find((m) => m.to[0].startsWith(me.username)));
     const hash = mail.text.match(/#reset=\w+/)[0];
     const save = async (q, password) => { await q.waitForSelector('#confirm-row:not(.hidden)'); eq(await q.evaluate(() => location.hash), ''); await q.fill('#auth-pass', password); await q.fill('#auth-pass2', password); await q.click('#auth-submit'); };
@@ -320,6 +322,13 @@ describe('ticks and notes', { concurrency: 6 }, () => {
     const texts = ['first window', 'second window', 'one better text\n\nanother text'];
     await until('all saved', async () => { const m = await s.marks(me); return [a, b, c].map((id) => m[id]?.note).join() === texts.join(); }, 9000);
     await wait(400); eq(Object.keys(await s.marks(me)).length, 3);
+  });
+
+  test('a note also changed on another device: both texts are kept, or it says that a part is gone', async (open) => {
+    const me = await s.person(), p = await open(me); await section(p); const [a, b] = await firstIds(p, 2);
+    const meet = async (id, theirs, mine, says) => { await s.note(me, id, theirs); await details(p, id); await p.fill('#d-note', mine); await closeDetails(p); await until(String(says), async () => says.test(await toast(p))); return (await s.marks(me))[id].note; };
+    eq(await meet(a, 'from the phone', 'from here', /Both texts are kept/), 'from the phone\n\nfrom here');
+    const long = await meet(b, 'x'.repeat(1500), 'y'.repeat(1500), /no room for all of the other text/); eq([long.length, long.endsWith('y'.repeat(1500))], [2000, true]);
   });
 
   test('solved or noted elsewhere: the open window and the rows follow', async (open) => {
@@ -526,7 +535,7 @@ describe('session and connection', { concurrency: 6 }, () => {
     const due = () => s.db.query('update leetcode_links set checked_at = null where user_id = $1', [me.id]); // the server allows one check a minute
     const check = async () => { await due(); await lc.locator('[data-link="sync"]').click(); };
     await lc.locator('[data-link="edit"]').click(); await lc.locator('input').fill(name); await lc.locator('[type="submit"]').click();
-    await until('connected', async () => /in a few minutes/.test(await toast(p))); eq(await lc.locator('.who span').innerText(), `${name} · not checked yet`);
+    await until('connected', async () => /within 15 minutes/.test(await toast(p))); eq(await lc.locator('.who span').innerText(), `${name} · not checked yet`);
     await check(); await until('the reason', async () => /last check failed: LeetCode answered 429/.test(await lc.innerText()));
     await due(); const start = s.hold(me, 'POST', /leetcode/, 'before');
     await p.reload(); await until('still there', async () => /last check failed/.test(await lc.innerText())); await until('the check at the start', () => start.rule.hits);
@@ -669,7 +678,7 @@ describe('pages and keyboard', { concurrency: 5 }, () => {
     const p = await open(me); await until('channel', () => s.listeners(me));
     await p.locator('.coach-toggle').first().click(); assert.match(await p.locator('.fold').first().innerText(), /All 22 solved/);
     await s.unsolve(me, group[3]);
-    await row(p, group[3]).waitFor(); eq(await box(p, group[3]).isChecked(), false);
+    await row(p, group[3]).waitFor(); eq([await box(p, group[3]).isChecked(), await p.locator('.lines.far').count()], [false, 0]);
   });
 
   test('Progress: a friend\'s tick leaves unfolded days and the keyboard where they are', async (open) => {
