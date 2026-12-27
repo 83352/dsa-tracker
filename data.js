@@ -271,7 +271,7 @@ function onTicks(uid, { add = [], del = [] }) {
   saveCopy();
   emit('ticks', { ids: [...news, ...gone], landed: new Set(news), who: me ? 'me' : 'pt' });
   const titles = news.map((id) => state.byId.get(id)?.title).filter(Boolean);
-  if (!me && titles.length) toast(`${nameOf(uid)} solved ${titles.length === 1 ? titles[0] : `${titles.length} problems`}`, { who: `pt${hue(uid)}`, action: { label: 'Show', run: () => emit('show', news) } });
+  if (!me && titles.length) toast(`${nameOf(uid)} solved ${titles.length === 1 ? titles[0] : `${titles.length} problems`}`, { who: `pt${hue(uid)}`, action: { label: 'Show', run: () => emit('show', { ids: news, uid }) } });
 }
 // Auto-tick ticked these on the server. The live channel has usually brought them by now; if not, look them up.
 export async function landed(ids) {
@@ -289,13 +289,30 @@ function put(uid, id, on, at) {
 // Unticking a problem of an earlier day waits a moment before it is sent: ticked again in time, the old date stays,
 // which the server could not give back.
 const HOLD = 8000;
-const held = (e) => e.hold > Date.now() && e.hold <= Date.now() + HOLD;
+const held = (e) => e?.hold > Date.now() && e.hold <= Date.now() + HOLD;
+export const canUndo = (id) => { const e = read('queue')[id]; return held(e) ? e.hold - Date.now() : 0; }; // milliseconds left
+const holds = new Map(); // problem -> closes its message. Only what was held back in this window.
+// Undone in another window: the server never knew, so no live message tells this one.
+addEventListener('storage', (e) => {
+  if (!state.me || e.key !== `queue:${state.me.id}`) return;
+  let old = {};
+  try { old = JSON.parse(e.oldValue) || {}; } catch { return; }
+  const was = Object.keys(old).filter((id) => held(old[id])), me = state.me;
+  if (was.length) setTimeout(() => {
+    const q = read('queue'), ids = state.me === me ? was.filter((id) => !q[id] && !mine().has(id)) : [];
+    if (!ids.length) return;
+    for (const id of ids) put(state.me.id, id, true, old[id].was);
+    emit('ticks', { ids, landed: new Set(), who: 'me' });
+  }, 700); // two windows writing at once can hide an entry for half a second, see enqueue()
+});
 export function tick(id, on) {
   if (mine().has(id) === on) return;
   const q = read('queue'), last = q[id];
   if (on && last && held(last)) {
     delete q[id];
     unsure.delete(`queue${id}`);
+    holds.get(id)?.();
+    holds.delete(id);
     write('queue', q);
     put(state.me.id, id, true, last.was);
     saveCopy();
@@ -305,7 +322,7 @@ export function tick(id, on) {
   const was = last?.was ?? solvedAt(state.me.id, id), hold = !on && !last && was && was < startOfDay() ? Date.now() + HOLD : undefined;
   const at = enqueue('queue', id, { on, was, hold });
   put(state.me.id, id, on, at);
-  if (hold) toast(`Unticked ${state.byId.get(id)?.title}`, { action: { label: 'Undo', run: () => tick(id, true) } });
+  if (hold) holds.set(id, toast(`Unticked ${state.byId.get(id)?.title}`, { until: hold - 500, ms: HOLD, action: { label: 'Undo', run: () => tick(id, true) } }));
   saveCopy();
   emit('ticks', { ids: [id], landed: new Set(on ? [id] : []), who: 'me', local: true });
   flush();
@@ -324,6 +341,15 @@ function sent(name, batch) {
   write(name, q);
   return same;
 }
+// Unticked and ticked again before anything was sent: the server still has the old date.
+async function realDates(ids) {
+  try {
+    const all = await solvedBy(state.me.id);
+    for (const [id, at] of all) if (ids.includes(id) && !read('queue')[id] && mine().has(id)) known(ticks, () => put(state.me.id, id, true, at));
+    saveCopy();
+    emit('ticks', { ids, landed: new Set(), who: 'me' });
+  } catch (err) { caught('dates', err); }
+}
 async function sendTicks() {
   let most = 100; // per request. One bad id refuses them all: halve until it stands alone.
   for (;;) {
@@ -335,6 +361,7 @@ async function sendTicks() {
       : sb.from('progress').delete().eq('user_id', state.me.id).in('problem_id', ids));
     if (error && !refused(error)) return false;
     if (error && ids.length > 1) { most = Math.ceil(ids.length / 2); continue; }
+    if (on && !error && batch.some(([, e]) => e.was)) realDates(batch.filter(([, e]) => e.was).map(([id]) => id));
     for (const [id, e] of sent('queue', batch)) {
       known(ticks, () => (error ? put(state.me.id, id, !on, e.was || Date.now()) : put(state.me.id, id, on, e.at)));
       if (!error) continue;
@@ -374,14 +401,15 @@ async function sendMarks() {
 }
 let sending = null, retry, pause = 4000, later;
 const ready = () => Object.values(read('queue')).some((e) => !held(e)) || Object.keys(read('marks-queue')).length > 0;
-// A promise, or null when there is nothing to send. now: also what would wait for a second thought.
-export function flush(now = false) {
-  const q = read('queue'), wait = Object.values(q).filter(held);
+// A promise, or null when there is nothing to send. now: which of the held back ones go out too.
+export function flush(now = () => false) {
+  const q = read('queue'), wait = Object.keys(q).filter((id) => held(q[id])), go = wait.filter(now);
   clearTimeout(later);
-  if (wait.length && now) { for (const e of wait) delete e.hold; write('queue', q); } else if (wait.length) later = setTimeout(flush, HOLD + 100);
+  if (go.length) { for (const id of go) { delete q[id].hold; holds.get(id)?.(); } write('queue', q); }
+  if (wait.length > go.length) later = setTimeout(() => flush(), HOLD + 100);
   return sending ||= ready() ? send() : null;
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden && state.me) flush(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && state.me && holds.size) { flush((id) => holds.has(id)); holds.clear(); } });
 async function send() {
   clearTimeout(retry);
   let ok = false;
@@ -392,7 +420,7 @@ async function send() {
   sending = null;
   setNet(ok);
   if (ok) { pause = 4000; return; }
-  retry = setTimeout(flush, pause);
+  retry = setTimeout(() => flush(), pause);
   pause = Math.min(pause * 2, 60000);
 }
 export function setNet(ok) { state.online = ok && navigator.onLine; emit('net'); }

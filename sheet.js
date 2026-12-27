@@ -4,7 +4,7 @@ import {
   siteOf, SITES, isLinked, finder, openAttrs, NEW_TAB, shortName, spokenName, reduced, phoneMQ, openDialog, onScreen, SPRING, OUT, enter, setNum, toast,
 } from './core.js';
 import { tick, nextProblem, setCrew, putOnSheet, isDue, dueList, answerRevisit, revisitIn, markOf } from './data.js';
-import { showToday } from './progress.js';
+import { showToday, pickFriend } from './progress.js';
 import { openDetails } from './details.js';
 
 const hidden = () => $('app').classList.contains('hidden') || $('v-sheet').hidden;
@@ -81,7 +81,7 @@ function seeToday() {
   location.hash = '#progress';
 }
 // "Show" in the message about a friend's solve
-on('show', (ids) => { if (ids.length === 1) goTo(ids[0]); else if (location.hash === '#progress') showToday(); else seeToday(); });
+on('show', ({ ids, uid }) => { if (ids.length > 1) pickFriend(uid); if (ids.length === 1) goTo(ids[0]); else if (location.hash === '#progress') showToday(); else seeToday(); });
 // Pick who is on the sheet.
 function chooseCrew() {
   const all = byActivity(friends()), max = crewMax(), on = new Set(crew());
@@ -216,6 +216,7 @@ function renderNow({ animate = false } = {}) {
   const changed = shownNext !== p?.id;
   shownNext = p?.id;
   if (changed || !$('next').childElementCount) {
+    const at = $('next').contains(document.activeElement) && ['[data-next-done]', '[data-skip]', '[data-open]'].find((x) => document.activeElement.matches(x));
     const bits = p && [p.section, p.diff || p.tier, siteOf(p)].filter(Boolean).map(esc).join(' · ');
     $('next').innerHTML = p
       ? `<i class="next-dot" aria-hidden="true"></i><div class="next-body"><h2><a class="next-title" ${openAttrs(p)}>${esc(p.title)}${NEW_TAB}</a></h2>
@@ -224,6 +225,7 @@ function renderNow({ animate = false } = {}) {
           <button class="btn" type="button" data-next-done="${esc(p.id)}">Mark solved</button>
           <button class="btn quiet" type="button" data-skip="${esc(p.id)}" aria-label="Skip ${esc(p.title)} for now">Skip</button></div>`
       : `<i class="next-dot" aria-hidden="true"></i><div class="next-body"><h2>You finished ${esc(currentSheet().name)}</h2><p class="next-meta">Every problem on this sheet is solved.</p></div>`;
+    if (at) $('next').querySelector(at)?.focus({ preventScroll: true });
     if (animate) enter($('next'), { y: 14, duration: 420 });
     $('nextbar').innerHTML = p ? `<i class="next-dot" aria-hidden="true"></i><a ${openAttrs(p)}><span class="sr">Up next: </span>${esc(p.title)}${NEW_TAB}</a><button class="btn" type="button" data-next-done="${esc(p.id)}" aria-label="Mark solved: ${esc(p.title)}">Mark solved</button>` : '';
     placeNextbar();
@@ -428,7 +430,7 @@ function refreshCounts(roll = false) {
     el.querySelector('[data-today]').classList.toggle('on', today > 0);
     el.classList.toggle('active', today > 0);
     const last = el.querySelector('[data-last]'), p = last && solved.reduce((a, b) => (solvedAt(uid, b.id) > (a ? solvedAt(uid, a.id) : 0) ? b : a), null);
-    if (last) { last.hidden = !p; last.innerHTML = p ? `Last: <button class="link" type="button" data-goto="${esc(p.id)}">${esc(p.title)}</button>` : ''; last.title = p ? `${p.title}, ${p.section}` : ''; }
+    if (last) { last.hidden = !p; if (p && !last.firstChild) last.innerHTML = 'Last: <button class="link" type="button" data-goto></button>'; const b = last.querySelector('button'); if (p && b.dataset.goto !== p.id) { b.dataset.goto = p.id; b.textContent = p.title; last.title = `${p.title}, ${p.section}`; } }
     if (el.querySelector('[data-pct]')) el.querySelector('[data-pct]').textContent = Math.floor((n / sheet.items.length) * 100); // 100 only when it's all done
   }
   // A group that was folded as all solved, and no longer is.
@@ -570,5 +572,5 @@ $('ask').addEventListener('click', (e) => {
   if (what === 'help') { tick(id, true); revisitIn(id, 3); toast('Solved. It comes back in 3 days.', { who: 'me', action: addNote(id) }); }
   if (what === 'still' || what === 'again') answerRevisit(id, what === 'still');
   showAsk();
-  ($('ask').hidden ? $('next').querySelector('[data-open]') : $('ask').querySelector('[data-ask]'))?.focus({ preventScroll: true });
+  ($('ask').hidden ? $('v-sheet').hidden ? document.querySelector('main.page:not([hidden])') : $('next').querySelector('[data-open]') : $('ask').querySelector('[data-ask]'))?.focus({ preventScroll: true });
 });

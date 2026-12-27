@@ -16,7 +16,7 @@ const page = ([name, hash, ic]) => ({ kind: 'page', name, ic, run: () => { if (h
 
 const GAP = /[^\p{L}\p{M}\p{N}+]+/gu; // what separates words, in what is typed and in what is searched
 // What students type, and what the titles say.
-const ALSO = { 2: ['two'], 3: ['three'], 4: ['four'], bfs: ['breadth first', 'level order'], dfs: ['depth first'], ll: ['linked list'], bst: ['binary search tree'], lcs: ['longest common subsequence'], lis: ['longest increasing subsequence'] };
+const ALSO = { 2: ['two'], 3: ['three'], 4: ['four'], bfs: ['breadth first', 'level order'], dfs: ['depth', 'traversal'], ll: ['linked list'], bst: ['binary search tree'], lcs: ['longest common subsequence'], lis: ['longest increasing subsequence'] };
 // The start of a word with one letter missing, too many, wrong, or two swapped.
 function almost(w, t) {
   let i = 0;

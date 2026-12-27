@@ -119,6 +119,7 @@ view.addEventListener('click', (e) => {
   }
 });
 // "2 today" on the sheet leads here.
+export const pickFriend = (uid) => { picked = uid; if (!view.hidden) renderProgress(); };
 export const showToday = () => (view.querySelector(`[data-row="${startOfDay()}"]`) || view).scrollIntoView({ block: 'center', behavior: 'instant' });
 const redraw = () => { if (state.me && state.data && !view.hidden) renderProgress(); };
 for (const what of ['ticks', 'marks', 'all']) on(what, redraw);

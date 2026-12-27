@@ -1,6 +1,6 @@
 // One problem, up close: who solved it and when, when it should come back, and a private note.
 import { $, esc, icon, state, on, mine, crew, hue, doneSet, nameOf, solvedAt, siteOf, openAttrs, NEW_TAB, onDay, openDialog, sameControl } from './core.js';
-import { tick, markOf, setMark, revisitIn, isDue, STEPS } from './data.js';
+import { tick, canUndo, markOf, setMark, revisitIn, isDue, STEPS } from './data.js';
 
 let shown = null; // while the dialog is open: { save, news }
 const save = () => shown?.save();
@@ -11,7 +11,7 @@ for (const what of ['ticks', 'marks', 'all']) on(what, () => shown?.news());
 export function openDetails(id, write = false) {
   const p = state.byId.get(id);
   const back = document.activeElement;
-  let seen = markOf(id).note; // the text the note box was filled with
+  let timer, seen = markOf(id).note; // the text the note box was filled with
   const when = (uid) => { const t = solvedAt(uid, id); return t ? ` ${onDay(t)}` : ''; };
   const dlg = openDialog(`<h2 id="sheet-t" tabindex="-1" autofocus>${esc(p.title)}<span>${[p.section, p.diff || p.tier].filter(Boolean).map(esc).join(' · ')}</span></h2>
     <div class="facts" id="d-facts"></div>
@@ -23,7 +23,10 @@ export function openDetails(id, write = false) {
     const m = mine().has(id);
     $('d-facts').innerHTML = `<p><i class="d ${m ? 'm' : ''}" aria-hidden="true"></i>${m ? `You solved this${when(state.me.id)}` : "You haven't solved this yet"}</p>
       ${crew().map((uid) => `<p class="${hue(uid)}"><i class="d ${doneSet(uid).has(id) ? 'p' : ''}" aria-hidden="true"></i>${esc(nameOf(uid))} ${doneSet(uid).has(id) ? `solved this${when(uid)}` : "hasn't solved this yet"}</p>`).join('')}`;
-    $('d-tick').textContent = m ? 'Untick' : 'Mark solved';
+    const undo = m ? 0 : canUndo(id); // the message with its Undo lies behind this window
+    $('d-tick').textContent = m ? 'Untick' : undo ? 'Undo' : 'Mark solved';
+    clearTimeout(timer);
+    if (undo) timer = setTimeout(() => $('d-tick').isConnected && shown && solved(), undo + 50);
   }
   function revisit() {
     if (!state.marksOn) return;

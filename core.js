@@ -182,8 +182,12 @@ export function setNum(el, n, roll = false) {
 }
 
 // ---------- toast: one line, sometimes with one thing to press ----------
-let toastTimer;
-export function toast(msg, { ms = 3200, who = null, action = null } = {}) { // action: { label, run }, or two of them
+// Time to reach a button: the clock stops while the pointer or the focus is on it, but never beyond `until`.
+let toastTimer, toastBack = null; // toastBack: where the focus was before it went to the toast
+$('toast')?.addEventListener('focusin', (e) => { const t = $('toast'); if (!t.contains(e.relatedTarget)) toastBack = e.relatedTarget; t.onpointerenter?.(); });
+$('toast')?.addEventListener('focusout', () => $('toast').onpointerleave?.());
+// action: { label, run }, or two of them. Returns what closes this message early.
+export function toast(msg, { ms = 3200, who = null, action = null, until = Infinity } = {}) {
   const t = $('toast'), actions = [action || []].flat();
   t.getAnimations().forEach((a) => a.cancel());
   t.innerHTML = `${who ? `<span class="td ${who}" aria-hidden="true"></span>` : ''}<span>${esc(msg)}</span>${actions.map((a) => `<button type="button">${esc(a.label)}</button>`).join('')}`;
@@ -191,15 +195,18 @@ export function toast(msg, { ms = 3200, who = null, action = null } = {}) { // a
   t.animate(reduced() ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translateY(16px) scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: SPRING });
   const close = () => {
     clearTimeout(toastTimer);
+    t.onpointerenter = t.onpointerleave = null;
+    if (t.contains(document.activeElement)) sameControl(toastBack)?.focus({ preventScroll: true });
     const out = t.animate([{ opacity: 1 }, { opacity: 0, transform: reduced() ? 'none' : 'translateY(8px) scale(.98)' }], { duration: 180, easing: EXIT, fill: 'forwards' });
     out.onfinish = () => { t.hidden = true; out.cancel(); };
   };
-  const arm = () => { clearTimeout(toastTimer); toastTimer = setTimeout(close, actions.length ? Math.max(ms, 6000) : ms); };
+  const wait = (time) => { clearTimeout(toastTimer); if (Math.min(time, until) < Infinity) toastTimer = setTimeout(close, Math.min(time, until - Date.now())); };
+  const arm = () => wait(actions.length ? Math.max(ms, 6000) : ms);
   t.querySelectorAll('button').forEach((b, i) => { b.onclick = () => { close(); actions[i].run(); }; });
-  // time to reach the button: the clock stops while the pointer or focus is on it
-  t.onpointerenter = t.onfocusin = () => clearTimeout(toastTimer);
-  t.onpointerleave = t.onfocusout = arm;
+  const mine = t.onpointerenter = () => wait(Infinity);
+  t.onpointerleave = arm;
   arm();
+  return () => { if (t.onpointerenter === mine) close(); };
 }
 
 export function setBusy(btn, busy, label) {

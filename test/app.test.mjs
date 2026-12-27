@@ -281,6 +281,37 @@ describe('ticks and notes', { concurrency: 6 }, () => {
     await press(box(p, c)); await wait(300); eq(!!await date(c), true); await hide(p, 'hidden'); await until('sent at once', async () => !await date(c)); eq(p.errors, []);
   });
 
+  test('Undo for an old tick: gone before it would be too late, works in the details, and in two windows', async (open) => {
+    const me = await s.person(), ids = A2Z.slice(0, 5), was = {};
+    const date = async (id) => (await s.db.query('select done_at::date::text d from progress where user_id = $1 and problem_id = $2', [me.id, id])).rows[0]?.d;
+    for (const id of ids) { await s.solve(me, id); await s.db.query("update progress set done_at = now() - interval '40 days' where user_id = $1 and problem_id = $2", [me.id, id]); was[id] = await date(id); }
+    const p = await open(me, { clock: true }), [a, b, c, d, e] = ids; await section(p); const q = await open(me, { ctx: p.context() }); await section(q);
+    await press(box(p, a)); await p.locator('#toast').hover(); await p.clock.runFor(7000); eq(await p.locator('#toast button').isVisible(), true); await p.clock.runFor(900); await p.waitForSelector('#toast', { state: 'hidden' }); // the pointer can't keep it beyond the last moment
+    await p.clock.runFor(9000); await until('sent', async () => !await date(a));
+    await details(p, b); await p.locator('#d-tick').click(); eq(await p.locator('#d-tick').innerText(), 'Undo'); await p.locator('#d-tick').click(); eq(await p.locator('#d-tick').innerText(), 'Untick'); await closeDetails(p); await p.clock.runFor(9000); await wait(150); eq(await date(b), was[b]);
+    await press(box(p, c)); await hide(q, 'hidden'); await wait(300); eq(await date(c), was[c]); await hide(q, 'visible'); await p.locator('#toast button').click(); await wait(300); eq(await date(c), was[c]); // another window that is put away sends nothing
+    await press(box(p, d)); const r = await open(me, { ctx: p.context() }); await section(r); eq(await box(r, d).isChecked(), false); await p.locator('#toast button').click(); await r.clock.runFor(1000); await until('undone there too', () => box(r, d).isChecked());
+    await online(p, false); await press(box(p, e)); await p.clock.runFor(9000); await press(box(p, e)); await online(p, true); await until('the real date', async () => await p.locator('.today-n').first().innerText() === '0' && !Object.keys(JSON.parse(await stored(p, `queue:${me.id}`) || '{}')).length); eq(await date(e), was[e]);
+    eq([...p.errors, ...q.errors, ...r.errors], []);
+  });
+
+  test('messages wait for the keyboard, and give the focus back', async (open) => {
+    const me = await s.person(), ravi = await s.person('Ravi'); await s.befriend(me, ravi); await s.solve(ravi, A2Z[3]); await s.solve(me, A2Z[1]);
+    const p = await open(me, { clock: true }), done = p.locator('#next [data-next-done]'); await done.focus(); await p.keyboard.press('Enter');
+    await p.locator('#toast button').last().focus(); await p.clock.runFor(20000); eq(await p.evaluate(() => document.activeElement.textContent), 'Undo');
+    await p.keyboard.press('Enter'); eq(await p.evaluate(() => !!document.activeElement.closest('#next')), true);
+    await p.locator('[data-goto]').focus(); await s.solve(ravi, A2Z[4]); await until('the new one', async () => await p.locator('[data-goto]').getAttribute('data-goto') === A2Z[4]); eq(await p.evaluate(() => 'goto' in document.activeElement.dataset), true);
+    await p.evaluate(([k, x]) => localStorage.setItem(k, JSON.stringify([{ id: x, at: Date.now() }])), [`opened:${me.id}`, A2Z[1]]); await s.db.query("insert into problem_marks (user_id, problem_id, note, revisit_on, stage) values ($1, $2, '', current_date - 1, 0)", [me.id, A2Z[1]]);
+    await go(p, '#progress'); await comeBack(p); await p.locator('#ask [data-ask="still"]').focus(); await p.keyboard.press('Enter'); eq(await p.evaluate(() => document.activeElement.closest('main')?.id), 'v-progress'); eq(p.errors, []);
+  });
+
+  test('two friends: "Show" after several solves opens that friend\'s day', async (open) => {
+    const me = await s.person(), ravi = await s.person('Ravi'), kiran = await s.person('Kiran'); await s.befriend(me, ravi); await s.befriend(me, kiran);
+    const p = await open(me); await p.evaluate(([k, l]) => localStorage.setItem(k, JSON.stringify(l)), [`crew:${me.id}`, [ravi.id, kiran.id]]); await p.reload(); await p.waitForSelector('.crew');
+    await wait(800); await s.db.query('insert into progress (user_id, problem_id) select $1, unnest($2::text[])', [kiran.id, A2Z.slice(0, 3)]);
+    await until('the message', async () => /Kiran solved 3/.test(await toast(p))); await p.locator('#toast button').click(); await p.waitForSelector('.dayrow'); eq(await p.locator('#p-friend').inputValue(), kiran.id); eq(p.errors, []);
+  });
+
   test('the day a problem comes back: your note is one press away, and an answer can be undone', async (open) => {
     const me = await s.person(), id = A2Z[0], other = A2Z[1]; for (const x of [id, other]) await s.solve(me, x);
     await s.db.query("insert into problem_marks (user_id, problem_id, note, revisit_on, stage) values ($1, $2, 'swap the ends', current_date - 1, 2), ($1, $3, '', current_date - 1, 0)", [me.id, id, other]);
@@ -1002,6 +1033,7 @@ describe('settings and friends', { concurrency: 5 }, () => {
     const p = await open(null), mine = () => p.locator('#home-me').innerText().then(Number), first = p.locator('#home-rows .tick').first(); await first.waitFor({ state: 'attached' });
     const n = await mine(), was = await first.isChecked(); await press(first); eq(await mine(), was ? n - 1 : n + 1);
     await p.locator('#home-map .cl').last().click(); eq(await mine(), (was ? n - 1 : n + 1) + 1); assert.match(await p.locator('#home-said').textContent(), /solved\. You: \d+/);
+    assert.match(await p.locator('#home-try').textContent(), /This is an example/); await p.waitForFunction(() => /Your friend just solved/.test(document.getElementById('home-try').textContent)); // the friend answers, once
     const before = await mine(), told = (text) => until(text, async () => (await p.locator('#home-checked').textContent()) === text);
     await p.locator('#home-check').click(); await told('Ticked 2 problems from LeetCode.'); eq([await mine(), await p.locator('#home-auto .tick:checked').count()], [before + 2, 2]);
     await p.locator('#home-auto .tick').first().dispatchEvent('click'); await p.locator('#home-check').click(); await told('Nothing new on LeetCode.'); eq(await mine(), before + 1); // unticked by hand stays unticked
@@ -1161,7 +1193,7 @@ describe('dialogs and start', { concurrency: 5 }, () => {
     eq(await p.locator('#map .d.nx').evaluateAll((l) => l.map((d) => d.dataset.id)), [next]); await p.locator('#next [data-skip]').click(); eq(await p.locator('#map .d.nx').count(), 1); assert.notEqual(await p.locator('#map .d.nx').getAttribute('data-id'), next);
     assert.match(await p.locator('[data-last]').innerText(), /^Last:\s+\S/); await p.locator('[data-goto]').click(); await until('its row', async () => await focus(p, '.line') === 'edit-distance');
     await p.locator('[data-day-list]').click(); await p.waitForSelector('.dayrow'); await go(p, '');
-    await p.keyboard.press('Control+k'); for (const [typed, title] of [['2 sum', /Two Sum/], ['bfs', /BFS|Level|Breadth/i], ['permutaton', /Permutation/]]) { await p.fill('#pal-in', typed); assert.match(await p.locator('#pal-list').innerText(), title); }
+    await p.keyboard.press('Control+k'); for (const [typed, title] of [['2 sum', /Two Sum/], ['bfs', /BFS|Level|Breadth/i], ['dfs', /Traversal/], ['permutaton', /Permutation/]]) { await p.fill('#pal-in', typed); assert.match(await p.locator('#pal-list').innerText(), title); }
     await p.keyboard.press('Escape'); await p.selectOption('#f-diff', 'Hard'); await p.locator('#rows [data-clear]').click(); eq(await p.locator('#f-diff').inputValue(), ''); eq(p.errors, []);
   });
 
