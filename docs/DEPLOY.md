@@ -10,7 +10,7 @@ Site on Vercel, everything else on Supabase (project `dsa-tracker`, region `ap-s
 - Database: save a backup, then apply the new files in `supabase/migrations/` in date order. `supabase/schema.sql` and the files before it are already live and are never run again.
 - Functions: always all five together, because they share `_shared/kit.ts`: `supabase functions deploy signup recover account leetcode log --no-verify-jwt --remote=sxcpqberkijtjymsdgvt`. Then try one of each: a sign-up, "Check now" in Settings, a recovery code.
 - Database, functions and site can go live in any order: each works with the version before it (tested by running the tests with `SERVER_DIR` or `SITE_DIR` pointing at an older version).
-- Supabase switches off the old `anon` and `service_role` keys in early 2027. The functions read the new `SUPABASE_SECRET_KEYS` and `SUPABASE_PUBLISHABLE_KEYS` first; if one of them still needs an old key, its log in Supabase says so.
+- Supabase says it is "deprecating" the old `anon` and `service_role` keys in early 2027. The functions read the new `SUPABASE_SECRET_KEYS` and `SUPABASE_PUBLISHABLE_KEYS` first; if one of them still needs an old key, its log in Supabase says so.
 
 ## Keys (set by hand, never in git)
 
@@ -40,7 +40,7 @@ supabase db dump --remote="[CONNECTION_STRING]" -f data.sql --use-copy --data-on
 ## Testing safely
 
 - `npm install` once, then `npm test` before every deploy. Nothing in it reaches the internet or the live project:
-  - `test/db.test.mjs`: what each person may see and change, with the real SQL in an in-memory Postgres.
+  - `test/db.test.mjs`: what each person may see and change, with the real SQL in an in-memory Postgres 17, like the live database (PGlite 0.3; newer versions of PGlite are newer versions of Postgres).
   - `test/functions.test.mjs`: the Edge Functions with the real SQL and fake outside sites (LeetCode, GeeksforGeeks, Turnstile, Resend).
   - `test/build.test.mjs`: what the build must stop, and what the development server must not share.
   - `test/app.test.mjs`: the built site in a real browser (Chrome, Edge or Playwright's Chromium), with the real SQL and functions behind it (`test/backend.mjs`).
