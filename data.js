@@ -133,11 +133,12 @@ async function signedIn() {
 }
 const dataOf = ({ data, error }) => { if (error) throw error; return data; };
 
+// A name of invisible characters can't be told from no name: the username instead.
+export const named = (list) => { for (const p of list) if (!/[^\s\p{DI}\u2800]/u.test(p.display_name)) p.display_name = p.username; return list; };
 function setPeople(profile, all) {
   state.profile = profile;
-  state.people = all;
+  state.people = named(all);
   const mates = friends(), ids = mates.map((p) => p.id);
-  for (const p of all) if (!/[^\s\p{DI}\u2800]/u.test(p.display_name)) p.display_name = p.username; // a name of invisible characters
   const twice = (p) => mates.some((q) => q !== p && q.display_name === p.display_name);
   state.profiles = new Map([[state.me.id, profile.display_name], ...mates.map((p) => [p.id, twice(p) ? `${p.display_name} (@${p.username})` : p.display_name])]);
   state.crew = state.crew.filter((id) => ids.includes(id)).slice(0, CREW_MAX);

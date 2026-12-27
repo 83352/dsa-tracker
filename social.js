@@ -1,7 +1,7 @@
 // Friends, Discover and Settings. app.js decides which page is open and calls open() here.
 // Pages live at #friends, #discover and #settings; an invite link is #add=<username>.
 import { sb, state, store, $, esc, icon, SITES, finder, plain, plural, toast, setBusy, friends, byActivity, crew, isGroup, hue, fnCall, caught, emit, openDialog, onScreen, solvedAt } from './core.js';
-import { refreshPeople, putOnSheet, saveCopy, forgetAll } from './data.js';
+import { refreshPeople, putOnSheet, saveCopy, forgetAll, named } from './data.js';
 import { linkRow } from './links.js';
 
 export function initSocial() {
@@ -22,7 +22,7 @@ export function initSocial() {
   async function rpc(name, args) {
     const { data, error, status } = await sb.rpc(name, args);
     if (name !== 'discover') edits++;
-    if (error) throw new Error(plain(error, status));
+    if (error) throw new Error(error.code === '23503' ? 'This account no longer exists.' : plain(error, status));
     return data;
   }
 
@@ -136,7 +136,7 @@ export function initSocial() {
     if (!old) found = fresh ? { q, page: 0, rows: [], more: false, busy: true } : { ...found, page: found.page + 1, busy: true };
     if (fresh && !old) renderResults();
     try {
-      const data = await rpc('discover', { p_search: q, p_page: old ? 0 : found.page });
+      const data = named(await rpc('discover', { p_search: q, p_page: old ? 0 : found.page }));
       if (mine !== turn) return;
       if (old) {
         const rows = data.slice(0, 20);

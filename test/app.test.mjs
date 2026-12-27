@@ -851,7 +851,7 @@ describe('settings and friends', { concurrency: 5 }, () => {
   });
 
   test('friends: ask, cancel, decline, report, block, unblock, remove, invite link', async (open) => {
-    const [me, bala, chitra, devi] = await Promise.all(['Asha', 'Bala', 'Chitra', 'Devi'].map((n) => s.person(n))); await s.befriend(me, chitra); await s.befriend(me, devi);
+    const [me, bala, chitra, devi, esha] = await Promise.all(['Asha', 'Bala', 'Chitra', 'Devi', 'Esha'].map((n) => s.person(n))); for (const x of [chitra, devi, esha]) await s.befriend(me, x);
     const p = await open(me, { url: '/#friends' }), told = (what, w = p) => until(what, async () => (await toast(w)).includes(what)), on = (act, who, w = p) => w.locator(`[data-act="${act}"][data-id="${who.id}"]`).click();
     const ask = async (name, says) => { await p.fill('#add-name', name); await p.keyboard.press('Enter'); await until(String(says), async () => says.test(await p.locator('#add-msg').innerText())); };
     await ask('x', /^Enter a username/); await ask('no_such_person', /^No one has/); await ask(me.username, /^That's you/); await ask(`@${bala.username.toUpperCase()}`, /^Request sent to bala/);
@@ -863,6 +863,7 @@ describe('settings and friends', { concurrency: 5 }, () => {
     await on('more', chitra); await p.locator('[data-do="report"]').click(); await p.click('#sheet [type="submit"]'); assert.match(await p.locator('#why-msg').innerText(), /^Say briefly/);
     await p.fill('#why', 'rude name'); await p.click('#sheet [type="submit"]'); await told('Report sent'); eq((await one('select reason from reports where reported = $1', chitra.id)).reason, 'rude name');
     await on('more', chitra); await p.locator('[data-do="block"]').click(); await told('Chitra blocked'); await on('unblock', chitra); await told('Chitra unblocked');
+    await on('more', esha); await s.db.query('delete from auth.users where id = $1', [esha.id]); await p.locator('[data-do="block"]').click(); await told('This account no longer exists');
     await on('more', devi); await p.locator('[data-do="remove"]').click(); await told('Devi removed'); await until('nobody left', async () => /No friends yet/.test(await p.locator('#lists').innerText()));
     await p.context().grantPermissions(['clipboard-read', 'clipboard-write']); await p.locator('[data-act="invite"]').click(); await told('Invite link copied');
     eq(await p.evaluate(() => navigator.clipboard.readText()), `${s.url}/#add=${me.username}`); eq([...p.errors, ...q.errors], []);
@@ -878,6 +879,13 @@ describe('settings and friends', { concurrency: 5 }, () => {
     await go(p, '#friends'); await p.locator('[data-act="more"]').click(); await clean('one friend'); await p.locator('[data-do="report"]').click(); await clean('a report'); await p.locator('#sheet [data-close]').click();
     await go(p, '#discover'); await p.locator('#results .prow').first().waitFor(); await clean('Discover'); await p.keyboard.press('Control+k'); await p.fill('#pal-in', bad); await clean('search');
     eq(await p.evaluate(() => { const x = document.createElement('script'); x.textContent = 'window.ran = 1'; document.body.append(x); return window.ran; }), undefined); // the security headers of vercel.json
+  });
+
+  test('a name nobody can see, and one that two friends share: the username says who it is', async (open) => {
+    const [me, a, b, c] = await Promise.all(['Asha', 'Ravi', 'Ravi', 'Zed'].map((n) => s.person(n))); for (const x of [a, b, c]) await s.befriend(me, x);
+    await s.db.query('update profiles set display_name = $2 where id = $1', [c.id, '\u3164']);
+    const p = await open(me); eq((await p.locator('#compare option').allInnerTexts()).filter((x) => /@|zed/i.test(x)).sort(), [`Ravi (@${a.username})`, `Ravi (@${b.username})`, c.username].sort());
+    await go(p, '#discover'); await p.fill('#find', c.username); await until('found', async () => await p.locator('#results .who b').innerText().catch(() => '') === c.username); eq(p.errors, []);
   });
 
   test('Discover: a failure and trying again, asking from the list, nobody found', async (open) => {
