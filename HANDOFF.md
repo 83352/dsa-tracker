@@ -3,12 +3,13 @@
 ## State
 - **Live:** commit `3181966` on `public` since 2026-12-23, https://dsamates.vercel.app. Sign-up open, cap 100, 8 accounts. Recovery emails work.
 - **Not live yet:** the overhaul, on the local branch `audit/overhaul` only (nothing of it on GitHub, Vercel or Supabase). It continues `public` without conflicts.
-- **Before the release, still to do by Claude:** one independent review of the complete change (`git diff 3181966..HEAD`, started and stopped at the usage limit, no result), then the measurements again and the final report (draft: `.audit/REPORT.md` in the worktree). At this commit all 124 tests pass.
+- **Before the release, still to do by Claude:** the measurements again and the final report (draft: `.audit/REPORT.md` in the worktree). The independent review of the complete change is done, all tests pass.
 
 ## What the overhaul did
 - **Nothing gets lost:** ticks and notes survive a fast close, two windows, an expired session, full storage and a server in trouble.
 - **Phones:** details scroll by finger, no jumping home page, sideways iPhone, no zooming filters, colours in high contrast.
-- **Server:** limits on the error log, sign-ups and codes; auto-tick every 5 minutes with time limits; nightly clean-up. New SQL: `supabase/migrations/20261227_limits_and_cleanup.sql`.
+- **Server:** limits on the error log and on codes; auto-tick every 5 minutes with time limits; nightly clean-up. New SQL: `supabase/migrations/20261227_limits_and_cleanup.sql`.
+- **Sign-ups from one network are looser than before:** 60 a day instead of 20, 200 tries an hour instead of 60, so that a whole class can join. One network could also take 60 of the 92 places left. The numbers: `supabase/functions/signup/index.ts`.
 - **Search and data:** 112 problems got their difficulty, five paid NeetCode problems open a free copy, search by section, slug or @name.
 - **Tests:** `npm test` runs database, functions, build and the whole site in a real browser (before: no test of the site).
 
