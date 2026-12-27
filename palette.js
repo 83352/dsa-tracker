@@ -36,11 +36,11 @@ function search(q) {
   const find = (has) => { for (const p of state.byId.values()) {
     const title = p.title.toLowerCase();
     const all = p.words ??= ` ${[p.title, p.section, p.sub, p.diff, p.id, p.also].join(' ').toLowerCase().replace(GAP, ' ')}`; // the same at every key
-    if (!words.every((w) => all.includes(` ${w}`) || (w.length > 2 && title.includes(w)) || ALSO[w]?.some((x) => all.includes(` ${x}`)) || has(w, all))) continue;
+    if (!words.every((w) => all.includes(` ${w}`) || (w.length > 2 && title.includes(w)) || ALSO[w]?.some((x) => all.includes(` ${x}`)) || has(w, all, p))) continue;
     out.push([title.startsWith(words[0]) ? 0 : title.split(/[\s(-]+/).some((w) => w.startsWith(words[0])) ? 1 : title.includes(words[0]) ? 2 : 3, p]);
   } };
   find(() => false);
-  if (!out.length) find((w, all) => w.length > 4 && all.split(' ').some((t) => almost(w, t)));
+  if (!out.length) find((w, all, p) => w.length > 4 && (p.list ??= [...new Set(all.split(' '))]).some((t) => almost(w, t)));
   out.sort((a, b) => a[0] - b[0]);
   found = out.length;
   const named = (name) => words.every((w) => name.toLowerCase().includes(w));

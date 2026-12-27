@@ -3,7 +3,7 @@
 ## State
 - **Live:** commit `3181966` on `public` since 2026-12-23, https://dsamates.vercel.app. Sign-up open, cap 100, 8 accounts. Recovery emails work.
 - **Not live yet:** the overhaul, on the local branch `audit/overhaul` only (nothing of it on GitHub, Vercel or Supabase). It continues `public` without conflicts.
-- **Before the release, still to do by Claude:** the measurements again and the final report (draft: `.audit/REPORT.md` in the worktree). The independent review of the complete change is done, all tests pass.
+- **Ready for release:** all 135 tests pass, reviewed several times. Full report: `.audit/REPORT.md` in the worktree `.claude/worktrees/audit` (not in Git).
 
 ## What the overhaul did
 - **Nothing gets lost:** ticks and notes survive a fast close, two windows, an expired session, full storage and a server in trouble.
@@ -11,6 +11,7 @@
 - **Server:** limits on the error log and on codes; auto-tick every 5 minutes with time limits; nightly clean-up. New SQL: `supabase/migrations/20261227_limits_and_cleanup.sql`.
 - **Sign-ups from one network are looser than before:** 60 a day instead of 20, 200 tries an hour instead of 60, so that a whole class can join. One network could also take 60 of the 92 places left. The numbers: `supabase/functions/signup/index.ts`.
 - **Search and data:** 112 problems got their difficulty, five paid NeetCode problems open a free copy, search by section, slug or @name.
+- **Interface:** same look, clearer: home page shows how it works, note on the revisit day, 8 s Undo for an old tick, the friend's last solve, yellow dot for Up next, search that knows "bfs" and forgives a typo.
 - **Tests:** `npm test` runs database, functions, build and the whole site in a real browser (before: no test of the site).
 
 ## Release (about 30 minutes, needs Teja)
@@ -24,7 +25,7 @@
 ## Open
 - `main` is still the retired site, GitHub's default branch and Vercel's production branch. It can be fast-forwarded to `public`; until then don't push `main`.
 - Delete the `dsa` DNS record of tejam.tech, if it is still there.
-- Decide: an Undo when a long-solved problem is unticked by mistake (its date changes when it is ticked again).
+- Decide: "Tick all" for a group, for people with many old solves (it would date them all today and tell friends).
 - Before 1,000 accounts: the stage table in `docs/BUGS.md`.
 - Never tried: a real iPhone, a restore from a backup.
 

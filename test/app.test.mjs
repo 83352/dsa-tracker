@@ -1142,10 +1142,10 @@ describe('dialogs and start', { concurrency: 5 }, () => {
     // Two taps 0.1 s apart. A busy computer can send the second one so late that it is a press of its own: then once more.
     const twice = async (b, n = 1) => {
       const at = await mid(b); await Promise.all([p.touchscreen.tap(...at), wait(100).then(() => p.touchscreen.tap(...at))]); await wait(400);
-      const gap = await p.evaluate(() => taps.at(-1) - taps.at(-2)); if (gap < 400) return;
+      const gap = await p.evaluate(() => window.taps.at(-1) - window.taps.at(-2)); if (gap < 400) return;
       assert(n < 5, `the second tap came ${gap} ms after the first`); await p.evaluate(() => document.querySelector('dialog[open]')?.close()); await twice(b, n + 1);
     };
-    await p.evaluate(() => { window.taps = []; addEventListener('click', (e) => taps.push(e.timeStamp), true); });
+    await p.evaluate(() => { window.taps = []; addEventListener('click', (e) => window.taps.push(e.timeStamp), true); });
     await more.click(); await wait(400); const [, y] = await mid(p.locator('#sheet [data-do="remove"]')); await close.click();
     await p.evaluate((by) => scrollBy(0, by), (await mid(more))[1] - y); await twice(more); eq((await sheet(p)).open, true); await close.click(); // the second tap was on "Remove friend"
     await more.focus(); await holdEnter(p); eq((await sheet(p)).open, true); await close.click();

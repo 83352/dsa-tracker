@@ -129,8 +129,10 @@ function markNext(show = false) {
   if (!id) return;
   for (const dot of $('v-sheet').querySelectorAll(`.d[data-id="${CSS.escape(id)}"]`)) dot.classList.add('nx');
   if (!show || !phoneMQ.matches) return;
-  const map = $('map'), cl = map.querySelector('.nx')?.closest('.cl'); // the strip starts where you are
-  if (cl) map.scrollLeft = cl.offsetLeft + cl.offsetWidth > map.clientWidth ? cl.offsetLeft - map.firstElementChild.offsetLeft : 0;
+  requestAnimationFrame(() => { // the strip starts where you are; measured once everything is drawn
+    const map = $('map'), cl = map.querySelector('.nx')?.closest('.cl');
+    if (cl) map.scrollLeft = cl.offsetLeft + cl.offsetWidth > map.clientWidth ? cl.offsetLeft - map.firstElementChild.offsetLeft : 0;
+  });
 }
 $('map').addEventListener('click', (e) => {
   const cl = e.target.closest('.cl');

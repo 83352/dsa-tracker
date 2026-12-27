@@ -26,7 +26,7 @@ It is a side-by-side ledger, not a social leaderboard: every row shows you and t
 - Ticks are optimistic and sync through Supabase realtime; the tab catches up when it regains focus.
 - Sections (A2Z steps or NeetCode topics) fold open in place, any number at once; the dot map jumps to one. Every visit starts folded.
 - Notes and Revisit dates are private to each person. The sheet works offline and sends changes later.
-- Auto-tick: each person can link their LeetCode and GeeksforGeeks usernames; accepted submissions tick matching problems (usually within 5 min, and when the app opens or regains focus). Manual unticks stick; problems that open on TUF or Code360 are never auto-ticked; for those, the app asks "Did you solve it?" when you come back.
+- Auto-tick: each person can link their LeetCode and GeeksforGeeks usernames; accepted submissions tick matching problems (usually within 15 min, and when the app opens or regains focus). Manual unticks stick; problems that open on TUF or Code360 are never auto-ticked; for those, the app asks "Did you solve it?" when you come back.
 - Installable app (PWA) at https://dsamates.vercel.app (the private version ran at dsa.tejam.tech); used from the home screen on phones.
 
 ## Capabilities and Constraints

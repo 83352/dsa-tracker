@@ -36,5 +36,6 @@ Shared checklist for Striver's A2Z (all 453 problems) and NeetCode 250, for grou
 
 ## Conventions
 - UI: the sheet keeps the first public version's layout (Teja preferred it to V2's side rail, 2026-12-23): counts + Up next beside the dot map, filters, then sections that fold open in place (`state.open`, all folded on every visit; no expand-all button and no Today lists, Teja's call). Don't move it back to a rail. Up next = first unsolved in the section you last ticked in (uses `progress.done_at`); Today = ticks since local midnight. Ticks update rows in place (never re-render the list; keyboard focus must survive); animate only transform/opacity; honour prefers-reduced-motion; green = me, pink = the friends on the sheet; with exactly two friends the second is blue (`isTrio()`, `hue()`, `slices()`, class `two`) (`state.crew`, up to 6, 4 on phones; `crew()` is what fits here, `isGroup()` when more than one; one friend keeps the simpler two-person view); other people are plain ink.
+- Unticking a problem of an earlier day waits 8 s in the queue (`hold`, data.js) so Undo keeps its date; `flush(now)` decides what goes out early.
 - Problem id = LeetCode slug; a problem in both sheets shares one tick.
 - Never type real credentials into the site from automation; test UI via `dev.html`, test RLS via SQL impersonation in a rolled-back transaction.
