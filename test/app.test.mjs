@@ -841,6 +841,32 @@ describe('settings and friends', { concurrency: 5 }, () => {
     await key('Control+k'); eq(await p.locator('dialog[open]').count(), 0);
   });
 
+  test('several friends on the sheet: who solved what, and picking them', async (open) => {
+    const me = await s.person(), mates = await Promise.all([...'ABCDEFGHIJK'].map((x) => s.person(`Mate ${x}`))), [a, b, c] = mates; await Promise.all(mates.map((x) => s.befriend(me, x)));
+    await s.solve(a, A2Z[0], A2Z[1]); await s.solve(b, A2Z[0]); await s.solve(c, A2Z[0]);
+    const p = await open(me), pick = p.locator('.choose'), show = pick.locator('[type="submit"]'), says = () => pick.locator('.note').innerText(), on = (x) => pick.locator(`[value="${x.id}"]`);
+    await p.locator('[data-crew]').click(); for (const x of await pick.locator('.tick:checked').all()) await press(x);
+    eq([await says(), await show.isEnabled()], ['Pick at least one friend.', false]);
+    await pick.locator('[type="search"]').fill('mate c'); eq(await pick.locator('li:visible').count(), 1); await press(on(c)); await pick.locator('[type="search"]').fill('');
+    for (const x of mates.slice(3, 8)) await press(on(x)); assert.match(await says(), /^That's 6, the most/); eq(await on(a).isDisabled(), true);
+    for (const x of mates.slice(3, 8)) await press(on(x)); await press(on(a)); await press(on(b)); await show.click();
+    await until('three of them', async () => await p.locator('#duo .crew li').count() === 3); eq(await p.locator('dialog[open]').count(), 0); assert.match(await p.locator('#legend').innerText(), /1 to 3 friends/);
+    await section(p); const solved = (id) => row(p, id).locator('[data-in].on').count(); eq([await solved(A2Z[0]), await solved(A2Z[1]), await solved(A2Z[2])], [3, 1, 0]);
+    const colour = (id) => p.locator(`#map .d[data-id="${id}"]`).evaluate((el) => getComputedStyle(el).getPropertyValue('--pc')); assert.notEqual(await colour(A2Z[0]), await colour(A2Z[1]));
+    await p.evaluate(() => scrollTo(0, 0)); await p.locator(`#map .d[data-id="${A2Z[1]}"]`).hover(); assert.match(await p.locator('#tip').innerText(), /Mate A$/); eq(p.errors, []);
+  });
+
+  test('with motion on: ticks, a friend\'s tick, folding and a finished group end where they do without', async (open) => {
+    const me = await s.person(), ravi = await s.person('Ravi'); await s.befriend(me, ravi); await s.solve(ravi, A2Z[0]);
+    const p = await open(me, { reducedMotion: 'no-preference' }); await section(p); const group = await firstIds(p, 400), last = group.at(-1);
+    await box(p, A2Z[0]).press('Space'); eq(await focus(p, '.line'), A2Z[0]); assert(await p.evaluate(() => document.getAnimations().length > 0)); // the dot of both of us
+    await s.solve(me, ...group.slice(1, -1)); await until('all but one', async () => await count(p, me) === group.length - 1);
+    await p.locator('.coach-toggle').nth(1).click(); await p.locator('.coach-toggle').nth(1).click(); await press(box(p, last)); await until('the group is done', async () => /You finished/.test(await toast(p)));
+    await s.solve(ravi, last); await until('ravi has it too', async () => /\btheirs\b/.test(await row(p, last).getAttribute('class')));
+    await until('all at rest', () => p.evaluate(() => !document.querySelector('.drawing, .d-loop') && document.getAnimations().every((x) => x.playState !== 'running' || x.effect.getTiming().iterations === Infinity)));
+    eq([await row(p, last).evaluate((el) => el.className.split(' ').includes('mine')), await p.locator('.coach-body:visible').count(), p.errors], [true, 1, []]);
+  });
+
   test('home page: the example can be tried', async (open) => {
     const p = await open(null), mine = () => p.locator('#home-me').innerText().then(Number), first = p.locator('#home-rows .tick').first(); await first.waitFor({ state: 'attached' });
     const n = await mine(), was = await first.isChecked(); await press(first); eq(await mine(), was ? n - 1 : n + 1);
