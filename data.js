@@ -329,7 +329,8 @@ async function sendTicks() {
   }
 }
 // Two versions of a note, written without knowing of each other. 2,000 characters is the limit.
-const merged = (theirs, mine) => (theirs.includes(mine) ? theirs : `${theirs.slice(0, Math.max(0, 1998 - mine.length))}\n\n${mine}`.trim());
+// Half an emoji at the cut goes too: Postgres would refuse the whole note.
+const merged = (theirs, mine) => (theirs.includes(mine) ? theirs : `${theirs.slice(0, Math.max(0, 1998 - mine.length)).replace(/\p{Cs}$/u, '')}\n\n${mine}`.trim());
 async function sendMarks() {
   const table = () => sb.from('problem_marks'), me = state.me.id;
   for (;;) {

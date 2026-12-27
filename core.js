@@ -231,12 +231,12 @@ export function closable(d) {
 }
 closable(dlg);
 // What a press brought up (a window, the page behind one, the next question in place of the one just answered) lies under the finger:
-// the second half of a double tap, or a held Enter, must not press it.
+// the rest of a double or triple tap, or a held Enter, must not press it.
 let tap = null;
 addEventListener('click', (e) => {
   const now = { at: e.timeStamp, x: e.clientX, y: e.clientY, in: e.target.closest?.('dialog, [data-next-done], [data-ask], [data-rev]') };
   const second = tap && e.detail && now.in !== tap.in && now.at - tap.at < 400 && Math.hypot(now.x - tap.x, now.y - tap.y) < 30;
-  tap = now;
+  tap = second ? { ...tap, at: now.at } : now;
   if (second) { e.preventDefault(); e.stopPropagation(); }
 }, true);
 addEventListener('keydown', (e) => { if (e.repeat && e.key === 'Enter' && !e.target.closest?.('textarea')) e.preventDefault(); }, true);

@@ -228,7 +228,7 @@ export function initSocial() {
       }
       if (what === 'block') { await rpc('block_user', { p_user: id }); found.rows = found.rows.filter((x) => x.id !== id); await refreshPeople(); toast(`${p.display_name} blocked.`); }
       if (what === 'unblock') { await rpc('unblock_user', { p_user: id }); await refreshPeople(); toast(`${p.display_name} unblocked.`); }
-    } catch (err) { caught('friend action', err); toast(err.message, { ms: 5000 }); }
+    } catch (err) { caught('friend action', err); toast(err.message, { ms: 5000 }); await refreshPeople().catch(() => {}); } // the list may be out of date
     if (el?.isConnected) setBusy(el, false);
     if (pane === 'discover') renderResults();
     // The button that was pressed is gone: go on with the same person, if they are still listed.

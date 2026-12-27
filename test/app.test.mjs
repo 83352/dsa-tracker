@@ -257,10 +257,10 @@ describe('everyday use', { concurrency: 5 }, () => {
     await until('the question is gone', async () => !await p.locator('#ask').isVisible()); await until('saved', async () => (await s.marks(me))[id].stage === 1);
   });
 
-  test('one press answers one question, also a double click or a held key', async (open) => {
+  test('one press answers one question, also a triple click or a held key', async (open) => {
     const me = await s.person(), p = await open(me), solved = async (n) => { await wait(500); eq((await s.ticks(me)).length, n); };
     const next = p.locator('#next [data-next-done]');
-    await next.dblclick(); await solved(1);
+    await next.click({ clickCount: 3 }); await solved(1);
     await next.focus(); await holdEnter(p); await solved(2);
     await p.evaluate(([k, ids]) => localStorage.setItem(k, JSON.stringify(ids.map((id) => ({ id, at: Date.now() })))), [`opened:${me.id}`, A2Z.slice(-2)]);
     await comeBack(p); await p.locator('#ask [data-ask="yes"]').dblclick(); await solved(3);
@@ -335,10 +335,12 @@ describe('ticks and notes', { concurrency: 6 }, () => {
   });
 
   test('a note also changed on another device: both texts are kept, or it says that a part is gone', async (open) => {
-    const me = await s.person(), p = await open(me); await section(p); const [a, b] = await firstIds(p, 2);
+    const me = await s.person(), p = await open(me); await section(p); const [a, b, c] = await firstIds(p, 3);
     const meet = async (id, theirs, mine, says) => { await s.note(me, id, theirs); await details(p, id); await p.fill('#d-note', mine); await closeDetails(p); await until(String(says), async () => says.test(await toast(p))); return (await s.marks(me))[id].note; };
     eq(await meet(a, 'from the phone', 'from here', /Both texts are kept/), 'from the phone\n\nfrom here');
     const long = await meet(b, 'x'.repeat(1500), 'y'.repeat(1500), /no room for all of the other text/); eq([long.length, long.endsWith('y'.repeat(1500))], [2000, true]);
+    await meet(c, `${'x'.repeat(497)}\u{1F600}${'x'.repeat(1000)}`, 'y'.repeat(1500), /no room for all of the other text/); // the cut falls into the emoji
+    await until('saved without half an emoji', async () => (await s.marks(me))[c].note === `${'x'.repeat(497)}\n\n${'y'.repeat(1500)}`);
   });
 
   test('solved or noted elsewhere: the open window and the rows follow', async (open) => {
@@ -882,7 +884,7 @@ describe('settings and friends', { concurrency: 5 }, () => {
     await on('more', chitra); await p.locator('[data-do="report"]').click(); await p.click('#sheet [type="submit"]'); assert.match(await p.locator('#why-msg').innerText(), /^Say briefly/);
     await p.fill('#why', 'rude name'); await p.click('#sheet [type="submit"]'); await told('Report sent'); eq((await one('select reason from reports where reported = $1', chitra.id)).reason, 'rude name');
     await on('more', chitra); await p.locator('[data-do="block"]').click(); await told('Chitra blocked'); await on('unblock', chitra); await told('Chitra unblocked');
-    await on('more', esha); await s.db.query('delete from auth.users where id = $1', [esha.id]); await p.locator('[data-do="block"]').click(); await told('This account no longer exists');
+    await on('more', esha); await s.db.query('delete from auth.users where id = $1', [esha.id]); await p.locator('[data-do="block"]').click(); await told('This account no longer exists'); await until('off the list', async () => !await p.locator(`.prow[data-id="${esha.id}"]`).count());
     await on('more', devi); await p.locator('[data-do="remove"]').click(); await told('Devi removed'); await until('nobody left', async () => /No friends yet/.test(await p.locator('#lists').innerText()));
     await p.context().grantPermissions(['clipboard-read', 'clipboard-write']); await p.locator('[data-act="invite"]').click(); await told('Invite link copied');
     eq(await p.evaluate(() => navigator.clipboard.readText()), `${s.url}/#add=${me.username}`); eq([...p.errors, ...q.errors], []);
