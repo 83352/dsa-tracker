@@ -22,7 +22,7 @@ export async function start({ root = process.env.SITE_DIR || path.join(REPO, 'di
   const db = await makeDb({ oldRights });
   await db.exec(`update app_config set value = '1000' where key = 'signup_cap'; insert into app_config values ('sync_secret', 'cron') on conflict (key) do update set value = 'cron'`);
   const people = new Map();   // user id -> { id, email, password }
-  const sessions = new Map(); // session id -> { user, refresh }
+  const sessions = new Map(); // session id -> { user, refresh, parent }: the refresh token that counts, and the one before it
   const otps = new Map();     // hashed reset token -> user id
   const key = randomBytes(16);
   // solves: LeetCode or GfG username -> [[slug, unix time]], null = the list isn't given, a number = that HTTP status instead;
@@ -34,9 +34,10 @@ export async function start({ root = process.env.SITE_DIR || path.join(REPO, 'di
   const sign = (text) => createHmac('sha256', key).update(text).digest('base64url');
   const pub = (u) => ({ id: u.id, aud: 'authenticated', role: 'authenticated', email: u.email, app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' });
   let minted = 0, expired = 0;
-  function mint(user, sid = randomUUID()) {
-    const now = Math.floor(Date.now() / 1000), refresh = randomBytes(9).toString('base64url');
-    sessions.set(sid, { user: user.id, refresh });
+  function mint(user, sid = randomUUID(), used) {
+    const now = Math.floor(Date.now() / 1000), old = sessions.get(sid), again = old && used === old.parent; // its answer got lost: the same one once more, as Supabase does
+    const refresh = again ? old.refresh : randomBytes(9).toString('base64url');
+    if (!again) sessions.set(sid, { user: user.id, refresh, parent: used });
     const body = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: user.id, email: user.email, role: 'authenticated', aud: 'authenticated', iat: now, exp: now + 3600, session_id: sid, n: ++minted })}`;
     return { access_token: `${body}.${sign(body)}`, token_type: 'bearer', expires_in: 3600, expires_at: now + 3600, refresh_token: refresh, user: pub(user) };
   }
@@ -146,8 +147,8 @@ export async function start({ root = process.env.SITE_DIR || path.join(REPO, 'di
       return u ? [200, mint(u)] : no(400, 'invalid_credentials', 'Invalid login credentials');
     }
     if (p === 'token') {
-      const found = [...sessions].find(([, x]) => x.refresh === body.refresh_token);
-      return found ? [200, mint(people.get(found[1].user), found[0])] : no(400, 'refresh_token_not_found', 'Invalid Refresh Token: Refresh Token Not Found');
+      const found = [...sessions].find(([, x]) => [x.refresh, x.parent].includes(body.refresh_token));
+      return found ? [200, mint(people.get(found[1].user), found[0], body.refresh_token)] : no(400, 'refresh_token_not_found', 'Invalid Refresh Token: Refresh Token Not Found');
     }
     if (p === 'logout') {
       const scope = url.searchParams.get('scope') || 'global', { sub, session_id: own } = by.claims;
@@ -292,7 +293,7 @@ export async function start({ root = process.env.SITE_DIR || path.join(REPO, 'di
         const body = text ? JSON.parse(text) : {}, full = decodeURIComponent(url.pathname + url.search);
         const by = whois(req.headers), entry = { method: req.method, path: full, role: by.role || 'expired', who: by.claims?.sub }; s.log.push(entry);
         // signing in and renewing a session carry no token yet
-        if (url.pathname.endsWith('/token')) entry.who = body.refresh_token ? [...sessions.values()].find((x) => x.refresh === body.refresh_token)?.user : [...people.values()].find((x) => x.email === body.email)?.id;
+        if (url.pathname.endsWith('/token')) entry.who = body.refresh_token ? [...sessions.values()].find((x) => [x.refresh, x.parent].includes(body.refresh_token))?.user : [...people.values()].find((x) => x.email === body.email)?.id;
         const stop = await rule(entry.who, req.method, full, 'before');
         if (stop?.cut) return req.socket.destroy();
         let out;
