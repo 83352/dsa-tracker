@@ -1,6 +1,6 @@
 // Progress: when each of you solved things. Days, not scores.
 import { $, esc, icon, plural, state, on, doneSet, crew, hue, nameOf, solvedAt, currentSheet, startOfDay, dayName, onDay, addDays, dateKey, openAttrs, NEW_TAB, sameControl, reduced } from './core.js';
-import { dueList, answerRevisit } from './data.js';
+import { dueList, answerRevisit, markOf } from './data.js';
 import { openDetails } from './details.js';
 
 const WEEKS = 18;
@@ -8,6 +8,7 @@ const view = $('v-progress');
 let picked = null; // with several friends on the sheet, this page shows one of them at a time
 const friendHere = () => (crew().includes(picked) ? picked : crew()[0] || null);
 let days = 7; // how many active days the list shows
+const read = new Set(); // due problems whose note is shown: first try to remember, then look
 const whole = new Set(); // days shown in full, not just their first 8 problems
 
 // day start -> [{ p, m, t }]: what each of us solved that day
@@ -53,6 +54,7 @@ function finish(map) {
   return `${plural(left, 'problem')} left on ${sheet.name}. At the pace of your last 4 weeks, you'd finish around ${when.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}.`;
 }
 
+const noteHTML = (id) => (read.has(id) && markOf(id).note ? `<p class="own-note">${esc(markOf(id).note)}</p>` : '');
 export function renderProgress() {
   const focused = view.contains(document.activeElement) && document.activeElement;
   const map = byDay();
@@ -74,7 +76,7 @@ export function renderProgress() {
   const soon = state.marksOn ? [...state.marks].filter(([id, m]) => m.revisit_on > dateKey() && state.byId.has(id)).sort((a, b) => a[1].revisit_on.localeCompare(b[1].revisit_on)) : [];
   view.classList.toggle('two', !!hue(pid)); // the colour this friend has on the sheet
   view.innerHTML = `<div class="sub-head"><h1>Progress</h1>${crew().length > 1 ? `<span class="select"><select id="p-friend" aria-label="Friend on this page">${crew().map((id) => `<option value="${id}"${id === pid ? ' selected' : ''}>${esc(nameOf(id))}</option>`).join('')}</select>${icon('down')}</span>` : ''}</div>
-    ${due.length || soon.length ? `<section class="block"><h2>Revisit</h2>${due.length ? `<ul class="plist">${due.map((p) => `<li class="prow" data-id="${esc(p.id)}"><span class="who"><a class="plain" ${openAttrs(p)}><b>${esc(p.title)}</b>${NEW_TAB}</a><span>${esc(p.section)}</span></span><span class="pacts"><button class="btn" type="button" data-rev="still">I remember it</button><button class="btn quiet" type="button" data-rev="again">Not really</button></span></li>`).join('')}</ul>` : ''}
+    ${due.length || soon.length ? `<section class="block"><h2>Revisit</h2>${due.length ? `<ul class="plist">${due.map((p) => `<li class="prow" data-id="${esc(p.id)}"><span class="who"><a class="plain" ${openAttrs(p)}><b>${esc(p.title)}</b>${NEW_TAB}</a><span>${esc(p.section)}</span></span>${noteHTML(p.id)}<span class="pacts">${markOf(p.id).note ? `<button class="btn quiet" type="button" data-note aria-expanded="${read.has(p.id)}">${read.has(p.id) ? 'Hide note' : 'Show note'}</button>` : ''}<button class="btn" type="button" data-rev="still">I remember it</button><button class="btn quiet" type="button" data-rev="again">Not really</button></span></li>`).join('')}</ul>` : ''}
       ${soon.length ? `<p class="note">Coming up: ${soon.slice(0, 5).map(([id, m]) => `<button class="link" type="button" data-details="${esc(id)}">${esc(state.byId.get(id).title)}</button> ${onDay(Date.parse(`${m.revisit_on}T00:00`))}`).join(', ')}${soon.length > 5 ? `, and ${soon.length - 5} more` : ''}.</p>` : ''}</section>` : ''}
     <section class="block"><h2>Last ${WEEKS} weeks</h2><div class="cal" style="--weeks:${WEEKS}"><div class="cal-m" aria-hidden="true">${months}</div>
       <div class="cal-d" aria-hidden="true"><span>Mon</span><span>Wed</span><span>Fri</span><span>Sun</span></div>
@@ -107,6 +109,8 @@ view.addEventListener('click', (e) => {
     view.querySelector(`[data-row="${day}"]`).scrollIntoView({ block: 'center', behavior: reduced() ? 'instant' : 'smooth' });
     return;
   }
+  const n = e.target.closest('[data-note]');
+  if (n) { const { id } = n.closest('[data-id]').dataset; read.delete(id) || read.add(id); renderProgress(); return; }
   const rev = e.target.closest('[data-rev]');
   if (rev) {
     const { id } = rev.closest('[data-id]').dataset;
@@ -114,5 +118,7 @@ view.addEventListener('click', (e) => {
     (view.querySelector('[data-rev]') || view).focus({ preventScroll: true });
   }
 });
+// "2 today" on the sheet leads here.
+export const showToday = () => (view.querySelector(`[data-row="${startOfDay()}"]`) || view).scrollIntoView({ block: 'center', behavior: 'instant' });
 const redraw = () => { if (state.me && state.data && !view.hidden) renderProgress(); };
 for (const what of ['ticks', 'marks', 'all']) on(what, redraw);

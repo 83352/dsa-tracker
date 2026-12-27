@@ -271,7 +271,7 @@ function onTicks(uid, { add = [], del = [] }) {
   saveCopy();
   emit('ticks', { ids: [...news, ...gone], landed: new Set(news), who: me ? 'me' : 'pt' });
   const titles = news.map((id) => state.byId.get(id)?.title).filter(Boolean);
-  if (!me && titles.length) toast(`${nameOf(uid)} solved ${titles.length === 1 ? titles[0] : `${titles.length} problems`}`, { ms: 3600, who: `pt${hue(uid)}` });
+  if (!me && titles.length) toast(`${nameOf(uid)} solved ${titles.length === 1 ? titles[0] : `${titles.length} problems`}`, { who: `pt${hue(uid)}`, action: { label: 'Show', run: () => emit('show', news) } });
 }
 // Auto-tick ticked these on the server. The live channel has usually brought them by now; if not, look them up.
 export async function landed(ids) {
@@ -286,10 +286,26 @@ export async function landed(ids) {
 function put(uid, id, on, at) {
   if (on) { doneSet(uid).add(id); state.at.set(atKey(uid, id), at); } else { doneSet(uid).delete(id); state.at.delete(atKey(uid, id)); }
 }
+// Unticking a problem of an earlier day waits a moment before it is sent: ticked again in time, the old date stays,
+// which the server could not give back.
+const HOLD = 8000;
+const held = (e) => e.hold > Date.now() && e.hold <= Date.now() + HOLD;
 export function tick(id, on) {
   if (mine().has(id) === on) return;
-  const at = enqueue('queue', id, { on, was: read('queue')[id]?.was ?? solvedAt(state.me.id, id) });
+  const q = read('queue'), last = q[id];
+  if (on && last && held(last)) {
+    delete q[id];
+    unsure.delete(`queue${id}`);
+    write('queue', q);
+    put(state.me.id, id, true, last.was);
+    saveCopy();
+    emit('ticks', { ids: [id], landed: new Set(), who: 'me' });
+    return;
+  }
+  const was = last?.was ?? solvedAt(state.me.id, id), hold = !on && !last && was && was < startOfDay() ? Date.now() + HOLD : undefined;
+  const at = enqueue('queue', id, { on, was, hold });
   put(state.me.id, id, on, at);
+  if (hold) toast(`Unticked ${state.byId.get(id)?.title}`, { action: { label: 'Undo', run: () => tick(id, true) } });
   saveCopy();
   emit('ticks', { ids: [id], landed: new Set(on ? [id] : []), who: 'me', local: true });
   flush();
@@ -311,7 +327,7 @@ function sent(name, batch) {
 async function sendTicks() {
   let most = 100; // per request. One bad id refuses them all: halve until it stands alone.
   for (;;) {
-    const all = Object.entries(read('queue'));
+    const all = Object.entries(read('queue')).filter(([, e]) => !held(e));
     if (!all.length) return true;
     const { on } = all[0][1], batch = all.filter(([, e]) => e.on === on).slice(0, most), ids = batch.map(([id]) => id);
     const { error } = await (on
@@ -356,14 +372,22 @@ async function sendMarks() {
     toast(`Your note on "${state.byId.get(id)?.title || id}" was also changed on another device. ${change.note.includes(other.trim()) ? 'Both texts are kept.' : 'There was no room for all of the other text: a note holds 2,000 characters.'}`, { ms: 8000 });
   }
 }
-let sending = null, retry, pause = 4000;
-export const flush = () => sending ||= waiting() ? send() : null; // a promise, or null when there is nothing to send
+let sending = null, retry, pause = 4000, later;
+const ready = () => Object.values(read('queue')).some((e) => !held(e)) || Object.keys(read('marks-queue')).length > 0;
+// A promise, or null when there is nothing to send. now: also what would wait for a second thought.
+export function flush(now = false) {
+  const q = read('queue'), wait = Object.values(q).filter(held);
+  clearTimeout(later);
+  if (wait.length && now) { for (const e of wait) delete e.hold; write('queue', q); } else if (wait.length) later = setTimeout(flush, HOLD + 100);
+  return sending ||= ready() ? send() : null;
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && state.me) flush(true); });
 async function send() {
   clearTimeout(retry);
   let ok = false;
   try {
     await signedIn();
-    do { const a = await sendTicks(), b = await sendMarks(); ok = a && b; } while (ok && waiting()); // something may have been added meanwhile
+    do { const a = await sendTicks(), b = await sendMarks(); ok = a && b; } while (ok && ready()); // something may have been added meanwhile
   } catch (err) { caught('sending', err); }
   sending = null;
   setNet(ok);
@@ -398,9 +422,9 @@ export const isDue = (id) => { const d = markOf(id).revisit_on; return !!d && d 
 export const dueList = () => [...state.marks].filter(([id, m]) => m.revisit_on && m.revisit_on <= dateKey() && state.byId.has(id)).sort((a, b) => a[1].revisit_on.localeCompare(b[1].revisit_on)).map(([id]) => state.byId.get(id));
 // "Could you still solve it?" Yes moves it further away each time, and after the last step it stops coming back.
 export function answerRevisit(id, yes) {
-  const stage = yes ? markOf(id).stage + 1 : 0, days = STEPS[stage];
+  const { revisit_on, stage: before } = markOf(id), stage = yes ? before + 1 : 0, days = STEPS[stage];
   if (days) revisitIn(id, days, stage); else setMark(id, { revisit_on: null, stage: 0 });
-  toast(days ? `${yes ? 'Good. ' : ''}It comes back in ${days} days.` : "Good. You know this one, so it won't come back.");
+  toast(days ? `${yes ? 'Good. ' : ''}It comes back in ${days} days.` : "Good. You know this one, so it won't come back.", { action: { label: 'Undo', run: () => setMark(id, { revisit_on, stage: before }) } });
 }
 
 // ---------- up next ----------

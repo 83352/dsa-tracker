@@ -86,11 +86,12 @@
           <a class="btn primary" href="#signup" data-join>Create an account</a>
           <button class="btn" type="button" data-install hidden>Install the app</button>
         </div>
+        <p class="hint" data-join>Free. No email needed.</p>
         <p id="home-closed" class="hint" hidden>New accounts open soon. If you already have one, sign in.</p>
       </div>
     </section>
     <section id="home-demo" class="home-demo" aria-label="Example sheet">
-      <p class="home-key"><span><i class="d m"></i>You <b id="home-me">0</b></span><span><i class="d p"></i>Your friend <b id="home-pt">0</b></span><span><i class="d m p"></i>Both of you <b id="home-both">0</b></span><span class="home-try">This is an example. Tap a group to solve its next problem.</span></p>
+      <p class="home-key"><span><i class="d m"></i>You <b id="home-me">0</b></span><span><i class="d p"></i>Your friend <b id="home-pt">0</b></span><span><i class="d m p"></i>Both of you <b id="home-both">0</b></span><span class="home-try" id="home-try">This is an example. Tap a group to solve its next problem.</span></p>
       <div id="home-map" class="home-map"></div>
       <p id="home-said" class="sr" role="status"></p>
       <div class="home-pair">
@@ -200,6 +201,7 @@
     </header>
 
     <main class="page" id="v-sheet">
+      <h1 class="sr" id="sheet-name">Sheet</h1>
       <section class="hero" id="hero" aria-label="Your progress and what's next">
         <div class="hero-left">
           <div class="people" id="duo"></div>
@@ -216,7 +218,7 @@
       <section class="filters" role="group" aria-label="Find and filter problems">
         <button class="find" type="button" data-search aria-label="Search problems"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span>Search problems</span><kbd class="kbd" aria-hidden="true">/</kbd></button>
         <span class="select"><select id="f-diff" aria-label="Difficulty"><option value="">Any difficulty</option><option>Easy</option><option>Medium</option><option>Hard</option></select><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></span>
-        <span class="select"><select id="f-status" aria-label="Status"><option value="">All problems</option><option value="todo">Not solved by me</option><option value="mine">Solved by me</option><option value="partner">Friend solved, I haven't</option><option value="both">Solved by both</option><option value="noted">With a note or Revisit</option></select><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></span>
+        <span class="select"><select id="f-status" aria-label="Status"><option value="">All problems</option><option value="todo">Not solved by me</option><option value="mine">Solved by me</option><option value="partner">Friend solved, I haven't</option><option value="both">Solved by both</option><option value="noted">Note or Revisit</option></select><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></span>
       </section>
       <p class="result-count"><span id="result-count" role="status"></span><button id="f-clear" class="link" type="button" hidden>Clear filters</button></p>
       <section class="list" id="list" aria-label="Problems" tabindex="-1"><div id="rows"></div></section>

@@ -213,14 +213,14 @@ export function initSocial() {
     }
     if (el) setBusy(el, true, what === 'compare' && 'Loading…');
     try {
-      if (what === 'compare') { if (await putOnSheet(id)) toast(`${p.display_name} is now on your sheet.`, { ms: 2600, who: 'pt' }); renderLists(); }
+      if (what === 'compare') { if (await putOnSheet(id)) toast(`${p.display_name} is now on your sheet.`, { who: 'pt', action: { label: 'Open sheet', run: () => { location.hash = ''; } } }); renderLists(); }
       if (what === 'ask') toast((await add(p.username, p.display_name)).text);
       if (what === 'list-me') { await setListed(true); renderListed(); renderResults(); toast("You're listed in Discover. Turn it off in Settings."); }
       if (what === 'accept') {
         const r = await rpc('accept_friend', { p_user: id });
         if (r === 'accepted') { const f = found.rows.find((x) => x.id === id); if (f) f.kind = 'friend'; }
         await refreshPeople();
-        toast(r === 'accepted' ? ADD.accepted(p.display_name) : ADD[r](p.display_name), { who: r === 'accepted' ? 'pt' : null });
+        toast(r === 'accepted' ? ADD.accepted(p.display_name) : ADD[r](p.display_name), { who: r === 'accepted' ? 'pt' : null, action: r === 'accepted' && !crew().includes(id) ? { label: 'Compare', run: () => act('compare', id) } : null });
       }
       if (what === 'remove') {
         await rpc('remove_friend', { p_user: id });
@@ -246,6 +246,7 @@ export function initSocial() {
   function openMore(p) {
     const isFriend = state.people.some((x) => x.id === p.id && x.kind === 'friend');
     openDialog(`<h2 id="sheet-t" tabindex="-1" autofocus>${esc(p.display_name)} <span>@${esc(p.username)}</span></h2>
+      ${Object.keys(SITES).filter((s) => state.links[s].has(p.id)).map((s) => `<p class="note">${SITES[s].name}: <b>${esc(state.links[s].get(p.id).username)}</b></p>`).join('')}
       <div class="sheet-acts">
         ${isFriend ? '<button class="btn" type="button" data-do="remove">Remove friend</button>' : ''}
         <button class="btn" type="button" data-do="block">Block</button>

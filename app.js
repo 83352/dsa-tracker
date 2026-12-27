@@ -200,7 +200,7 @@ document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-signout]');
   if (!b) return;
   setBusy(b, true, 'Signing out…');
-  await Promise.race([flush(), sleep(3000)]);
+  await Promise.race([flush(true), sleep(3000)]);
   leave(unsent());
 });
 

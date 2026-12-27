@@ -127,8 +127,8 @@ export const onDay = (t) => { const d = dayName(t); return /\d/.test(d) ? `on ${
 
 // The sites that tick by themselves (links.js), and whether I have connected one.
 export const SITES = {
-  leetcode: { name: 'LeetCode', max: 40, help: 'Your username, as on your LeetCode profile. Ticks your latest accepted solutions.' },
-  gfg: { name: 'GeeksforGeeks', max: 60, help: 'The last part of your GfG profile link. Also ticks problems you solved before.' },
+  leetcode: { name: 'LeetCode', max: 40, help: 'Your username, as on your LeetCode profile. Ticks your last 20 solves, then every new one.' },
+  gfg: { name: 'GeeksforGeeks', max: 60, help: 'The last part of your GfG profile link. Ticks everything you solved there.' },
 };
 export const isLinked = () => Object.values(state.links).some((m) => m.has(state.me.id));
 const SITE = { GfG: 'GeeksforGeeks', C360: 'Code360', TUF: 'takeuforward' };
@@ -183,10 +183,10 @@ export function setNum(el, n, roll = false) {
 
 // ---------- toast: one line, sometimes with one thing to press ----------
 let toastTimer;
-export function toast(msg, { ms = 3200, who = null, action = null } = {}) {
-  const t = $('toast');
+export function toast(msg, { ms = 3200, who = null, action = null } = {}) { // action: { label, run }, or two of them
+  const t = $('toast'), actions = [action || []].flat();
   t.getAnimations().forEach((a) => a.cancel());
-  t.innerHTML = `${who ? `<span class="td ${who}" aria-hidden="true"></span>` : ''}<span>${esc(msg)}</span>${action ? `<button type="button">${esc(action.label)}</button>` : ''}`;
+  t.innerHTML = `${who ? `<span class="td ${who}" aria-hidden="true"></span>` : ''}<span>${esc(msg)}</span>${actions.map((a) => `<button type="button">${esc(a.label)}</button>`).join('')}`;
   t.hidden = false;
   t.animate(reduced() ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translateY(16px) scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: SPRING });
   const close = () => {
@@ -194,8 +194,8 @@ export function toast(msg, { ms = 3200, who = null, action = null } = {}) {
     const out = t.animate([{ opacity: 1 }, { opacity: 0, transform: reduced() ? 'none' : 'translateY(8px) scale(.98)' }], { duration: 180, easing: EXIT, fill: 'forwards' });
     out.onfinish = () => { t.hidden = true; out.cancel(); };
   };
-  const arm = () => { clearTimeout(toastTimer); toastTimer = setTimeout(close, action ? Math.max(ms, 6000) : ms); };
-  if (action) t.querySelector('button').onclick = () => { close(); action.run(); };
+  const arm = () => { clearTimeout(toastTimer); toastTimer = setTimeout(close, actions.length ? Math.max(ms, 6000) : ms); };
+  t.querySelectorAll('button').forEach((b, i) => { b.onclick = () => { close(); actions[i].run(); }; });
   // time to reach the button: the clock stops while the pointer or focus is on it
   t.onpointerenter = t.onfocusin = () => clearTimeout(toastTimer);
   t.onpointerleave = t.onfocusout = arm;

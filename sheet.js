@@ -3,7 +3,8 @@ import {
   $, esc, icon, plural, state, store, sheetFirst, on, emit, doneSet, mine, theirs, solvers, crew, crewMax, isGroup, isTrio, hue, slices, initials, listNames, partnerId, friends, byActivity, nameOf, solvedAt, currentSheet, startOfDay,
   siteOf, SITES, isLinked, finder, openAttrs, NEW_TAB, shortName, spokenName, reduced, phoneMQ, openDialog, onScreen, SPRING, OUT, enter, setNum, toast,
 } from './core.js';
-import { tick, nextProblem, setCrew, putOnSheet, isDue, dueList, answerRevisit, revisitIn } from './data.js';
+import { tick, nextProblem, setCrew, putOnSheet, isDue, dueList, answerRevisit, revisitIn, markOf } from './data.js';
+import { showToday } from './progress.js';
 import { openDetails } from './details.js';
 
 const hidden = () => $('app').classList.contains('hidden') || $('v-sheet').hidden;
@@ -55,7 +56,7 @@ function renderDuo() {
   const who = (uid, cls, name, more = '') => `<div class="person ${cls}" data-uid="${uid}">
     <p class="p-name"><i class="d ${cls === 'me' ? 'm' : 'p'}" aria-hidden="true"></i>${name}</p>
     <p class="p-count"><b data-n></b><span class="of">/ ${total}</span></p>
-    <p class="p-sub"><span class="today-n" data-today>0</span> today · <span data-pct></span>% of the sheet</p>${linked(uid)}${more}</div>`;
+    <p class="p-sub">${cls === 'pt' ? '<button class="link" type="button" data-day-list><span class="today-n" data-today>0</span> today</button>' : '<span class="today-n" data-today>0</span> today'} · <span data-pct></span>% of the sheet</p>${cls === 'pt' ? '<p class="p-last" data-last hidden></p>' : linked(uid)}${more}</div>`;
   $('duo').innerHTML = who(state.me.id, 'me', `<span class="nm">${esc(nameOf(state.me.id))}</span><span class="you">you</span>`) + (group
     ? `<div class="crew"><ul>${crew().map((uid) => `<li class="${hue(uid)}" data-uid="${uid}"><span class="in on" aria-hidden="true">${esc(badge.get(uid))}</span><span class="nm">${esc(nameOf(uid))}</span><span class="c-today"><span data-today>0</span> today</span><b data-n></b></li>`).join('')}</ul><button class="link" type="button" data-crew>Change friends</button></div>`
     : pid ? who(pid, 'pt', all.length > 1
@@ -69,7 +70,18 @@ $('duo').addEventListener('change', async (e) => {
   const select = $('compare');
   if (select) { select.value = partnerId(); select.focus(); } // if they couldn't be loaded: the name goes with the numbers
 });
-$('duo').addEventListener('click', (e) => { if (e.target.closest('[data-crew]')) chooseCrew(); });
+$('duo').addEventListener('click', (e) => {
+  if (e.target.closest('[data-crew]')) chooseCrew();
+  const last = e.target.closest('[data-goto]');
+  if (last) goTo(last.dataset.goto);
+  if (e.target.closest('[data-day-list]')) seeToday();
+});
+function seeToday() {
+  addEventListener('hashchange', () => requestAnimationFrame(showToday), { once: true });
+  location.hash = '#progress';
+}
+// "Show" in the message about a friend's solve
+on('show', (ids) => { if (ids.length === 1) goTo(ids[0]); else if (location.hash === '#progress') showToday(); else seeToday(); });
 // Pick who is on the sheet.
 function chooseCrew() {
   const all = byActivity(friends()), max = crewMax(), on = new Set(crew());
@@ -108,7 +120,17 @@ function renderMap() {
   $('map').innerHTML = groups().map((g) => `<button class="cl" type="button" data-sec="${g.idx}">
     <span class="cl-dots">${g.items.map((p) => `<i class="d" data-id="${esc(p.id)}"></i>`).join('')}</span><span class="cl-n">${esc(shortName(g.name))}</span></button>`).join('');
   $('legend').innerHTML = `<span><i class="d m"></i>${esc(nameOf(state.me.id))}</span>${isTrio() ? `${crew().map((uid) => `<span class="${hue(uid)}"><i class="d p"></i>${esc(nameOf(uid))}</span>`).join('')}<span><i class="d m p tri" style="--pie:conic-gradient(var(--pt) 33.4%, var(--p2) 0 66.7%, var(--me) 0)"></i>All of you</span>` : isGroup() ? `<span><span class="shades">${crew().map((_, i) => `<i class="d p" style="--pc:${shade(i + 1)}"></i>`).join('')}</span>1 to ${crew().length} friends</span><span><i class="d m p"></i>All of you</span>`
-    : pid ? `<span><i class="d p"></i>${esc(nameOf(pid))}</span><span><i class="d m p"></i>Both of you</span>` : ''}<span><i class="d"></i>Not yet</span>`;
+    : pid ? `<span><i class="d p"></i>${esc(nameOf(pid))}</span><span><i class="d m p"></i>Both of you</span>` : ''}<span><i class="d"></i>Not yet</span><span><i class="d nx"></i>Up next</span>`;
+}
+// You are here: the dot of Up next, on the map and in its section's strip.
+function markNext(show = false) {
+  const id = nextProblem()?.id;
+  for (const dot of $('v-sheet').querySelectorAll('.d[data-id].nx')) if (dot.dataset.id !== id) dot.classList.remove('nx');
+  if (!id) return;
+  for (const dot of $('v-sheet').querySelectorAll(`.d[data-id="${CSS.escape(id)}"]`)) dot.classList.add('nx');
+  if (!show || !phoneMQ.matches) return;
+  const map = $('map'), cl = map.querySelector('.nx')?.closest('.cl'); // the strip starts where you are
+  if (cl) map.scrollLeft = cl.offsetLeft + cl.offsetWidth > map.clientWidth ? cl.offsetLeft - map.firstElementChild.offsetLeft : 0;
 }
 $('map').addEventListener('click', (e) => {
   const cl = e.target.closest('.cl');
@@ -162,7 +184,9 @@ function setOpen(sec, open, animate = true) {
 function step(by) {
   const all = [...$('rows').querySelectorAll('.coach')];
   const here = document.activeElement.closest?.('.coach') || all.find((c) => c.getBoundingClientRect().bottom > 100);
-  const to = all[all.indexOf(here) + by];
+  // nothing chosen yet and its heading in sight: that is the first one
+  const first = by > 0 && here && !here.contains(document.activeElement) && here.getBoundingClientRect().top > 0;
+  const to = first ? here : all[all.indexOf(here) + by];
   if (to) showSection(+to.dataset.sec, true);
 }
 
@@ -194,16 +218,17 @@ function renderNow({ animate = false } = {}) {
   if (changed || !$('next').childElementCount) {
     const bits = p && [p.section, p.diff || p.tier, siteOf(p)].filter(Boolean).map(esc).join(' · ');
     $('next').innerHTML = p
-      ? `<i class="next-dot" aria-hidden="true"></i><div class="next-body"><h1><a class="next-title" ${openAttrs(p)}>${esc(p.title)}${NEW_TAB}</a></h1>
+      ? `<i class="next-dot" aria-hidden="true"></i><div class="next-body"><h2><a class="next-title" ${openAttrs(p)}>${esc(p.title)}${NEW_TAB}</a></h2>
         <p class="next-meta"><span class="k">Up next</span> · ${bits}</p></div>
         <div class="next-actions"><a class="btn next" ${openAttrs(p)}>Open problem${icon('out')}${NEW_TAB}</a>
           <button class="btn" type="button" data-next-done="${esc(p.id)}">Mark solved</button>
           <button class="btn quiet" type="button" data-skip="${esc(p.id)}" aria-label="Skip ${esc(p.title)} for now">Skip</button></div>`
-      : `<i class="next-dot" aria-hidden="true"></i><div class="next-body"><h1>You finished ${esc(currentSheet().name)}</h1><p class="next-meta">Every problem on this sheet is solved.</p></div>`;
+      : `<i class="next-dot" aria-hidden="true"></i><div class="next-body"><h2>You finished ${esc(currentSheet().name)}</h2><p class="next-meta">Every problem on this sheet is solved.</p></div>`;
     if (animate) enter($('next'), { y: 14, duration: 420 });
-    $('nextbar').innerHTML = p ? `<i class="next-dot" aria-hidden="true"></i><a ${openAttrs(p)}><span class="sr">Up next: </span>${esc(p.title)}${NEW_TAB}</a><button class="btn next" type="button" data-next-done="${esc(p.id)}" aria-label="Mark ${esc(p.title)} solved">Solved</button>` : '';
+    $('nextbar').innerHTML = p ? `<i class="next-dot" aria-hidden="true"></i><a ${openAttrs(p)}><span class="sr">Up next: </span>${esc(p.title)}${NEW_TAB}</a><button class="btn" type="button" data-next-done="${esc(p.id)}" aria-label="Mark solved: ${esc(p.title)}">Mark solved</button>` : '';
     placeNextbar();
   }
+  markNext(changed);
   renderNotes();
 }
 // Under Up next: what is due again. Nothing to say = nothing shown.
@@ -217,7 +242,7 @@ function renderNotes() {
   const html = out.join('');
   if ($('now-lines')._html !== html) { $('now-lines').innerHTML = html; $('now-lines')._html = html; }
 }
-$('now-lines').addEventListener('click', (e) => { if (e.target.closest('[data-hide-hint]')) { store.set('no-link-hint', true); renderNotes(); } });
+$('now-lines').addEventListener('click', (e) => { if (e.target.closest('[data-hide-hint]')) { store.set('no-link-hint', true); renderNotes(); $('next').querySelector('[data-skip]')?.focus({ preventScroll: true }); } });
 
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-next-done]');
@@ -236,7 +261,9 @@ document.addEventListener('click', (e) => {
   $('next').querySelector('[data-skip]')?.focus({ preventScroll: true });
 });
 const undo = (id) => ({ label: 'Undo', run: () => tick(id, false) });
-const undoToast = (id, text = 'Solved') => toast(`${text} ${state.byId.get(id).title}`, { who: 'me', action: undo(id) });
+// The idea is fresh now: a note is one press away.
+const addNote = (id) => (state.marksOn ? [{ label: markOf(id).note ? 'See your note' : 'Add a note', run: () => openDetails(id, true) }] : []);
+const undoToast = (id) => toast(`Solved ${state.byId.get(id).title}`, { who: 'me', action: [...addNote(id), undo(id)] });
 
 // Phone: once Up next scrolls away, a slim bar keeps it by your thumb.
 let nextOff = false;
@@ -306,9 +333,11 @@ function renderList() {
         <span class="tally">${on ? `<span class="t-match">${items.length} shown</span>` : ''}<span class="t-pair"><b class="c-me" data-me></b>${pid && (!isGroup() || isTrio()) ? '<b class="c-pt" data-pt></b>' : ''}${isTrio() ? '<b class="c-pt two" data-p2></b>' : ''}<span class="t-of"><span class="sl">/ </span>${g.items.length}<span class="word"> problems</span></span></span><span class="strip" aria-hidden="true">${g.items.map((p) => `<i class="d" data-id="${esc(p.id)}"></i>`).join('')}</span></span></button></h2>
       <div class="coach-body" id="cb-${g.idx}"${open ? '' : ' hidden'}>${open ? rowsHTML(items, me, pt, pid, !on) : ''}</div></section>`;
   }).join('') || '<div class="empty"><p class="empty-t">No problems match</p><p>Clear the filters to see the whole sheet.</p><button type="button" class="btn" data-clear>Clear filters</button></div>';
+  if (shown > 10 && on) $('rows').insertAdjacentHTML('beforeend', `<p class="result-count"><span>${plural(shown, 'problem matches', 'problems match')}</span><button class="link" type="button" data-clear>Clear filters</button></p>`);
   $('result-count').textContent = on && shown ? `${plural(shown, 'problem matches', 'problems match')}` : '';
   $('f-clear').hidden = !on || !shown;
   refreshDots();
+  markNext();
   refreshCounts();
   watchFresh();
 }
@@ -319,7 +348,7 @@ function clearFilters(draw = true) {
 for (const id of ['f-diff', 'f-status']) $(id).addEventListener('change', () => { renderList(); enter($('rows'), { y: 6 }); });
 
 function renderSheet() {
-  renderSwitch(); renderDuo(); renderMap();
+  renderSwitch(); renderDuo(); renderMap(); $('sheet-name').textContent = currentSheet().name;
   shownNext = null; $('next').innerHTML = '';
   renderNow(); renderList();
 }
@@ -398,6 +427,8 @@ function refreshCounts(roll = false) {
     setNum(el.querySelector('[data-today]'), today, roll);
     el.querySelector('[data-today]').classList.toggle('on', today > 0);
     el.classList.toggle('active', today > 0);
+    const last = el.querySelector('[data-last]'), p = last && solved.reduce((a, b) => (solvedAt(uid, b.id) > (a ? solvedAt(uid, a.id) : 0) ? b : a), null);
+    if (last) { last.hidden = !p; last.innerHTML = p ? `Last: <button class="link" type="button" data-goto="${esc(p.id)}">${esc(p.title)}</button>` : ''; last.title = p ? `${p.title}, ${p.section}` : ''; }
     if (el.querySelector('[data-pct]')) el.querySelector('[data-pct]').textContent = Math.floor((n / sheet.items.length) * 100); // 100 only when it's all done
   }
   // A group that was folded as all solved, and no longer is.
@@ -480,7 +511,8 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     rows[to].querySelector('.tick').focus({ preventScroll: true });
     rows[to].scrollIntoView({ block: 'nearest', behavior: 'instant' });
-  } else if (e.key === '[' || e.key === ']') { e.preventDefault(); step(e.key === ']' ? 1 : -1); }
+  } else if (e.key === 'j' && !rows.length) { e.preventDefault(); step(1); }
+  else if (e.key === '[' || e.key === ']') { e.preventDefault(); step(e.key === ']' ? 1 : -1); }
   else if (at >= 0 && e.key === 'x') { e.preventDefault(); rows[at].querySelector('.tick').click(); }
   else if (at >= 0 && e.key === 'o') { e.preventDefault(); rows[at].querySelector('.pname').click(); }
   else if (at >= 0 && e.key === 'e') { e.preventDefault(); openDetails(rows[at].dataset.id); }
@@ -517,23 +549,26 @@ export function showAsk() {
   box.dataset.id = p.id;
   const b = (what, label, cls = '') => `<button class="btn ${cls}" type="button" data-ask="${what}">${label}</button>`;
   box.innerHTML = `<p class="ask-q" id="ask-q">${again ? 'Could you still solve' : 'Did you solve'} <b>${esc(p.title)}</b>?${list.length > 1 ? `<span class="ask-more">${list.length - 1} more to answer</span>` : ''}</p>
-    <div class="ask-row">${again ? b('still', 'Yes', 'primary') + b('again', 'Not really')
+    ${again && markOf(p.id).note ? '<div class="ask-note"><button class="link" type="button" data-ask-note aria-expanded="false">Show my note</button></div>' : ''}<div class="ask-row">${again ? b('still', 'Yes', 'primary') + b('again', 'Not really')
       : b('yes', 'Solved', 'primary') + (state.marksOn ? b('help', 'Solved with help') : '') + b('no', 'Not yet')}</div>`;
   box.hidden = false;
+  if (document.activeElement.matches('[data-open]:focus-visible')) box.querySelector('[data-ask]').focus(); // came back with the keyboard
   if (wasHidden) box.animate(reduced() ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: reduced() ? 200 : 420, easing: SPRING });
 }
 const hideAsk = () => { $('ask').hidden = true; };
 // The question answers itself when its problem gets ticked, or its Revisit date moves, some other way.
 function refreshAsk() { if (!$('ask').hidden && !openQuestion($('ask').dataset.id)) { hideAsk(); showAsk(); } }
 $('ask').addEventListener('click', (e) => {
+  const n = e.target.closest('[data-ask-note]');
+  if (n) { n.parentElement.innerHTML = `<p class="own-note" tabindex="-1">${esc(markOf($('ask').dataset.id).note)}</p>`; $('ask').querySelector('.own-note').focus(); return; }
   const what = e.target.closest('[data-ask]')?.dataset.ask;
   if (!what) return;
   const { id } = $('ask').dataset;
   forgetOpened([id]);
   hideAsk();
   if (what === 'yes') { undoToast(id); tick(id, true); }
-  if (what === 'help') { tick(id, true); revisitIn(id, 3); toast('Solved. It comes back in 3 days.', { who: 'me' }); }
+  if (what === 'help') { tick(id, true); revisitIn(id, 3); toast('Solved. It comes back in 3 days.', { who: 'me', action: addNote(id) }); }
   if (what === 'still' || what === 'again') answerRevisit(id, what === 'still');
   showAsk();
-  $('ask').querySelector('button')?.focus();
+  ($('ask').hidden ? $('next').querySelector('[data-open]') : $('ask').querySelector('[data-ask]'))?.focus({ preventScroll: true });
 });

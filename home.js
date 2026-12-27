@@ -1,7 +1,7 @@
 // The signed-out home page, and "Install app" (home page and Settings).
 // The example sheet is the real A2Z list with made-up progress. Tapping a group, or ticking a row, solves a problem
 // on the page only: nothing is saved.
-import { $, esc, state, on, emit, reduced, shortName, spokenName, toast, onDay, addDays, plural, setBusy } from './core.js';
+import { $, esc, state, on, emit, reduced, shortName, spokenName, toast, onDay, addDays, plural, setBusy, OUT } from './core.js';
 import { loadData } from './data.js';
 
 const ROWS = ['two-sum', 'majority-element', 'maximum-subarray', 'next-permutation'];
@@ -72,11 +72,25 @@ export function initHome() {
     $('home-auto').innerHTML = lines(FOUND);
     fill();
   }
+  // The promise of the page, seen once: a moment after your first solve, your friend solves something too.
+  let answered = false;
+  function answer(sec) {
+    if (answered) return;
+    answered = true;
+    setTimeout(() => {
+      const p = all().groups.find((g) => g.idx === sec).items.find((x) => !theirs.has(x.id));
+      if (!p) return;
+      theirs.add(p.id); paint(p.id); count();
+      $('home-said').textContent = $('home-try').textContent = `Your friend just solved ${p.title}, in this example.`;
+      if (!reduced()) $('home-map').querySelector(`[data-h="${CSS.escape(p.id)}"]`).animate([{ transform: 'scale(.55)' }, { transform: 'scale(1.5)', offset: .5 }, { transform: 'scale(1)' }], { duration: 620, easing: OUT });
+    }, 1500);
+  }
   $('home-map').onclick = (e) => {
     const cl = e.target.closest('.cl');
     if (!cl) return;
     finish();
     const p = all().groups.find((g) => g.idx === +cl.dataset.sec).items.find((x) => !mine.has(x.id));
+    answer(+cl.dataset.sec);
     if (p) toggle(p, true); else $('home-said').textContent = 'You solved this whole group.';
   };
   $('home-rows').onchange = $('home-auto').onchange = (e) => toggle(state.byId.get(e.target.closest('.line').dataset.h), e.target.checked);

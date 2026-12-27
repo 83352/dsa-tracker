@@ -173,7 +173,7 @@ A tinted-neutral ground with three powder colours, each with exactly one meaning
 - **Rani Pink** (#c92d6c; dark #ee6aa0): your friend. Their count dot, their solved dots, the friend marker in each row, live-tick toasts. Ink variant (#b0245c; dark #f48ab5) for pink text. Also the border of a field with a wrong value.
 
 ### Tertiary
-- **Turmeric** (#e2a015; dark #f0b230): Up next and nothing else. The Up next dot, the Up next action button. Ink variant (#8a5a00; dark #f5c15a) for the small "Up next" label text; text on a turmeric fill is #1b1915.
+- **Turmeric** (#e2a015; dark #f0b230): Up next and nothing else. The Up next dot (beside the title, on the map and in its section's strip), the Up next action button. Ink variant (#8a5a00; dark #f5c15a) for the small "Up next" label text; text on a turmeric fill is #1b1915.
 
 ### Neutral
 - **Lime-washed Stone** (#f1f4f3; dark #13110e): page ground.
@@ -258,7 +258,7 @@ Name, counts (or "12 problems" while nobody has started) and the section's own d
 It shows instead of telling: the hero, auto-tick and Revisit are working examples built from the app's own parts, with sample people, and nothing in them is saved. Pairs of text and example share one column grid (1fr and 1.35fr), the closing invitation mirrors the hero. No icon cards, no numbers about users.
 
 ### Dialogs, search, toast, question
-Raised surface, 16 to 20px radius, large float shadow, 300 ms rise. Search is one input over a list; the selected row has a sunk wash. The toast is an ink pill with a green or pink dot and may hold one action (Undo). The "Did you solve it?" card sits where the toast does and pushes it up.
+Raised surface, 16 to 20px radius, large float shadow, 300 ms rise. Search is one input over a list; the selected row has a sunk wash. The toast is an ink pill with a green or pink dot and may hold one or two actions (Add a note, Undo). The "Did you solve it?" card sits where the toast does and pushes it up.
 
 ### Lists of people and Settings rows
 Friends: what waits for you comes first (Requests), then the form to add somebody, then your friends, then the people who have not answered. One button per person in the row; everything rarer is behind "more".

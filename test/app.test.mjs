@@ -269,6 +269,37 @@ describe('everyday use', { concurrency: 5 }, () => {
 
 // ---------- nothing a person entered gets lost ----------
 describe('ticks and notes', { concurrency: 6 }, () => {
+  test('an old tick taken away by mistake keeps its date; otherwise it goes after a few seconds, or when the app is left', async (open) => {
+    const me = await s.person(), old = async (id) => { await s.solve(me, id); await s.db.query("update progress set done_at = now() - interval '40 days' where user_id = $1 and problem_id = $2", [me.id, id]); };
+    const date = async (id) => (await s.db.query('select done_at::date::text d from progress where user_id = $1 and problem_id = $2', [me.id, id])).rows[0]?.d;
+    const p = await open(me, { clock: true }); await section(p); const [a, b, c] = await firstIds(p, 3); for (const id of [a, b, c]) await old(id);
+    await p.reload(); await p.waitForSelector('#app:not(.hidden)'); await until('loaded', async () => await count(p, me) === 3); await section(p); const was = await date(a), del = () => asked(me).filter((e) => e.method === 'DELETE').length;
+    await press(box(p, a)); assert.match(await toast(p), /^Unticked .+Undo$/s); eq(await count(p, me), 2); await p.locator('#toast button').click(); eq(await box(p, a).isChecked(), true);
+    await press(box(p, a)); await press(box(p, a)); eq(await box(p, a).isChecked(), true); await p.clock.runFor(20000); await wait(200); eq([del(), await date(a)], [0, was]);
+    eq(await p.locator('.today-n').first().innerText(), '0'); eq(Object.keys(JSON.parse(await stored(p, `queue:${me.id}`) || '{}')), []);
+    await press(box(p, b)); await wait(300); eq(del(), 0); await p.clock.runFor(9000); await until('sent', async () => !await date(b));
+    await press(box(p, c)); await wait(300); eq(!!await date(c), true); await hide(p, 'hidden'); await until('sent at once', async () => !await date(c)); eq(p.errors, []);
+  });
+
+  test('the day a problem comes back: your note is one press away, and an answer can be undone', async (open) => {
+    const me = await s.person(), id = A2Z[0], other = A2Z[1]; for (const x of [id, other]) await s.solve(me, x);
+    await s.db.query("insert into problem_marks (user_id, problem_id, note, revisit_on, stage) values ($1, $2, 'swap the ends', current_date - 1, 2), ($1, $3, '', current_date - 1, 0)", [me.id, id, other]);
+    const p = await open(me, { url: '/#progress' }), due = p.locator(`.prow[data-id="${id}"]`); await due.waitFor();
+    assert.doesNotMatch(await due.innerText(), /swap the ends/); await due.locator('[data-note]').click(); assert.match(await due.innerText(), /swap the ends/); eq(await p.locator(`.prow[data-id="${other}"] [data-note]`).count(), 0);
+    await due.locator('[data-rev="again"]').click(); await until('saved', async () => (await s.marks(me))[id].stage === 0); await p.locator('#toast button').click(); await until('as before', async () => (await s.marks(me))[id].stage === 2);
+    await p.evaluate(([k, x]) => localStorage.setItem(k, JSON.stringify([{ id: x, at: Date.now() }])), [`opened:${me.id}`, id]); await comeBack(p); await until('asked', () => p.locator('#ask').isVisible());
+    await p.locator('[data-ask-note]').click(); assert.match(await p.locator('#ask').innerText(), /swap the ends/); eq(p.errors, []);
+  });
+
+  test('back from a problem by keyboard: the question has the focus, then the next problem; a note is one press away', async (open) => {
+    const me = await s.person(), p = await open(me), next = p.locator('#next .btn.next'), id = await next.getAttribute('data-open');
+    await next.evaluate((a) => a.addEventListener('click', (e) => e.preventDefault())); await p.keyboard.press('Tab'); await next.focus(); await p.keyboard.press('Enter'); await comeBack(p);
+    await until('the question', () => p.evaluate(() => document.activeElement.dataset.ask === 'yes')); await p.keyboard.press('Enter'); await until('ticked', async () => (await s.ticks(me)).includes(id));
+    eq(await p.evaluate(() => !!document.activeElement.closest('#next')), true);
+    await p.locator('#toast button', { hasText: 'Add a note' }).click(); eq(await p.evaluate(() => document.activeElement.id), 'd-note'); await p.keyboard.type('fresh idea'); await closeDetails(p);
+    await until('saved', async () => (await s.marks(me))[id]?.note === 'fresh idea'); eq(p.errors, []);
+  });
+
   test('a note saved right before the page closes, without a connection', async (open) => {
     const me = await s.person(), p = await open(me);
     await section(p); const [a, b] = await firstIds(p, 2);
@@ -1099,11 +1130,11 @@ describe('dialogs and start', { concurrency: 5 }, () => {
   });
 
   test('a small phone: one line of buttons, messages beside the question, long names, targets of 44 px', async (open) => {
-    const me = await s.person(), ravi = await s.person('Ravi'); await s.befriend(me, ravi); await s.solve(me, A2Z[0]);
+    const me = await s.person(), ravi = await s.person('Ravi'); await s.befriend(me, ravi); await s.solve(me, A2Z[0]); await s.solve(ravi, 'tuf-count-number-of-odd-digits-in-a-number');
     for (const [who, name] of [[me, 'Satyanarayanamurthy_Venkata'], [ravi, 'Lakshminarayanan_Subramaniam']]) await s.db.query('update profiles set display_name = $2 where id = $1', [who.id, name]);
     const p = await open(me, { ...PHONE, viewport: { width: 360, height: 740 } }), tops = (q) => p.locator(q).evaluateAll((l) => new Set(l.map((x) => Math.round(x.getBoundingClientRect().top))).size);
     const small = (q) => p.locator(q).evaluateAll((l) => l.filter((x) => x.checkVisibility() && x.getBoundingClientRect().height < 44).map((x) => `${x.textContent} ${Math.round(x.getBoundingClientRect().height)}`));
-    eq(await tops('.next-actions .btn'), 1); await p.evaluate(([k, ids]) => localStorage.setItem(k, JSON.stringify(ids.map((id) => ({ id, at: Date.now() })))), [`opened:${me.id}`, A2Z.slice(-3)]);
+    eq(await tops('.next-actions .btn'), 1); await p.locator('[data-goto]').waitFor(); eq(await p.evaluate(() => document.documentElement.scrollWidth), 360); await p.evaluate(([k, ids]) => localStorage.setItem(k, JSON.stringify(ids.map((id) => ({ id, at: Date.now() })))), [`opened:${me.id}`, A2Z.slice(-3)]);
     await p.evaluate(() => scrollTo(0, 900)); await comeBack(p); await p.waitForSelector('#ask:not([hidden])'); eq(await tops('.ask-row .btn'), 1); await p.locator('#ask [data-ask="yes"]').click(); await p.waitForSelector('#toast:not([hidden])'); await wait(500);
     const [t, a] = await Promise.all(['#toast', '#ask'].map((q) => p.locator(q).boundingBox())); assert(t.y + t.height <= a.y || a.y + a.height <= t.y, `the message (${t.y} to ${t.y + t.height}) lies on the question (${a.y} to ${a.y + a.height})`);
     await go(p, '#progress'); await p.waitForSelector('.dayrow'); eq(await p.evaluate(() => document.documentElement.scrollWidth), 360); eq(await small('.dayrow .link'), []);
@@ -1122,6 +1153,16 @@ describe('dialogs and start', { concurrency: 5 }, () => {
       await h.reload(); await until('the example', () => h.locator('.home-rows > *').count()); await wait(100);
       const jump = await h.evaluate(() => window.jump); assert(jump < .05, `${width} px: moved by ${jump}`);
     }
+  });
+
+  test('the friend\'s last solve, Up next on the map, words students use, the way out of a long filtered list', async (open) => {
+    const me = await s.person(), ravi = await s.person('Ravi'); await s.befriend(me, ravi); await s.solve(ravi, 'edit-distance');
+    const p = await open(me), next = await p.locator('#next [data-next-done]').getAttribute('data-next-done');
+    eq(await p.locator('#map .d.nx').evaluateAll((l) => l.map((d) => d.dataset.id)), [next]); await p.locator('#next [data-skip]').click(); eq(await p.locator('#map .d.nx').count(), 1); assert.notEqual(await p.locator('#map .d.nx').getAttribute('data-id'), next);
+    assert.match(await p.locator('[data-last]').innerText(), /^Last:\s+\S/); await p.locator('[data-goto]').click(); await until('its row', async () => await focus(p, '.line') === 'edit-distance');
+    await p.locator('[data-day-list]').click(); await p.waitForSelector('.dayrow'); await go(p, '');
+    await p.keyboard.press('Control+k'); for (const [typed, title] of [['2 sum', /Two Sum/], ['bfs', /BFS|Level|Breadth/i], ['permutaton', /Permutation/]]) { await p.fill('#pal-in', typed); assert.match(await p.locator('#pal-list').innerText(), title); }
+    await p.keyboard.press('Escape'); await p.selectOption('#f-diff', 'Hard'); await p.locator('#rows [data-clear]').click(); eq(await p.locator('#f-diff').inputValue(), ''); eq(p.errors, []);
   });
 
   test('search goes to a problem far down while a filter is on', async (open) => {

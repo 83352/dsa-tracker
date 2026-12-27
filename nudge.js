@@ -45,7 +45,7 @@ function install() {
 
 function names() {
   note(namesKey());
-  const field = (site) => `<div class="field"><label for="nu-${site}">${SITES[site].name} username</label><input id="nu-${site}" data-site="${site}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="${SITES[site].max}" aria-describedby="nm-${site}"><p id="nm-${site}" class="hint" role="alert"></p></div>`;
+  const field = (site) => `<div class="field"><label for="nu-${site}">${SITES[site].name} username</label><input id="nu-${site}" data-site="${site}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="${SITES[site].max}" aria-describedby="nm-${site}"><p id="nm-${site}" class="hint" role="alert">${SITES[site].help.split('. ').at(-1)}</p></div>`;
   const dlg = openDialog(`<h2 id="sheet-t" tabindex="-1">Let solved problems tick themselves</h2>
     <p>Add one or both usernames. We only read your public solved list, and never ask for those passwords.</p>
     <form class="names" novalidate>${Object.keys(SITES).map(field).join('')}
@@ -55,7 +55,7 @@ function names() {
     e.preventDefault();
     const inputs = [...dlg.querySelectorAll('input')];
     const b = dlg.querySelector('[type="submit"]');
-    const say = (input, text) => { input.nextElementSibling.textContent = text; text ? input.setAttribute('aria-invalid', 'true') : input.removeAttribute('aria-invalid'); };
+    const say = (input, text) => { input.nextElementSibling.textContent = text || SITES[input.dataset.site].help.split('. ').at(-1); text ? input.setAttribute('aria-invalid', 'true') : input.removeAttribute('aria-invalid'); };
     inputs.forEach((i) => say(i, ''));
     const filled = inputs.filter((i) => i.value.trim() && !i.disabled);
     if (!filled.length) { say(inputs[0], 'Enter at least one username.'); return inputs[0].focus(); }

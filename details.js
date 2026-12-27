@@ -8,7 +8,7 @@ addEventListener('pagehide', save);
 document.addEventListener('visibilitychange', save);
 for (const what of ['ticks', 'marks', 'all']) on(what, () => shown?.news());
 
-export function openDetails(id) {
+export function openDetails(id, write = false) {
   const p = state.byId.get(id);
   const back = document.activeElement;
   let seen = markOf(id).note; // the text the note box was filled with
@@ -16,8 +16,8 @@ export function openDetails(id) {
   const dlg = openDialog(`<h2 id="sheet-t" tabindex="-1" autofocus>${esc(p.title)}<span>${[p.section, p.diff || p.tier].filter(Boolean).map(esc).join(' · ')}</span></h2>
     <div class="facts" id="d-facts"></div>
     ${state.marksOn ? `<fieldset class="choice"><legend>Revisit</legend><div class="seg-row" id="d-when"></div><p class="hint" id="d-next" role="status"></p></fieldset>
-      <div class="field"><label for="d-note">Note</label><textarea id="d-note" rows="4" maxlength="2000" placeholder="The idea, in your own words">${esc(seen)}</textarea><p class="hint">Only you can see this.</p></div>` : ''}
-    <div class="sheet-acts row"><a class="btn primary" ${openAttrs(p)}>Open on ${esc(siteOf(p))}${icon('out')}${NEW_TAB}</a><button class="btn" type="button" id="d-tick"></button><button class="btn quiet" type="button" data-close>Close</button></div>`,
+      <div class="field"><label for="d-note">Note</label><textarea id="d-note" rows="4" maxlength="2000" placeholder="The idea, in your own words">${esc(seen)}</textarea><p class="hint">Saved by itself. Only you can see it.</p></div>` : ''}
+    <div class="sheet-acts row"><a class="btn primary" ${openAttrs(p)}>Open on ${esc(siteOf(p))}${icon('out')}${NEW_TAB}</a><button class="btn" type="button" id="d-tick"></button><button class="btn quiet" type="button" data-close>Done</button></div>`,
   { onClose: () => { save(); shown = null; sameControl(back)?.focus({ preventScroll: true }); } });
   function solved() {
     const m = mine().has(id);
@@ -43,4 +43,5 @@ export function openDetails(id) {
     if (e.target === box) save();
   };
   $('d-tick').onclick = () => tick(id, !mine().has(id));
+  if (write) box?.focus();
 }

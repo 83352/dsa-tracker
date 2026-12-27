@@ -15,6 +15,14 @@ const problem = (p, tag = '') => ({ kind: 'p', p, tag, run: () => goTo(p.id) });
 const page = ([name, hash, ic]) => ({ kind: 'page', name, ic, run: () => { if (hash.endsWith('.html')) location.href = hash; else location.hash = hash; } });
 
 const GAP = /[^\p{L}\p{M}\p{N}+]+/gu; // what separates words, in what is typed and in what is searched
+// What students type, and what the titles say.
+const ALSO = { 2: ['two'], 3: ['three'], 4: ['four'], bfs: ['breadth first', 'level order'], dfs: ['depth first'], ll: ['linked list'], bst: ['binary search tree'], lcs: ['longest common subsequence'], lis: ['longest increasing subsequence'] };
+// The start of a word with one letter missing, too many, wrong, or two swapped.
+function almost(w, t) {
+  let i = 0;
+  while (i < w.length && w[i] === t[i]) i++;
+  return t.startsWith(w.slice(i), i + 1) || t.startsWith(w.slice(i + 1), i) || t.startsWith(w.slice(i + 1), i + 1) || t.startsWith(w[i + 1] + w[i] + w.slice(i + 2), i);
+}
 // Every word has to appear in the title, section or difficulty. Titles that start with the words come first.
 function search(q) {
   const words = q.toLowerCase().split(GAP).filter(Boolean);
@@ -24,13 +32,15 @@ function search(q) {
     const next = nextProblem();
     return [...(next ? [problem(next, 'Up next')] : []), ...(state.marksOn ? dueList().slice(0, 3).map((p) => problem(p, 'Revisit today')) : []), ...PAGES.map(page)];
   }
-  const out = [];
-  for (const p of state.byId.values()) {
+  let out = [];
+  const find = (has) => { for (const p of state.byId.values()) {
     const title = p.title.toLowerCase();
     const all = p.words ??= ` ${[p.title, p.section, p.sub, p.diff, p.id, p.also].join(' ').toLowerCase().replace(GAP, ' ')}`; // the same at every key
-    if (!words.every((w) => all.includes(` ${w}`) || (w.length > 2 && title.includes(w)))) continue;
+    if (!words.every((w) => all.includes(` ${w}`) || (w.length > 2 && title.includes(w)) || ALSO[w]?.some((x) => all.includes(` ${x}`)) || has(w, all))) continue;
     out.push([title.startsWith(words[0]) ? 0 : title.split(/[\s(-]+/).some((w) => w.startsWith(words[0])) ? 1 : title.includes(words[0]) ? 2 : 3, p]);
-  }
+  } };
+  find(() => false);
+  if (!out.length) find((w, all) => w.length > 4 && all.split(' ').some((t) => almost(w, t)));
   out.sort((a, b) => a[0] - b[0]);
   found = out.length;
   const named = (name) => words.every((w) => name.toLowerCase().includes(w));
