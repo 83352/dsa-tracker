@@ -248,6 +248,13 @@ describe('everyday use', { concurrency: 5 }, () => {
     const p = await open(me, { clock: { time: night } }); eq(await p.locator('.today-n').first().innerText(), '1');
   });
 
+  test('"Could you still solve it?" answered on another page is not asked again', async (open) => {
+    const me = await s.person(), id = A2Z[0]; await s.solve(me, id); await s.db.query('insert into problem_marks (user_id, problem_id, revisit_on, stage) values ($1, $2, current_date - 1, 0)', [me.id, id]);
+    const p = await open(me); await p.evaluate((x) => { const a = document.createElement('a'); a.dataset.open = x; document.body.append(a); a.click(); a.remove(); }, id); await comeBack(p);
+    await until('the question', async () => /^Could you still solve/.test(await p.locator('#ask').innerText())); await go(p, '#progress'); await p.locator('[data-rev="still"]').click();
+    await until('the question is gone', async () => !await p.locator('#ask').isVisible()); await until('saved', async () => (await s.marks(me))[id].stage === 1);
+  });
+
   test('one press answers one question, also a double click or a held key', async (open) => {
     const me = await s.person(), p = await open(me), solved = async (n) => { await wait(500); eq((await s.ticks(me)).length, n); };
     const next = p.locator('#next [data-next-done]');

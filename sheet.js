@@ -452,6 +452,7 @@ function refreshMark(line) {
 on('marks', (id) => {
   $('rows').querySelectorAll(`.line[data-id="${CSS.escape(id)}"]`).forEach(refreshMark);
   renderNotes();
+  refreshAsk();
 });
 // After new data from the server: same page, new facts. Rebuild only what changed shape.
 let shape = '';
@@ -529,7 +530,7 @@ export function showAsk() {
   if (wasHidden) box.animate(reduced() ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: reduced() ? 200 : 420, easing: SPRING });
 }
 const hideAsk = () => { $('ask').hidden = true; };
-// The question answers itself when its problem gets ticked some other way.
+// The question answers itself when its problem gets ticked, or its Revisit date moves, some other way.
 function refreshAsk() { if (!$('ask').hidden && !openQuestion($('ask').dataset.id)) { hideAsk(); showAsk(); } }
 $('ask').addEventListener('click', (e) => {
   const what = e.target.closest('[data-ask]')?.dataset.ask;
