@@ -67,7 +67,7 @@ export function initSocial() {
           </form><div id="lists"></div>`
         : `<div id="listed"></div>
           <div class="search wide">${icon('search')}<input id="find" type="search" placeholder="Search by name or username" aria-label="Search people" autocomplete="off" spellcheck="false" maxlength="30" value="${esc(found.q)}"></div>
-          <div id="results" aria-live="polite"></div>`}`;
+          <p id="results-n" class="sr" role="status"></p><div id="results"></div>`}`;
     if (pane === 'friends') { renderLists(); if (invite) $('add-name').focus({ preventScroll: true }); } else { renderListed(); renderResults(); }
   }
 
@@ -118,6 +118,8 @@ export function initSocial() {
   function renderResults() {
     const el = $('results');
     if (!el) return;
+    const n = found.rows.length; // read aloud: how many, not the whole list
+    $('results-n').textContent = found.busy ? '' : found.error ? "Couldn't load people" : !n ? 'No one found' : `${n}${found.more ? ' or more' : ''} ${n === 1 ? 'person' : 'people'}`;
     if (found.error) { el.innerHTML = `<div class="empty"><p class="empty-t">Couldn't load people</p><p>${esc(found.error)}</p><button class="btn" type="button" data-act="retry">Try again</button></div>`; return; }
     if (!found.rows.length) {
       el.innerHTML = found.busy ? '<p class="note">Looking…</p>' : `<div class="empty"><p class="empty-t">${found.q ? 'No one found' : 'No one else is listed yet'}</p><p>${found.q ? "People can turn off being listed, and you don't show up in your own search. If you know someone's username, add them from Your friends." : state.profile.discoverable ? "You're listed, so others can find you. You don't see yourself here." : 'Other people show up here once they are listed.'}</p></div>`;
@@ -207,14 +209,9 @@ export function initSocial() {
       try { await navigator.clipboard.writeText(link); toast('Invite link copied.'); } catch { $('add-msg').textContent = `Your invite link: ${link}`; }
       return;
     }
-    if (what === 'compare') {
-      setBusy(el, true, 'Loading…');
-      if (await putOnSheet(id)) toast(`${p.display_name} is now on your sheet.`, { ms: 2600, who: 'pt' });
-      renderLists();
-      return;
-    }
-    if (el) setBusy(el, true);
+    if (el) setBusy(el, true, what === 'compare' && 'Loading…');
     try {
+      if (what === 'compare') { if (await putOnSheet(id)) toast(`${p.display_name} is now on your sheet.`, { ms: 2600, who: 'pt' }); renderLists(); }
       if (what === 'ask') toast((await add(p.username, p.display_name)).text);
       if (what === 'list-me') { await setListed(true); renderListed(); renderResults(); toast("You're listed in Discover. Turn it off in Settings."); }
       if (what === 'accept') {
@@ -234,7 +231,8 @@ export function initSocial() {
     } catch (err) { caught('friend action', err); toast(err.message, { ms: 5000 }); }
     if (el?.isConnected) setBusy(el, false);
     if (pane === 'discover') renderResults();
-    if (!view.hidden && !view.contains(document.activeElement)) view.focus({ preventScroll: true }); // the button that was pressed is gone
+    // The button that was pressed is gone: go on with the same person, if they are still listed.
+    if (!view.hidden && !view.contains(document.activeElement)) (view.querySelector(`[data-act="more"][data-id="${id}"]`) || view).focus({ preventScroll: true });
   }
   view.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]');
@@ -245,7 +243,7 @@ export function initSocial() {
   const dlg = $('sheet');
   function openMore(p) {
     const isFriend = state.people.some((x) => x.id === p.id && x.kind === 'friend');
-    openDialog(`<h2 id="sheet-t">${esc(p.display_name)} <span>@${esc(p.username)}</span></h2>
+    openDialog(`<h2 id="sheet-t" tabindex="-1" autofocus>${esc(p.display_name)} <span>@${esc(p.username)}</span></h2>
       <div class="sheet-acts">
         ${isFriend ? '<button class="btn" type="button" data-do="remove">Remove friend</button>' : ''}
         <button class="btn" type="button" data-do="block">Block</button>

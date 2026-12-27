@@ -221,8 +221,10 @@
     <p class="pal-hint" aria-hidden="true"><span><kbd class="kbd">Enter</kbd> show on the sheet</span><span><kbd class="kbd">Ctrl Enter</kbd> open the problem</span></p>
   </dialog>
   <dialog id="sheet" class="sheet" aria-labelledby="sheet-t"></dialog>
-  <div id="ask" class="ask" role="region" aria-labelledby="ask-q" aria-live="polite" hidden></div>
-  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <div class="float">
+    <div id="ask" class="ask" role="region" aria-labelledby="ask-q" aria-live="polite" hidden></div>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  </div>
   <script type="module" src="app.js"></script>
   <script src="boot.js"></script>
 </body>

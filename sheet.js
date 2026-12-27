@@ -219,7 +219,7 @@ function renderNotes() {
 }
 $('now-lines').addEventListener('click', (e) => { if (e.target.closest('[data-hide-hint]')) { store.set('no-link-hint', true); renderNotes(); } });
 
-// The next question takes the place of the one just answered: a double click or a held key must not answer that one too.
+// The next question takes the place of the one just answered: a double click must not answer that one too.
 let answered = -1000;
 addEventListener('click', (e) => {
   if (!e.target.closest?.('[data-next-done], [data-ask], [data-rev]')) return;
@@ -526,10 +526,9 @@ export function showAsk() {
     <div class="ask-row">${again ? b('still', 'Yes', 'primary') + b('again', 'Not really')
       : b('yes', 'Solved', 'primary') + (state.marksOn ? b('help', 'Solved with help') : '') + b('no', 'Not yet')}</div>`;
   box.hidden = false;
-  document.body.classList.add('has-ask');
-  if (wasHidden) box.animate(reduced() ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translate(-50%, 16px)' }, { opacity: 1, transform: 'translate(-50%, 0)' }], { duration: reduced() ? 200 : 420, easing: SPRING });
+  if (wasHidden) box.animate(reduced() ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: reduced() ? 200 : 420, easing: SPRING });
 }
-function hideAsk() { $('ask').hidden = true; document.body.classList.remove('has-ask'); }
+const hideAsk = () => { $('ask').hidden = true; };
 // The question answers itself when its problem gets ticked some other way.
 function refreshAsk() { if (!$('ask').hidden && !openQuestion($('ask').dataset.id)) { hideAsk(); showAsk(); } }
 $('ask').addEventListener('click', (e) => {

@@ -217,6 +217,7 @@ function route() {
   const first = page === null;
   page = next;
   if (changed) applog.step(`page ${page || 'sheet'}`);
+  if (changed && !first) for (const d of document.querySelectorAll('dialog[open]')) d.close(); // Back with a window open
   for (const id of new Set(Object.values(PAGES))) $(id).hidden = id !== PAGES[page];
   for (const a of document.querySelectorAll('[data-page]')) (a.dataset.page === page || (page === 'discover' && a.dataset.page === 'friends')) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   document.title = page ? `${page[0].toUpperCase()}${page.slice(1)} · DSA Mates` : 'DSA Mates';

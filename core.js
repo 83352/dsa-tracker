@@ -188,10 +188,10 @@ export function toast(msg, { ms = 3200, who = null, action = null } = {}) {
   t.getAnimations().forEach((a) => a.cancel());
   t.innerHTML = `${who ? `<span class="td ${who}" aria-hidden="true"></span>` : ''}<span>${esc(msg)}</span>${action ? `<button type="button">${esc(action.label)}</button>` : ''}`;
   t.hidden = false;
-  t.animate(reduced() ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translate(-50%, 16px) scale(.96)' }, { opacity: 1, transform: 'translate(-50%, 0) scale(1)' }], { duration: 420, easing: SPRING });
+  t.animate(reduced() ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translateY(16px) scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: SPRING });
   const close = () => {
     clearTimeout(toastTimer);
-    const out = t.animate([{ opacity: 1 }, { opacity: 0, transform: reduced() ? 'translate(-50%, 0)' : 'translate(-50%, 8px) scale(.98)' }], { duration: 180, easing: EXIT, fill: 'forwards' });
+    const out = t.animate([{ opacity: 1 }, { opacity: 0, transform: reduced() ? 'none' : 'translateY(8px) scale(.98)' }], { duration: 180, easing: EXIT, fill: 'forwards' });
     out.onfinish = () => { t.hidden = true; out.cancel(); };
   };
   const arm = () => { clearTimeout(toastTimer); toastTimer = setTimeout(close, action ? Math.max(ms, 6000) : ms); };
@@ -230,6 +230,16 @@ export function closable(d) {
   d.addEventListener('click', (e) => { if ((beside && e.target === d) || e.target.closest('[data-close]')) d.close(); });
 }
 closable(dlg);
+// What a press brought up (a window, or the page behind one) lies under the finger: the second half of a double tap, or a held Enter, must not press it.
+let tap = null;
+addEventListener('click', (e) => {
+  const now = { at: e.timeStamp, x: e.clientX, y: e.clientY, in: e.target.closest?.('dialog') };
+  const second = tap && e.detail && now.in !== tap.in && now.at - tap.at < 400 && Math.hypot(now.x - tap.x, now.y - tap.y) < 30;
+  tap = now;
+  if (second) { e.preventDefault(); e.stopPropagation(); }
+}, true);
+addEventListener('keydown', (e) => { if (e.repeat && e.key === 'Enter' && !e.target.closest?.('textarea')) e.preventDefault(); }, true);
+
 let drag = null;
 dlg.addEventListener('pointerdown', (e) => {
   if (!phoneMQ.matches || !e.target.closest('h2')) return; // the heading is the grip, everything below it scrolls

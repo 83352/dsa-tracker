@@ -75,6 +75,7 @@ const expire = (p) => p.evaluate((k) => { const v = JSON.parse(localStorage[k]);
 const asked = (who, from = 0) => s.log.slice(from).filter((e) => e.who === who.id);
 const focus = (p, inside) => p.evaluate((q) => { const el = document.activeElement?.closest(q); return el && (el.dataset.id || el.dataset.row || el.textContent); }, inside);
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
+const holdEnter = async (p) => { for (const ms of [550, 40, 40, 40]) { await p.keyboard.down('Enter'); await wait(ms); } await p.keyboard.up('Enter'); }; // the first repeat comes after half a second
 const visible = (p, ...ids) => p.evaluate((l) => l.filter((id) => document.getElementById(id)?.checkVisibility()), ids);
 async function swipe(p, x, y, dy) { // one finger, about 0.2 seconds
   const c = p.cdp ??= await p.context().newCDPSession(p), t = (type, ...touchPoints) => c.send('Input.dispatchTouchEvent', { type, touchPoints });
@@ -239,7 +240,7 @@ describe('everyday use', { concurrency: 5 }, () => {
     const me = await s.person(), p = await open(me), solved = async (n) => { await wait(500); eq((await s.ticks(me)).length, n); };
     const next = p.locator('#next [data-next-done]');
     await next.dblclick(); await solved(1);
-    await next.focus(); for (let i = 0; i < 6; i++) { await p.keyboard.down('Enter'); await wait(40); } await p.keyboard.up('Enter'); await solved(2);
+    await next.focus(); await holdEnter(p); await solved(2);
     await p.evaluate(([k, ids]) => localStorage.setItem(k, JSON.stringify(ids.map((id) => ({ id, at: Date.now() })))), [`opened:${me.id}`, A2Z.slice(-2)]);
     await comeBack(p); await p.locator('#ask [data-ask="yes"]').dblclick(); await solved(3);
   });
@@ -672,6 +673,24 @@ describe('pages and keyboard', { concurrency: 5 }, () => {
     const at = await focus(p, '.prow'); eq(await p.locator('#results .prow').nth(20).getAttribute('data-id'), at);
   });
 
+  test('back up with Shift+Tab: what has the focus is never under the section heading', async (open) => {
+    const me = await s.person();
+    for (const viewport of [{ width: 1366, height: 768 }, { width: 683, height: 384 }]) { // the second: the same laptop at 200%
+      const p = await open(me, { viewport }); await section(p, 2); await p.locator('.coach').nth(2).locator('.tick').nth(24).focus(); const under = [];
+      for (let i = 0; i < 30; i++) {
+        await p.keyboard.press('Shift+Tab');
+        under.push(...await p.evaluate(() => { const el = document.activeElement, r = el.getBoundingClientRect(), x = document.elementFromPoint(r.left + Math.min(r.width / 2, 20), r.top + 1); return el.closest('.line') && x?.closest('.coach-h, .top') ? [`${el.closest('.line').dataset.id} at ${Math.round(r.top)}`] : []; }));
+      }
+      eq(under, [], `${viewport.width} px`);
+    }
+  });
+
+  test('Compare by keyboard: the next Tab goes on with the same person', async (open) => {
+    const me = await s.person(), [a, b] = [await s.person('Ravi'), await s.person('Sita')]; await s.befriend(me, a); await s.befriend(me, b);
+    const p = await open(me, { url: '/#friends' }), compare = p.locator('[data-act="compare"]'); await compare.waitFor(); const id = await compare.getAttribute('data-id');
+    await compare.focus(); await p.keyboard.press('Enter'); await until('on the sheet', async () => /is now on your sheet/.test(await toast(p))); eq(await focus(p, '.prow'), id);
+  });
+
   test('an invite link for someone new: the sign-up form says who, and Friends still knows later', async (open) => {
     const ravi = await s.person('Ravi'), p = await open(null, { url: `/#add=${ravi.username}` }), lede = () => p.locator('#auth .lede').innerText(), title = () => p.locator('#auth-title').innerText();
     assert.match(await lede(), new RegExp(`@${ravi.username} invited you`)); const up = await title();
@@ -811,10 +830,10 @@ describe('settings and friends', { concurrency: 5 }, () => {
   });
 
   test('Discover: a failure and trying again, asking from the list, nobody found', async (open) => {
-    const me = await s.person(); await s.person('Zoya Q'); const p = await open(me, { url: '/#discover' }), list = p.locator('#results'), shows = (what) => until(String(what), async () => what.test(await list.innerText()));
-    const down = s.fail(me, 'POST', /rpc\/discover/, 500); await p.fill('#find', '@zoya'); await shows(/Couldn't load people/); down();
-    await list.locator('[data-act="retry"]').click(); await shows(/^Zoya Q/); await list.locator('[data-act="ask"]').click(); await shows(/Request sent/);
-    await p.fill('#find', 'nobody has this name'); await shows(/No one found/);
+    const me = await s.person(); await s.person('Zoya Q'); const p = await open(me, { url: '/#discover' }), list = p.locator('#results'), shows = (what) => until(String(what), async () => what.test(await list.innerText())), said = () => p.locator('#results-n').textContent();
+    const down = s.fail(me, 'POST', /rpc\/discover/, 500); await p.fill('#find', '@zoya'); await shows(/Couldn't load people/); eq(await said(), "Couldn't load people"); down();
+    await list.locator('[data-act="retry"]').click(); await shows(/^Zoya Q/); eq(await said(), '1 person'); await list.locator('[data-act="ask"]').click(); await shows(/Request sent/);
+    await p.fill('#find', 'nobody has this name'); await shows(/No one found/); eq(await said(), 'No one found');
   });
 
   test('Progress: another friend, earlier days, a day in the calendar, Revisit', async (open) => {
@@ -966,6 +985,38 @@ describe('dialogs and start', { concurrency: 5 }, () => {
       const p = await ctx.newPage(); await p.goto(`${url}/dev.html?rich`); await p.waitForSelector('#app:not(.hidden) #rows .coach');
       assert(await p.evaluate(() => typeof window.__partner === 'function')); assert(+await p.locator('#duo [data-n]').first().innerText() > 0); eq(asked, []);
     } finally { await ctx.close(); server.close(); }
+  });
+
+  test('a double tap or a held Enter opens a window and presses nothing in it', async (open) => {
+    const me = await s.person(), mates = await Promise.all([...'ABCDEFGHIJ'].map((x) => s.person(`Mate ${x}`))); await Promise.all(mates.map((x) => s.befriend(me, x)));
+    const p = await open(me, { ...PHONE, url: '/#friends' }), more = p.locator('[data-act="more"]').nth(5), close = p.locator('#sheet [data-close]'); await more.waitFor();
+    const mid = async (b) => { const r = await b.boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+    const twice = async (b) => { const at = await mid(b); await p.touchscreen.tap(...at); await wait(200); await p.touchscreen.tap(...at); await wait(400); };
+    await more.click(); await wait(400); const [, y] = await mid(p.locator('#sheet [data-do="remove"]')); await close.click();
+    await p.evaluate((by) => scrollBy(0, by), (await mid(more))[1] - y); await twice(more); eq((await sheet(p)).open, true); await close.click(); // the second tap was on "Remove friend"
+    await more.focus(); await holdEnter(p); eq((await sheet(p)).open, true); await close.click();
+    await twice(p.locator('[data-search]:visible').first()); eq(await p.locator('#palette[open]').count(), 1); await p.keyboard.press('Escape');
+    eq((await s.db.query('select count(*)::int as n from friendships where $1 in (a, b)', [me.id])).rows[0].n, 10);
+  });
+
+  test('Back with a window or the search open closes it', async (open) => {
+    const me = await s.person(), ravi = await s.person('Ravi'); await s.befriend(me, ravi);
+    const p = await open(me), opened = () => p.locator('dialog[open]').count();
+    await go(p, '#friends'); await p.locator('[data-act="more"]').click(); eq(await opened(), 1); await p.goBack(); await until('closed', async () => !await opened()); eq(await visible(p, 'v-sheet', 'v-people'), ['v-sheet']);
+    await go(p, '#progress'); await p.keyboard.press('Control+k'); eq(await opened(), 1); await p.goBack(); await until('closed', async () => !await opened()); eq(await visible(p, 'v-sheet', 'v-progress'), ['v-sheet']);
+  });
+
+  test('a small phone: one line of buttons, messages beside the question, long names, targets of 44 px', async (open) => {
+    const me = await s.person(), ravi = await s.person('Ravi'); await s.befriend(me, ravi); await s.solve(me, A2Z[0]);
+    for (const [who, name] of [[me, 'Satyanarayanamurthy_Venkata'], [ravi, 'Lakshminarayanan_Subramaniam']]) await s.db.query('update profiles set display_name = $2 where id = $1', [who.id, name]);
+    const p = await open(me, { ...PHONE, viewport: { width: 360, height: 740 } }), tops = (q) => p.locator(q).evaluateAll((l) => new Set(l.map((x) => Math.round(x.getBoundingClientRect().top))).size);
+    const small = (q) => p.locator(q).evaluateAll((l) => l.filter((x) => x.checkVisibility() && x.getBoundingClientRect().height < 44).map((x) => `${x.textContent} ${Math.round(x.getBoundingClientRect().height)}`));
+    eq(await tops('.next-actions .btn'), 1); await p.evaluate(([k, ids]) => localStorage.setItem(k, JSON.stringify(ids.map((id) => ({ id, at: Date.now() })))), [`opened:${me.id}`, A2Z.slice(-3)]);
+    await p.evaluate(() => scrollTo(0, 900)); await comeBack(p); await p.waitForSelector('#ask:not([hidden])'); eq(await tops('.ask-row .btn'), 1); await p.locator('#ask [data-ask="yes"]').click(); await p.waitForSelector('#toast:not([hidden])'); await wait(500);
+    const [t, a] = await Promise.all(['#toast', '#ask'].map((q) => p.locator(q).boundingBox())); assert(t.y + t.height <= a.y || a.y + a.height <= t.y, `the message (${t.y} to ${t.y + t.height}) lies on the question (${a.y} to ${a.y + a.height})`);
+    await go(p, '#progress'); await p.waitForSelector('.dayrow'); eq(await p.evaluate(() => document.documentElement.scrollWidth), 360); eq(await small('.dayrow .link'), []);
+    await go(p, '#friends'); await p.waitForSelector('#add-form'); eq(await small('.seg a'), []); await go(p, '#settings'); await p.waitForSelector('.seg-row label'); eq(await small('.seg-row label'), []);
+    const q = await open(null, { ...PHONE, url: '/#signin' }); eq(await q.locator('.alt .link').evaluateAll((l) => l.filter((x) => x.getBoundingClientRect().height < 44).length), 0);
   });
 
   test('sizes: counts on one line, the home page fits a small phone and does not jump', async (open) => {
