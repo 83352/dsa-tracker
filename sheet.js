@@ -10,7 +10,6 @@ const hidden = () => $('app').classList.contains('hidden') || $('v-sheet').hidde
 const filters = () => ({ diff: $('f-diff').value, status: $('f-status').value });
 const filtering = () => { const f = filters(); return !!(f.diff || f.status); };
 const groups = () => currentSheet().groups;
-const todayFor = (uid) => { const t = startOfDay(); return currentSheet().items.filter((p) => solvedAt(uid, p.id) >= t && doneSet(uid).has(p.id)).sort((a, b) => solvedAt(uid, b.id) - solvedAt(uid, a.id)); };
 const openKey = (g) => `${currentSheet().key}::${g.name}`;
 
 // ---------- which sheet ----------
@@ -67,7 +66,8 @@ function renderDuo() {
 $('duo').addEventListener('change', async (e) => {
   if (e.target.id !== 'compare') return;
   await putOnSheet(e.target.value);
-  $('compare')?.focus();
+  const select = $('compare');
+  if (select) { select.value = partnerId(); select.focus(); } // if they couldn't be loaded: the name goes with the numbers
 });
 $('duo').addEventListener('click', (e) => { if (e.target.closest('[data-crew]')) chooseCrew(); });
 // Pick who is on the sheet.
@@ -219,6 +219,13 @@ function renderNotes() {
 }
 $('now-lines').addEventListener('click', (e) => { if (e.target.closest('[data-hide-hint]')) { store.set('no-link-hint', true); renderNotes(); } });
 
+// The next question takes the place of the one just answered: a double click or a held key must not answer that one too.
+let answered = -1000;
+addEventListener('click', (e) => {
+  if (!e.target.closest?.('[data-next-done], [data-ask], [data-rev]')) return;
+  if (e.timeStamp - answered < 400) e.stopPropagation();
+  answered = e.timeStamp;
+}, true);
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-next-done]');
   if (b) {
@@ -261,7 +268,7 @@ const chip = (p) => p.plus ? '<span class="tag" title="Needs a TUF+ subscription
   : p.site === 'GfG' ? '<span class="tag" title="Opens a free copy on GeeksforGeeks">GfG</span>'
   : p.site === 'C360' ? '<span class="tag" title="Opens a free copy on Code360 (Coding Ninjas)">C360</span>'
   : p.tuf && !p.site ? '<span class="tag" title="Opens on takeuforward">TUF</span>' : '';
-const markIcon = (id) => (isDue(id) ? icon('again') : state.marks.get(id)?.note ? icon('note') : state.marks.has(id) ? icon('again') : icon('more'));
+const markIcon = (id) => (isDue(id) ? 'again' : state.marks.get(id)?.note ? 'note' : state.marks.has(id) ? 'again' : 'more');
 function lineHTML(p, me, pt, pid) {
   const m = me.has(p.id), by = solvers(p.id), t = by.length > 0, id = esc(p.id), group = isGroup();
   return `<li class="line${m ? ' mine' : ''}${t ? ' theirs' : ''}${t && state.fresh.has(p.id) ? ' fresh' : ''}${state.marks.has(p.id) ? ' marked' : ''}" data-id="${id}" data-by="${by.join()}"${group && t ? ` style="--pc:${ptFill(p.id, by.length)}"` : ''}>
@@ -269,7 +276,7 @@ function lineHTML(p, me, pt, pid) {
     ${pid ? `<span class="berth pt" role="img" aria-label="${esc(friendLabel(p.id))}" title="${esc(friendLabel(p.id))}"><i></i></span>` : ''}
     <a class="pname" ${openAttrs(p)}><span class="t">${esc(p.title)}</span>${icon('out', 'out')}${NEW_TAB}</a>
     <span class="meta">${group ? `<span class="ins" aria-hidden="true">${crew().map((uid) => `<span class="in${by.includes(uid) ? ' on' : ''}${hue(uid)}" data-in="${uid}" title="${esc(nameOf(uid))}">${esc(badge.get(uid) || '')}</span>`).join('')}</span>` : ''}<span class="slot">${chip(p)}</span><span class="diff ${p.diff || ''}">${p.diff || p.tier || ''}</span></span>
-    <button class="icon-btn more" type="button" data-more aria-label="Details for ${esc(p.title)}">${markIcon(p.id)}</button></li>`;
+    <button class="icon-btn more" type="button" data-more aria-label="Details for ${esc(p.title)}">${icon(markIcon(p.id))}</button></li>`;
 }
 const friendLabel = (id) => { const by = solvers(id).map(nameOf); return by.length ? `${listNames(by)} solved this` : isGroup() ? 'None of these friends has solved this yet' : `${nameOf(partnerId())} hasn't solved this yet`; };
 // Groups you've finished fold into one line, so a section opens on what's left. Not while filtering: then you asked to see them.
@@ -391,9 +398,9 @@ function drawDotLoop(dot) {
   setTimeout(() => { dot.innerHTML = ''; dot.classList.remove('drawing'); }, 700);
 }
 function refreshCounts(roll = false) {
-  const me = mine(), ids = crew(), sheet = currentSheet();
+  const me = mine(), ids = crew(), sheet = currentSheet(), midnight = startOfDay();
   for (const el of $('duo').querySelectorAll('[data-uid]')) {
-    const set = doneSet(el.dataset.uid), today = todayFor(el.dataset.uid).length, n = sheet.items.filter((p) => set.has(p.id)).length;
+    const { uid } = el.dataset, solved = sheet.items.filter((p) => doneSet(uid).has(p.id)), n = solved.length, today = solved.filter((p) => solvedAt(uid, p.id) >= midnight).length;
     setNum(el.querySelector('[data-n]'), n, roll);
     setNum(el.querySelector('[data-today]'), today, roll);
     el.querySelector('[data-today]').classList.toggle('on', today > 0);
@@ -437,19 +444,26 @@ on('ticks', ({ ids, landed, who, local }) => {
   watchFresh();
   if (local && landed.size) { const p = currentSheet().items.find((x) => landed.has(x.id)); if (p && groups().find((g) => g.idx === p.sec).items.every((x) => mine().has(x.id))) celebrate(p); }
 });
+function refreshMark(line) {
+  const { id } = line.dataset, use = line.querySelector('[data-more] use'), href = `#i-${markIcon(id)}`;
+  line.classList.toggle('marked', state.marks.has(id));
+  if (use.getAttribute('href') !== href) use.setAttribute('href', href);
+}
 on('marks', (id) => {
-  for (const line of $('rows').querySelectorAll(`.line[data-id="${CSS.escape(id)}"]`)) { line.classList.toggle('marked', state.marks.has(id)); line.querySelector('[data-more]').innerHTML = markIcon(id); }
+  $('rows').querySelectorAll(`.line[data-id="${CSS.escape(id)}"]`).forEach(refreshMark);
   renderNotes();
 });
 // After new data from the server: same page, new facts. Rebuild only what changed shape.
 let shape = '';
-const shownIds = () => [state.me.id, ...crew()];
 export function syncSheet() {
-  const now = [crew().join(), state.marksOn, friends().map((p) => p.id + p.display_name).join(), nameOf(state.me.id), shownIds().map((id) => Object.values(state.links).map((m) => m.get(id)?.username)).join()].join('|');
+  const now = [crew().join(), state.marksOn, friends().map((p) => p.id + p.display_name).join(), nameOf(state.me.id), [state.me.id, ...crew()].map((id) => Object.values(state.links).map((m) => m.get(id)?.username)).join()].join('|');
   if (now !== shape || !$('map').childElementCount) { shape = now; renderSheet(); return; }
   if (menu !== menuOrder() && document.activeElement !== $('compare')) renderDuo();
   const me = mine();
-  for (const line of $('rows').querySelectorAll('.line')) if (line.classList.contains('mine') !== me.has(line.dataset.id) || line.dataset.by !== solvers(line.dataset.id).join()) refreshProblem(line.dataset.id);
+  for (const line of $('rows').querySelectorAll('.line')) {
+    if (line.classList.contains('mine') !== me.has(line.dataset.id) || line.dataset.by !== solvers(line.dataset.id).join()) refreshProblem(line.dataset.id);
+    refreshMark(line);
+  }
   refreshDots(); refreshCounts(); renderNow();
 }
 

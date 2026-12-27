@@ -314,6 +314,8 @@ async function sendTicks() {
     }
   }
 }
+// Two versions of a note, written without knowing of each other. 2,000 characters is the limit.
+const merged = (theirs, mine) => (theirs.includes(mine) ? theirs : `${theirs.slice(0, Math.max(0, 1998 - mine.length))}\n\n${mine}`.trim());
 async function sendMarks() {
   const table = () => sb.from('problem_marks'), me = state.me.id;
   for (;;) {
@@ -327,7 +329,7 @@ async function sendMarks() {
       if (there.error) return false;
       const text = there.data?.note;
       both = !!text && !was.includes(text) && !change.note.includes(text);
-      if (both) change.note = text.includes(change.note) ? text : `${text.slice(0, Math.max(0, 1998 - change.note.length))}\n\n${change.note}`.trim(); // 2,000 is the limit
+      if (both) change.note = merged(text, change.note);
     }
     const { error } = await table().upsert({ user_id: me, problem_id: id, ...change });
     if (error && !refused(error)) return false;
@@ -367,7 +369,11 @@ function putMark(id, { note = markOf(id).note, revisit_on = markOf(id).revisit_o
 }
 // seen: with a new note, the text the person started from
 export function setMark(id, change, seen) {
-  enqueue('marks-queue', id, 'note' in change ? { ...change, was: [...(read('marks-queue')[id]?.was || []), seen] } : change);
+  if ('note' in change) {
+    const { note, was = [] } = read('marks-queue')[id] || {}; // not sent yet, perhaps from another window
+    if (note && note !== seen && !change.note.includes(note)) change = { note: merged(note, change.note) };
+    enqueue('marks-queue', id, { ...change, was: [...was, seen] });
+  } else enqueue('marks-queue', id, change);
   putMark(id, change);
   saveCopy();
   emit('marks', id);

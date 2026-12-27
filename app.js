@@ -145,13 +145,13 @@ $('auth-form').onsubmit = async (e) => {
       who(data.user);
       return toast(saved.error ? `You're signed in, but the password wasn't saved. ${plain(saved.error)} Set it in Settings.` : 'Password saved.', { ms: 5000 });
     }
-    if (mode === 'up') {
-      try { await fnCall('signup', { username: user, password, captcha: captcha.token }); }
-      catch (err) { caught('sign up', err); captcha.reset(); done(); return authMsg(err.message, err.field === 'password' ? 'auth-pass' : 'auth-user'); }
-    }
-    const { error } = await sb.auth.signInWithPassword({ email: toEmail(user), password });
+    let no;
+    if (mode === 'up') await fnCall('signup', { username: user, password, captcha: captcha.token }).catch((err) => { caught('sign up', err); no = err; });
+    // "Taken" can be this person's own account: the answer to an earlier try got lost. Then the password fits.
+    const { error } = no && no.status !== 409 ? { error: no } : await sb.auth.signInWithPassword({ email: toEmail(user), password });
     if (error) {
       done();
+      if (no) { captcha.reset(); return authMsg(no.message, no.field === 'password' ? 'auth-pass' : 'auth-user'); }
       if (mode === 'up') { setAuthMode('in'); return authMsg(`Your account is ready, but signing in didn't work. ${plain(error)}`); }
       return error.code === 'invalid_credentials' ? authMsg('Wrong username or password.', 'auth-pass') : authMsg(plain(error));
     }
@@ -174,7 +174,7 @@ function startAgain(note = '') {
 function who(user) {
   const uid = user?.id || null;
   if (uid === booted) return;
-  if (booted) return startAgain();
+  if (booted) return startAgain(uid ? '' : `You're signed out. ${unsent()}`);
   clearTimeout(authWatch);
   booted = uid;
   if (!uid) { forgetCopies(); return showSignedOut(); }
@@ -192,13 +192,16 @@ async function leave(note) {
   startAgain(note);
 }
 on('gone', leave); // the account was deleted
+function unsent() {
+  const n = waiting();
+  return n ? `${plural(n, 'change')} ${n === 1 ? "isn't" : "aren't"} on the server yet. ${n === 1 ? 'It goes' : 'They go'} out when you sign in here again.` : '';
+}
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-signout]');
   if (!b) return;
   setBusy(b, true, 'Signing out…');
   await Promise.race([flush(), sleep(3000)]);
-  const n = waiting();
-  leave(n ? `${plural(n, 'change')} ${n === 1 ? "isn't" : "aren't"} on the server yet. ${n === 1 ? 'It goes' : 'They go'} out when you sign in here again.` : '');
+  leave(unsent());
 });
 
 // ---------- pages ----------
@@ -247,8 +250,9 @@ on('all', () => {
   if (page) stale = true; else syncSheet();
 });
 on('net', () => {
+  if (!state.me) return;
   const n = waiting();
-  $('net').hidden = state.online || !state.me;
+  $('net').hidden = state.online;
   $('net').textContent = n ? `Offline. ${plural(n, 'change')} saved on this device` : 'Offline';
 });
 
@@ -347,6 +351,7 @@ function showSignedOut() {
   show('auth');
 }
 addEventListener('hashchange', () => {
+  if (/[#&]reset=/.test(location.hash)) return location.reload(); // it is read at the start
   if (booted !== null) return;
   showSignedOut();
   scrollTo(0, 0);

@@ -41,7 +41,7 @@ async function window_(pages, who, { url = '/', site = s, signedIn = !!who, ctx,
     ctx = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 1366, height: 768 }, locale: 'en-GB', timezoneId: 'Asia/Kolkata', ...options });
     ctx.setDefaultTimeout(6000);
     if (clock) await ctx.clock.install(); // time still runs, and can be moved forward
-    await ctx.route((u) => u.hostname !== '127.0.0.1', (r) => r.fulfill({ contentType: 'text/javascript', body: "window.turnstile={render(q,o){setTimeout(()=>o.callback('ok'),20);return 1},reset(){}}" }));
+    await ctx.route((u) => u.hostname !== '127.0.0.1', (r) => r.fulfill({ contentType: 'text/javascript', body: "window.turnstile={render(q,o){(this.reset=()=>setTimeout(()=>o.callback('ok'),20))();return 1}}" }));
     if (live) await ctx.route(/\/steps\.js/, async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, body: (await res.text()).replace(/https:\/\/\w+\.supabase\.co/, s.url).replace("'dsamates.vercel.app'", "'127.0.0.1'") }); });
     await ctx.addInitScript(([key, session, id]) => {
       if (sessionStorage.seeded || localStorage.seeded) return;
@@ -219,10 +219,29 @@ describe('everyday use', { concurrency: 5 }, () => {
     await p.click('#auth-forgot'); await p.fill('#auth-user', me.username); await p.click('#auth-submit');
     const mail = await until('mail', () => s.mails.find((m) => m.to[0].startsWith(me.username)));
     const hash = mail.text.match(/#reset=\w+/)[0];
-    const q = await open(null, { url: `/${hash}` });
-    await q.fill('#auth-pass', 'brand-new-password'); await q.fill('#auth-pass2', 'brand-new-password'); await q.click('#auth-submit');
-    await q.waitForSelector('#app:not(.hidden)');
-    assert.equal(me.password, 'brand-new-password');
+    const save = async (q, password) => { await q.waitForSelector('#confirm-row:not(.hidden)'); eq(await q.evaluate(() => location.hash), ''); await q.fill('#auth-pass', password); await q.fill('#auth-pass2', password); await q.click('#auth-submit'); };
+    await go(p, hash); await save(p, 'brand-new-password'); // in the window that is already open, as the installed app does
+    await p.waitForSelector('#app:not(.hidden)'); assert.equal(me.password, 'brand-new-password');
+    const q = await open(null, { url: `/${hash}` }); await save(q, 'another-password');
+    await until('used up', async () => /expired or was already used/.test(await q.locator('#auth-msg').innerText())); assert.equal(me.password, 'brand-new-password');
+  });
+
+  test('the answer to a sign-up gets lost: trying again opens the account; a name of someone else stays taken', async (open) => {
+    const ravi = await s.person('Ravi'), p = await open(null, { url: '/#signup' }), name = `lost_${Date.now() % 1e6}`, msg = () => p.locator('#auth-msg').innerText();
+    const send = async (user) => { await p.fill('#auth-user', user); await p.fill('#auth-pass', 'a-long-password'); await p.fill('#auth-pass2', 'a-long-password'); await wait(100); await p.click('#auth-submit'); };
+    await send(ravi.username); await until('taken', async () => /taken/.test(await msg()));
+    await p.route('**/functions/v1/signup', async (r) => { await r.fetch(); await r.abort(); }, { times: 1 });
+    await send(name); await until('no answer', async () => /connection/.test(await msg()));
+    await send(name); await p.waitForSelector('#app:not(.hidden)');
+  });
+
+  test('one press answers one question, also a double click or a held key', async (open) => {
+    const me = await s.person(), p = await open(me), solved = async (n) => { await wait(500); eq((await s.ticks(me)).length, n); };
+    const next = p.locator('#next [data-next-done]');
+    await next.dblclick(); await solved(1);
+    await next.focus(); for (let i = 0; i < 6; i++) { await p.keyboard.down('Enter'); await wait(40); } await p.keyboard.up('Enter'); await solved(2);
+    await p.evaluate(([k, ids]) => localStorage.setItem(k, JSON.stringify(ids.map((id) => ({ id, at: Date.now() })))), [`opened:${me.id}`, A2Z.slice(-2)]);
+    await comeBack(p); await p.locator('#ask [data-ask="yes"]').dblclick(); await solved(3);
   });
 });
 
@@ -271,15 +290,26 @@ describe('ticks and notes', { concurrency: 6 }, () => {
     assert.equal((await s.marks(me))[id]?.note, 'precious');
   });
 
-  test('notes from two windows that were offline together', async (open) => {
+  test('notes from two windows that were offline together, two of them on the same problem', async (open) => {
     const me = await s.person(), p = await open(me), q = await open(me, { ctx: p.context() });
-    await section(p); await section(q); const [a, b] = await firstIds(p, 2);
+    await section(p); await section(q); const [a, b, c] = await firstIds(p, 3), note = async (w, id, text) => { await details(w, id); await w.fill('#d-note', text); await closeDetails(w); };
     const mend = s.cut(me);
-    await details(p, a); await p.fill('#d-note', 'first window'); await closeDetails(p);
-    await details(q, b); await q.fill('#d-note', 'second window'); await closeDetails(q);
+    await note(p, a, 'first window'); await note(p, c, 'one text'); await note(p, c, 'one better text');
+    await note(q, b, 'second window'); await note(q, c, 'another text');
     await wait(600); mend();
-    await until('both saved', async () => { const m = await s.marks(me); return m[a]?.note === 'first window' && m[b]?.note === 'second window'; }, 9000);
-    await wait(400); eq(Object.keys(await s.marks(me)).length, 2);
+    const texts = ['first window', 'second window', 'one better text\n\nanother text'];
+    await until('all saved', async () => { const m = await s.marks(me); return [a, b, c].map((id) => m[id]?.note).join() === texts.join(); }, 9000);
+    await wait(400); eq(Object.keys(await s.marks(me)).length, 3);
+  });
+
+  test('solved or noted elsewhere: the open window and the rows follow', async (open) => {
+    const me = await s.person(), ravi = await s.person('Ravi'); await s.befriend(me, ravi);
+    const p = await open(me); await section(p); const [id] = await firstIds(p, 1); await until('channels', () => s.listeners(me) && s.listeners(ravi));
+    const says = async () => [await p.locator('#d-tick').innerText(), ...await p.locator('#d-facts p').allInnerTexts()].join(' | ');
+    await details(p, id); eq(await says(), "Mark solved | You haven't solved this yet | Ravi hasn't solved this yet");
+    await s.solve(me, id); await s.solve(ravi, id); await until('both solved it', async () => await says() === 'Untick | You solved this today | Ravi solved this today');
+    await p.click('#d-tick'); eq(await says(), "Mark solved | You haven't solved this yet | Ravi solved this today"); await closeDetails(p);
+    await s.note(me, id, 'from the phone'); await comeBack(p); await until('marked', () => p.evaluate((q) => document.querySelector(q).matches('.marked:has([data-more] [href="#i-note"])'), `#rows .line[data-id="${id}"]`));
   });
 
   test('Revisit on a device that has not seen a newer note keeps that note', async (open) => {
@@ -511,6 +541,8 @@ describe('session and connection', { concurrency: 6 }, () => {
     await p.selectOption('#compare', next.id); await until('follows the other', () => s.listeners(next) === 1 && !s.listeners(now));
     eq([s.listeners(me), s.joins(me)], [1, joins]);
     await s.solve(next, id); await until('their tick', async () => (await row(p, id).getAttribute('class')).includes('theirs'));
+    s.fail(me, 'GET', new RegExp(`/progress.*${now.id}`), 400); await p.selectOption('#compare', now.id); await until('says so', async () => /Couldn't load/.test(await toast(p)));
+    eq([await p.inputValue('#compare'), await count(p, next)], [next.id, 1]); // the name goes with the numbers
   });
 
   test('the first opening failed: the app opens by itself when the connection is back', async (open) => {
@@ -533,6 +565,7 @@ describe('session and connection', { concurrency: 6 }, () => {
     const me = await s.person(), p = await open(null, { url: '/#signin' }); s.cut(me);
     await p.fill('#auth-user', me.username); await p.fill('#auth-pass', me.password); await p.click('#auth-submit');
     await until('message', async () => /connection/i.test(await p.locator('#auth-msg').innerText()));
+    await online(p, false); await online(p, true); eq(p.errors, []);
   });
 
   test('odd addresses open the app', async (open) => {
@@ -553,6 +586,13 @@ describe('session and connection', { concurrency: 6 }, () => {
     eq(await count(p, other), 0); eq(await s.ticks(other), []); eq(await s.ticks(me), [id]);
     assert(!(await stored(p, `copy:${other.id}`) || '').includes('private'));
     eq(p.errors, []);
+  });
+
+  test('the session ends elsewhere while the app is open: it says so, and what is not sent yet', async (open) => {
+    const me = await s.person(), p = await open(me); await section(p); const [id] = await firstIds(p, 1);
+    const busy = s.fail(me, 'POST', /rest\/v1\/progress/, 503); await press(box(p, id)); await until('tried', () => busy.rule.hits);
+    s.endSessions(me); await expire(p); await comeBack(p); await p.waitForSelector('#home:not(.hidden)');
+    assert.match(await toast(p), /You're signed out\. 1 change isn't on the server yet/);
   });
 
   test('signed out elsewhere while the app was closed: the saved names and ticks go, unsent changes stay', async (open) => {
@@ -583,7 +623,7 @@ describe('pages and keyboard', { concurrency: 5 }, () => {
     const p = await open(me), next = () => p.locator('.next-title').innerText(), pct = () => p.locator('#duo [data-pct]').first().innerText(), seen = [];
     for (let i = 0; i < 7; i++) { seen.push(await next()); await p.locator('[data-skip]').click(); }
     eq(new Set(seen).size, 3); assert(seen.every((x, i) => !i || x !== seen[i - 1]), `skipped to the same one: ${seen}`);
-    await p.locator('#next [data-next-done]').click(); await p.locator('#next [data-next-done]').click();
+    for (let i = 0; i < 2; i++) { await p.locator('#next [data-next-done]').click(); await wait(450); }
     const last = await next(); await p.locator('[data-skip]').click();
     eq([await next(), await pct()], [last, '99']);
     await p.locator('#next [data-next-done]').click();
