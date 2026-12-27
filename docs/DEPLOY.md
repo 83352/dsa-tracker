@@ -7,7 +7,7 @@ Site on Vercel, everything else on Supabase (project `dsa-tracker`, region `ap-s
 - Site: `node scripts/build-site.mjs` builds `dist/`; Vercel runs it on every push. Its production branch is `main`, so until `public` is merged into `main`, pushing `public` makes only a preview and production is deployed by hand from `public`.
 - Problem lists: after `node scripts/build-data.mjs`, apply `supabase/problems.sql` **before** deploying the site.
 - Database: save a backup, then apply the new files in `supabase/migrations/` in date order. `supabase/schema.sql` and the files before it are already live and are never run again.
-- Functions: always all five together, because they share `_shared/kit.ts`: `supabase functions deploy signup recover account leetcode log --no-verify-jwt`. Then try one of each: a sign-up, "Check now" in Settings, a recovery code.
+- Functions: always all five together, because they share `_shared/kit.ts`: `supabase functions deploy signup recover account leetcode log --no-verify-jwt --remote=sxcpqberkijtjymsdgvt`. Then try one of each: a sign-up, "Check now" in Settings, a recovery code.
 - Database, functions and site can go live in any order: each works with the version before it (tested by running the tests with `SERVER_DIR` or `SITE_DIR` pointing at an older version).
 - Supabase switches off the old `anon` and `service_role` keys in early 2027. The functions read the new `SUPABASE_SECRET_KEYS` and `SUPABASE_PUBLISHABLE_KEYS` first; if one of them still needs an old key, its log in Supabase says so.
 
@@ -29,7 +29,7 @@ The free plan makes none. Before every database change, and about once a week, w
 ```sh
 supabase db dump --remote="[CONNECTION_STRING]" -f roles.sql --role-only
 supabase db dump --remote="[CONNECTION_STRING]" -f schema.sql
-supabase db dump --remote="[CONNECTION_STRING]" -f data.sql --use-copy --data-only
+supabase db dump --remote="[CONNECTION_STRING]" -f data.sql --use-copy --data-only -x storage.buckets_vectors -x storage.vector_indexes
 ```
 
 - Keep the files outside the project folder. `data.sql` holds everyone's password hashes, notes and recovery emails.
