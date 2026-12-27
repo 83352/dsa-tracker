@@ -8,9 +8,8 @@ serve(async (c) => {
   const good = events.filter((e) => e && typeof e === 'object' && typeof e.message === 'string' && e.message);
   if (good.length) {
     try {
-      // A whole college can share one address, so the per-network limit is generous; the daily one protects the database.
+      // A whole college can share one address, so this is generous. The database itself stops at 3,000 rows a day (private.log_room).
       await limit(c, 'log', await netKey(c.req), 120, 3600, 'limit');
-      await limit(c, 'log-all', 'all', 3000, 86400, 'limit');
     } catch (e) { if (e instanceof Refused) return c.reply(200, { ok: true }); throw e; }
     const user_id = (await caller(c).catch(() => null))?.id ?? null;
     await record(c.admin, good.map((e) => ({ ...e, side: 'app' as const, browser: c.req.headers.get('user-agent'), user_id })));
