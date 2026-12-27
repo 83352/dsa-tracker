@@ -806,8 +806,9 @@ describe('settings and friends', { concurrency: 5 }, () => {
     eq(await p.evaluate(() => document.documentElement.dataset.theme), 'dark');
     const [file] = await Promise.all([p.waitForEvent('download'), p.locator('[data-export]').click()]), data = JSON.parse(fs.readFileSync(await file.path(), 'utf8'));
     eq([data.username, data.solved.map((x) => x.problem), data.notes.map((x) => x.note)], [me.username, ['two-sum'], ['two pointers']]);
+    await p.locator('#s-pass-more summary').press('Enter'); await until('the first field has the focus', () => p.evaluate(() => document.activeElement.id === 's-pass1'));
     await p.fill('#s-pass1', 'another-password'); await p.fill('#s-pass2', 'anoter-password'); await p.keyboard.press('Enter'); eq(await note('#s-pass'), "Passwords don't match.");
-    await p.fill('#s-pass2', 'another-password'); await p.keyboard.press('Enter'); await told('Password changed');
+    await p.fill('#s-pass2', 'another-password'); await p.keyboard.press('Enter'); await told('Password changed'); eq(await p.evaluate(() => [document.querySelector('#s-pass-more').open, document.activeElement.tagName]), [false, 'SUMMARY']);
     await p.locator('#settings-body [data-signout]').click(); await p.waitForSelector('#home:not(.hidden)'); await go(p, '#signin');
     await p.fill('#auth-user', me.username); await p.fill('#auth-pass', 'another-password'); await p.click('#auth-submit'); await p.waitForSelector('#app:not(.hidden)'); eq(p.errors, []);
   });
@@ -970,6 +971,10 @@ describe('settings and friends', { concurrency: 5 }, () => {
     const p = await open(null), mine = () => p.locator('#home-me').innerText().then(Number), first = p.locator('#home-rows .tick').first(); await first.waitFor({ state: 'attached' });
     const n = await mine(), was = await first.isChecked(); await press(first); eq(await mine(), was ? n - 1 : n + 1);
     await p.locator('#home-map .cl').last().click(); eq(await mine(), (was ? n - 1 : n + 1) + 1); assert.match(await p.locator('#home-said').textContent(), /solved\. You: \d+/);
+    const before = await mine(), told = (text) => until(text, async () => (await p.locator('#home-checked').textContent()) === text);
+    await p.locator('#home-check').click(); await told('Ticked 2 problems from LeetCode.'); eq([await mine(), await p.locator('#home-auto .tick:checked').count()], [before + 2, 2]);
+    await p.locator('#home-auto .tick').first().dispatchEvent('click'); await p.locator('#home-check').click(); await told('Nothing new on LeetCode.'); eq(await mine(), before + 1); // unticked by hand stays unticked
+    const date = () => p.locator('#home-back').textContent(), soon = await date(); await p.locator('#home-when input').last().dispatchEvent('click'); assert.match(await date(), /^Comes back on \d+ \w+/); assert.notEqual(await date(), soon);
   });
 });
 
@@ -1102,7 +1107,7 @@ describe('dialogs and start', { concurrency: 5 }, () => {
     await p.evaluate(() => scrollTo(0, 900)); await comeBack(p); await p.waitForSelector('#ask:not([hidden])'); eq(await tops('.ask-row .btn'), 1); await p.locator('#ask [data-ask="yes"]').click(); await p.waitForSelector('#toast:not([hidden])'); await wait(500);
     const [t, a] = await Promise.all(['#toast', '#ask'].map((q) => p.locator(q).boundingBox())); assert(t.y + t.height <= a.y || a.y + a.height <= t.y, `the message (${t.y} to ${t.y + t.height}) lies on the question (${a.y} to ${a.y + a.height})`);
     await go(p, '#progress'); await p.waitForSelector('.dayrow'); eq(await p.evaluate(() => document.documentElement.scrollWidth), 360); eq(await small('.dayrow .link'), []);
-    await go(p, '#friends'); await p.waitForSelector('#add-form'); eq(await small('.seg a'), []); await go(p, '#settings'); await p.waitForSelector('.seg-row label'); eq(await small('.seg-row label'), []);
+    await go(p, '#friends'); await p.waitForSelector('#add-form'); eq(await small('.seg a'), []); await go(p, '#settings'); await p.waitForSelector('#settings-body .seg-row label'); eq(await small('#settings-body :is(.btn, .link, .seg-row label, summary)'), []);
     const q = await open(null, { ...PHONE, url: '/#signin' }); eq(await q.locator('.alt .link').evaluateAll((l) => l.filter((x) => x.getBoundingClientRect().height < 44).length), 0);
   });
 

@@ -58,12 +58,12 @@ export function initSocial() {
     const at = (h) => `<a href="#${h}"${pane === h ? ' aria-current="page"' : ''}>${h === 'friends' ? 'Your friends' : 'Discover'}</a>`;
     view.innerHTML = `<div class="sub-head"><h1>${pane === 'friends' ? 'Friends' : 'Discover'}</h1><nav class="seg" aria-label="Friends pages">${at('friends')}${at('discover')}</nav></div>
       ${pane === 'friends'
-        ? `<form id="add-form" class="add" novalidate>
-            <label for="add-name">Add by username</label>
+        ? `<div id="asks"></div><form id="add-form" class="add" novalidate>
+            <label for="add-name">${invite ? `@${esc(invite)} invited you. Send a request to connect.` : 'Add by username'}</label>
             <div class="add-row"><input id="add-name" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="21" value="${esc(invite)}" aria-describedby="add-msg">
             <button class="btn primary" type="submit">Send request</button>
             <button class="btn" type="button" data-act="invite">Share invite link</button></div>
-            <p id="add-msg" class="note" role="status">${invite ? `${esc(invite)} invited you. Send a request to connect.` : ''}</p>
+            <p id="add-msg" class="note" role="status"></p>
           </form><div id="lists"></div>`
         : `<div id="listed"></div>
           <div class="search wide">${icon('search')}<input id="find" type="search" placeholder="Search by name or username" aria-label="Search people" autocomplete="off" spellcheck="false" maxlength="30" value="${esc(found.q)}"></div>
@@ -77,16 +77,18 @@ export function initSocial() {
     // The invitation is over once we're friends, or my request is on its way.
     if (invite && (invite === state.profile.username || state.people.some((p) => p.username === invite && p.kind !== 'received'))) {
       if ($('add-name').value === invite) $('add-name').value = '';
-      $('add-msg').textContent = invite = '';
+      invite = '';
+      document.querySelector('#add-form label').textContent = 'Add by username';
     }
     const f = byActivity(friends());
     const typing = document.activeElement?.id === 'find-friend' && document.activeElement.selectionStart; // a refresh must not interrupt typing
+    const sent = block('Waiting for an answer', kind('sent').map((p) => row(p, '', btn('remove', p, 'Cancel request'))), f.length ? '' : '<p class="note">You\'ll see each other\'s solved problems once they accept.</p>');
+    $('asks').innerHTML = block('Requests', kind('received').map((p) => row(p, '', btn('accept', p, 'Accept', 'primary') + btn('remove', p, 'Decline') + more(p))));
     el.innerHTML = [
-      block('Requests', kind('received').map((p) => row(p, '', btn('accept', p, 'Accept', 'primary') + btn('remove', p, 'Decline') + more(p)))),
       block(`Your friends <span class="n">${f.length} of 50</span>`, f.map((p) => row(p, `${p.solved} solved${p.today ? `, ${p.today} today` : ''}`,
         (crew().includes(p.id) ? `<span class="on-sheet${hue(p.id)}"><i aria-hidden="true"></i>On your sheet</span>` : btn('compare', p, isGroup() ? 'Add to sheet' : 'Compare')) + more(p))), f.length >= 10 ? `<div class="search">${icon('search')}<input id="find-friend" type="search" placeholder="Find a friend" aria-label="Find a friend" aria-describedby="find-none" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" value="${esc(wanted)}"></div><p id="find-none" class="note" role="status"></p>` : ''),
-      f.length ? '' : `<div class="empty"><p class="empty-t">No friends yet</p><p>Add someone by username, send them your invite link, or look in Discover. You'll see each other's solved problems once they accept.</p><a class="btn" href="#discover">Open Discover</a></div>`,
-      block('Waiting for an answer', kind('sent').map((p) => row(p, '', btn('remove', p, 'Cancel request')))),
+      f.length || sent ? '' : `<div class="empty"><p class="empty-t">No friends yet</p><p>Add someone by username, send them your invite link, or look in Discover. You'll see each other's solved problems once they accept.</p><a class="btn" href="#discover">Open Discover</a></div>`,
+      sent,
       block('Blocked', kind('blocked').map((p) => row(p, '', btn('unblock', p, 'Unblock'))), '<p class="note">They can\'t find you or send you requests.</p>'),
     ].join('');
     if (f.length < 10) wanted = '';
@@ -112,7 +114,7 @@ export function initSocial() {
     if (el) el.innerHTML = state.profile.discoverable ? '' : `<div class="callout"><p>You're not listed here. If you turn this on, anyone signed in can see your name, username and total solved.</p><button class="btn" type="button" data-act="list-me">Show me in Discover</button></div>`;
   }
   const ACTION = {
-    none: (p) => btn('ask', p, 'Add friend', 'primary'), sent: () => '<span class="state">Request sent</span>',
+    none: (p) => btn('ask', p, 'Add friend'), sent: () => '<span class="state">Request sent</span>',
     received: (p) => btn('accept', p, 'Accept', 'primary'), friend: () => '<span class="state">Friends</span>',
   };
   function renderResults() {
@@ -280,9 +282,9 @@ export function initSocial() {
     state.profile.discoverable = on;
     saveCopy();
   }
-  const row2 = (title, text, body) => `<div class="set"><div class="set-t"><h3>${title}</h3>${text ? `<p>${text}</p>` : ''}</div><div>${body}</div></div>`;
+  const row2 = (title, text, body, cls = '') => `<div class="set ${cls}"><div class="set-t"><h3>${title}</h3>${text ? `<p>${text}</p>` : ''}</div><div>${body}</div></div>`;
   const part = (title, ...rows) => `<section class="part"><h2>${title}</h2>${rows.join('')}</section>`;
-  const KEYS = [['Ctrl K or /', 'Search'], ['j and k', 'Next and previous problem'], ['x', 'Tick'], ['o', 'Open the problem'], ['e', 'Details and note'], ['[ and ]', 'Previous and next section']];
+  const KEYS = [['Search', '/', 'Ctrl K'], ['Next and previous problem', 'j', 'k'], ['Tick', 'x'], ['Open the problem', 'o'], ['Details and note', 'e'], ['Previous and next section', '[', ']']];
   function renderSettings() {
     const theme = store.text('theme') || 'system';
     $('settings-body').innerHTML = [
@@ -291,20 +293,21 @@ export function initSocial() {
         row2('Name', `Friends see this. Your username is <b>@${esc(state.profile.username)}</b> and can't be changed.`,
           `<form id="s-name" class="inline" novalidate><input id="s-name-in" aria-label="Name" maxlength="30" autocomplete="nickname" value="${esc(state.profile.display_name)}"><button class="btn" type="submit">Save</button><p class="note" role="alert"></p></form>`),
         row2('Show me in Discover', 'Anyone signed in can then see your name, username and total solved. Only friends see which problems.',
-          `<label class="switch-row"><input id="s-listed" type="checkbox" role="switch"${state.profile.discoverable ? ' checked' : ''}><span class="knob" aria-hidden="true"></span><span class="sr">Show me in Discover</span></label>`)),
+          `<label class="switch-row"><input id="s-listed" type="checkbox" role="switch"${state.profile.discoverable ? ' checked' : ''}><span class="knob" aria-hidden="true"></span><span class="sr">Show me in Discover</span></label>`, 'slim')),
       part('App',
-        row2('How it works', 'Auto-tick, friends, Revisit and who sees what, explained.', '<a class="btn" href="how.html">Open the guide</a>'),
+        row2('How it works', 'Auto-tick, friends, Revisit and who sees what, explained.', '<a class="btn" href="how.html">Open the guide</a>', 'slim'),
         row2('Theme', '', `<div class="seg-row">${['system', 'light', 'dark'].map((t) => `<label><input type="radio" name="theme" value="${t}"${t === theme ? ' checked' : ''}><span>${t[0].toUpperCase()}${t.slice(1)}</span></label>`).join('')}</div>`),
-        row2('Install', '<span data-install-how></span>', '<button class="btn" type="button" data-install hidden>Install the app</button>'),
-        `<div class="keys">${row2('Keyboard shortcuts', '', `<dl>${KEYS.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`)}</div>`),
+        row2('Install', '<span data-install-how></span>', '<button class="btn" type="button" data-install hidden>Install the app</button>', 'slim'),
+        `<div class="keys">${row2('Keyboard shortcuts', '', `<dl>${KEYS.map(([what, ...keys]) => `<div><dt>${what}</dt><dd>${keys.map((k) => `<kbd class="kbd">${k}</kbd>`).join(' ')}</dd></div>`).join('')}</dl>`)}</div>`),
       part('Account',
         row2('Recovery email', 'Optional. Used only to reset your password if you forget it. Nobody else sees it.', '<div id="s-mail"><p class="note">Loading…</p></div>'),
         row2('Password', 'At least 8 characters.',
-          '<form id="s-pass" class="stack" novalidate><input id="s-pass1" type="password" aria-label="New password" placeholder="New password" autocomplete="new-password"><input id="s-pass2" type="password" aria-label="Confirm new password" placeholder="Confirm new password" autocomplete="new-password"><button class="btn" type="submit">Change password</button><p class="note" role="alert"></p></form>'),
-        row2('Your data', 'Your ticks with their dates, and your notes, as a JSON file.', '<button class="btn" type="button" data-export>Download</button>'),
-        row2('Sign out', 'On this device only.', '<button class="btn danger" type="button" data-signout>Sign out</button>'),
-        row2('Delete account', 'Removes your ticks, notes, friends and everything else we store about you.', '<button class="btn" type="button" data-delete>Delete my account…</button>')),
+          '<details id="s-pass-more"><summary class="btn">Change password</summary><form id="s-pass" class="stack" novalidate><input id="s-pass1" type="password" aria-label="New password" placeholder="New password" autocomplete="new-password"><input id="s-pass2" type="password" aria-label="Confirm new password" placeholder="Confirm new password" autocomplete="new-password"><button class="btn primary" type="submit">Save new password</button><p class="note" role="alert"></p></form></details>'),
+        row2('Your data', 'Your ticks with their dates, and your notes, as a JSON file.', '<button class="btn" type="button" data-export>Download</button>', 'slim'),
+        row2('Sign out', 'On this device only.', '<button class="btn danger" type="button" data-signout>Sign out</button>', 'slim'),
+        row2('Delete account', 'Removes your ticks, notes, friends and everything else we store about you.', '<button class="btn" type="button" data-delete aria-label="Delete my account">Delete…</button>', 'slim')),
     ].join('');
+    $('s-pass-more').ontoggle = (e) => { if (e.target.open) $('s-pass1').focus(); };
     emit('install');
     loadMail();
   }
@@ -376,6 +379,8 @@ export function initSocial() {
         const { error } = await sb.auth.updateUser({ password: $('s-pass1').value });
         if (error) throw new Error(plain(error));
         form.reset();
+        $('s-pass-more').open = false;
+        $('s-pass-more').querySelector('summary').focus();
         toast('Password changed.');
       });
     }

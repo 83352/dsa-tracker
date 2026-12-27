@@ -83,7 +83,7 @@
       <div class="home-say">
         <p>All 453 A2Z problems and NeetCode 250 on one checklist. When one of you solves a problem, the other sees it live.</p>
         <div class="row-actions">
-          <a id="home-join" class="btn primary" href="#signup">Create an account</a>
+          <a class="btn primary" href="#signup" data-join>Create an account</a>
           <button class="btn" type="button" data-install hidden>Install the app</button>
         </div>
         <p id="home-closed" class="hint" hidden>New accounts open soon. If you already have one, sign in.</p>
@@ -98,13 +98,35 @@
         <div id="home-rows" class="home-rows"></div>
       </div>
     </section>
-    <section class="home-facts" aria-label="How it works">
-      <div class="home-pair"><h2>It can tick for you</h2><p>Add your LeetCode or GeeksforGeeks username. Problems you solve there are ticked here, usually within 15 minutes.</p></div>
-      <div class="home-pair"><h2>Problems come back before you forget them</h2><p>Write a short note on any problem and pick when to see it again: 3 days, a week, 3 weeks or 2 months. Notes stay private, even from friends.</p></div>
-      <div class="home-pair"><h2>It works without a connection</h2><p>Open the sheet and tick problems on a train. Your ticks are sent when you're back online.</p></div>
-      <div class="home-pair"><h2>Paid problems open a free copy</h2><p>If a problem is locked on LeetCode or takeuforward, the link goes to a free version. Six have no free version, and those are marked TUF+.</p></div>
-      <div class="home-pair"><h2>Only friends see what you solved</h2><p>You accept each friend yourself. Discover shows others only your name, username and total solved, and you can turn that off. There is no leaderboard.</p></div>
-      <div class="home-pair"><h2>Works as an app</h2><div><p data-install-how></p><button class="btn" type="button" data-install hidden>Install the app</button></div></div>
+    <section aria-label="What else it does">
+      <div class="home-pair">
+        <div><h2>It can tick for you</h2><p>Add your LeetCode or GeeksforGeeks username. Problems you solve there are ticked here, usually within 15 minutes.</p></div>
+        <div class="home-ex">
+          <div class="link-row"><span class="who"><b>LeetCode</b><span id="home-ago">your_username · checked 12 min ago</span></span><button id="home-check" class="btn" type="button">Check now</button></div>
+          <div id="home-auto" class="home-rows"></div>
+          <p id="home-checked" class="hint" role="status">In this example you have just solved two problems on LeetCode.</p>
+        </div>
+      </div>
+      <div class="home-pair">
+        <div><h2>Problems come back before you forget them</h2><p>Write a short note on any problem and pick when to see it again. Each time you still remember it, the gap grows. Notes stay private, even from friends.</p></div>
+        <div class="home-ex">
+          <p class="home-note"><b>Next Permutation</b>From the right, find the first number smaller than the one after it. Swap it with the next bigger one, then reverse the rest.</p>
+          <fieldset class="choice"><legend>Revisit in</legend><div id="home-when" class="seg-row"><label><input type="radio" name="home-when" value="3" checked><span>3 days</span></label><label><input type="radio" name="home-when" value="7"><span>1 week</span></label><label><input type="radio" name="home-when" value="21"><span>3 weeks</span></label><label><input type="radio" name="home-when" value="60"><span>2 months</span></label></div><p id="home-back" class="hint" role="status">Pick when this should come back.</p></fieldset>
+        </div>
+      </div>
+      <div class="home-more">
+        <div><h2>It works without a connection</h2><p>Open the sheet and tick problems on a train. Your ticks are sent when you're back online.</p></div>
+        <div><h2>Paid problems open a free copy</h2><p>If a problem is locked on LeetCode or takeuforward, the link goes to a free version. Six have no free version, and those are marked TUF+.</p></div>
+        <div><h2>Only friends see what you solved</h2><p>You accept each friend yourself. Discover shows others only your name, username and total solved, and you can turn that off. There is no leaderboard.</p></div>
+        <div><h2>Works as an app</h2><p data-install-how></p><button class="btn" type="button" data-install hidden>Install the app</button></div>
+      </div>
+    </section>
+    <section class="home-end" data-join>
+      <h2>Start your sheet</h2>
+      <div class="home-say">
+        <p>It's free, and an email is optional. Your friend joins with one link from you.</p>
+        <div class="row-actions"><a class="btn primary" href="#signup">Create an account</a><a class="btn quiet" href="how.html">How it works</a></div>
+      </div>
     </section>
     <footer class="foot">DSA Mates is not affiliated with Striver, takeuforward, NeetCode, LeetCode or GeeksforGeeks. <a href="how.html">How it works</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></footer>
   </main>

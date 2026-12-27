@@ -60,7 +60,7 @@ function renderDuo() {
     ? `<div class="crew"><ul>${crew().map((uid) => `<li class="${hue(uid)}" data-uid="${uid}"><span class="in on" aria-hidden="true">${esc(badge.get(uid))}</span><span class="nm">${esc(nameOf(uid))}</span><span class="c-today"><span data-today>0</span> today</span><b data-n></b></li>`).join('')}</ul><button class="link" type="button" data-crew>Change friends</button></div>`
     : pid ? who(pid, 'pt', all.length > 1
       ? `<span class="pick"><select id="compare" aria-label="Friend on your sheet">${all.map((p) => `<option value="${p.id}"${p.id === pid ? ' selected' : ''}>${esc(nameOf(p.id))}</option>`).join('')}</select>${icon('down')}</span>`
-      : `<span class="nm">${esc(nameOf(pid))}</span>`, all.length > 1 ? '<p><button class="link" type="button" data-crew>Compare several</button></p>' : '')
+      : `<span class="nm">${esc(nameOf(pid))}</span>`, all.length > 1 ? '<p><button class="link" type="button" data-crew>Show more friends</button></p>' : '')
     : '<div class="person"><p class="p-name"><i class="d" aria-hidden="true"></i>Your friend</p><p class="p-wait">Add a friend to see their dots next to yours.</p><p><a class="btn" href="#friends">Find friends</a></p></div>');
 }
 $('duo').addEventListener('change', async (e) => {

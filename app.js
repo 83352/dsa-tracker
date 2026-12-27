@@ -340,7 +340,7 @@ setInterval(() => { if (!document.hidden && isOpen() && today !== dateKey()) { t
 // Invite and reset links, and the installed app, go straight to the form.
 const home = initHome();
 initInstall();
-$('home-join').hidden = !TURNSTILE_KEY; // no human check yet = sign-up can't work, so don't offer it
+for (const el of document.querySelectorAll('[data-join]')) el.hidden = !TURNSTILE_KEY; // no human check yet = sign-up can't work, so don't offer it
 $('home-closed').hidden = !!TURNSTILE_KEY;
 const LEDE = $('auth').querySelector('.lede').textContent;
 function showSignedOut() {

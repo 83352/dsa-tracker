@@ -1,5 +1,5 @@
 // Progress: when each of you solved things. Days, not scores.
-import { $, esc, icon, plural, state, on, doneSet, crew, hue, nameOf, solvedAt, currentSheet, startOfDay, dayName, addDays, dateKey, openAttrs, NEW_TAB, sameControl, reduced } from './core.js';
+import { $, esc, icon, plural, state, on, doneSet, crew, hue, nameOf, solvedAt, currentSheet, startOfDay, dayName, onDay, addDays, dateKey, openAttrs, NEW_TAB, sameControl, reduced } from './core.js';
 import { dueList, answerRevisit } from './data.js';
 import { openDetails } from './details.js';
 
@@ -37,8 +37,9 @@ function facts(map, who, name) {
   for (let i = countOn(map, today, who) ? 0 : 1; countOn(map, startOfDay(addDays(-i)), who); i++) run++; // today not solved yet doesn't break a run
   let active = 0;
   for (let i = 0; i < 28; i++) if (countOn(map, startOfDay(addDays(-i)), who)) active++;
-  return `<div class="pace ${who === 'm' ? 'me' : 'pt'}"><h2><i class="d ${who === 'm' ? 'm' : 'p'}" aria-hidden="true"></i>${esc(name)}</h2>
-    <p><b>${sum(7)}</b> in the last 7 days</p><p>Active on <b>${active}</b> of the last 28 days</p><p>${run > 1 ? `<b>${run}</b> days in a row` : '&nbsp;'}</p></div>`;
+  const none = who === 'm' && ![...map.values()].some((day) => [...day.values()].some((r) => r.m)); // someone new: no row of zeros
+  return `<div class="pace ${who === 'm' ? 'me' : 'pt'}"><h3><i class="d ${who === 'm' ? 'm' : 'p'}" aria-hidden="true"></i>${esc(name)}</h3>
+    ${none ? '<p>Tick a problem, and today’s dot turns green.</p>' : `<p><b>${sum(7)}</b> in the last 7 days</p><p>Active <b>${active}</b> of 28 days</p>${run > 1 ? `<p><b>${run}</b> days in a row</p>` : ''}`}</div>`;
 }
 // Only when there's enough to go on, and only for yourself.
 function finish(map) {
@@ -74,8 +75,8 @@ export function renderProgress() {
   view.classList.toggle('two', !!hue(pid)); // the colour this friend has on the sheet
   view.innerHTML = `<div class="sub-head"><h1>Progress</h1>${crew().length > 1 ? `<span class="select"><select id="p-friend" aria-label="Friend on this page">${crew().map((id) => `<option value="${id}"${id === pid ? ' selected' : ''}>${esc(nameOf(id))}</option>`).join('')}</select>${icon('down')}</span>` : ''}</div>
     ${due.length || soon.length ? `<section class="block"><h2>Revisit</h2>${due.length ? `<ul class="plist">${due.map((p) => `<li class="prow" data-id="${esc(p.id)}"><span class="who"><a class="plain" ${openAttrs(p)}><b>${esc(p.title)}</b>${NEW_TAB}</a><span>${esc(p.section)}</span></span><span class="pacts"><button class="btn" type="button" data-rev="still">I remember it</button><button class="btn quiet" type="button" data-rev="again">Not really</button></span></li>`).join('')}</ul>` : ''}
-      ${soon.length ? `<p class="note">Coming up: ${soon.slice(0, 5).map(([id, m]) => `<button class="link" type="button" data-details="${esc(id)}">${esc(state.byId.get(id).title)}</button> ${dayName(Date.parse(`${m.revisit_on}T00:00`))}`).join(', ')}${soon.length > 5 ? `, and ${soon.length - 5} more` : ''}.</p>` : ''}</section>` : ''}
-    <section class="block" aria-label="The last ${WEEKS} weeks"><div class="cal" style="--weeks:${WEEKS}"><div class="cal-m" aria-hidden="true">${months}</div>
+      ${soon.length ? `<p class="note">Coming up: ${soon.slice(0, 5).map(([id, m]) => `<button class="link" type="button" data-details="${esc(id)}">${esc(state.byId.get(id).title)}</button> ${onDay(Date.parse(`${m.revisit_on}T00:00`))}`).join(', ')}${soon.length > 5 ? `, and ${soon.length - 5} more` : ''}.</p>` : ''}</section>` : ''}
+    <section class="block"><h2>Last ${WEEKS} weeks</h2><div class="cal" style="--weeks:${WEEKS}"><div class="cal-m" aria-hidden="true">${months}</div>
       <div class="cal-d" aria-hidden="true"><span>Mon</span><span>Wed</span><span>Fri</span><span>Sun</span></div>
       <div class="cal-g" role="img" aria-label="One dot per day for the last ${WEEKS} weeks. The list below has the same solves in words.">${cells}</div></div>
       <div class="paces">${facts(map, 'm', nameOf(state.me.id))}${pid ? facts(map, 't', nameOf(pid)) : ''}</div>

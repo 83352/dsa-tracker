@@ -212,7 +212,7 @@ Body copy measure stays short (help text caps at 46ch, waiting text at 22ch).
 
 Page max width 1200px plus 40px gutters (20px on phones), 64px top bar (56px on phones). Spacing is a 4px scale (4 to 64).
 
-**Sheet page:** top bar with the sheet switch on the left and Progress, Friends, Settings and search on the right. Then a hero of two columns (440px and the rest): both people's counts above Up next, beside the dot map with its legend. Under it, the search box and filters; then every section as a row (name, tallies, its own strip of dots) that folds open in place under a sticky heading. Other pages are one 760px column. Up to 1080px the hero is one column.
+**Sheet page:** top bar with the sheet switch on the left and Progress, Friends, Settings and search on the right. Then a hero of two columns (440px and the rest): both people's counts above Up next, beside the dot map with its legend. Counts, Up next, the filters and the first section fit one laptop screen (1366x768). Under it, the search box and filters; then every section as a row (name, tallies, its own strip of dots) that folds open in place under a sticky heading. Other pages are one 760px column. Up to 1080px the hero is one column.
 
 **Phones (up to 760px):** the switch and search fill the top bar, the map becomes a sideways strip, filters sit two to a row. Pages move to a bar at the bottom; the Up next bar sits on top of it once Up next scrolls away. Rows become two lines and the whole row opens the problem. Dialogs rise from the bottom and drag down to close; search fills the screen.
 
@@ -246,16 +246,23 @@ Two or three choices in a sunk trough (3px padding, 12px radius). One raised pla
 A 12px turmeric dot hung in the left margin, the problem name at title size (itself a link), a meta line whose "Up next" is turmeric-ink, then Open problem (the one turmeric button), Mark solved and Skip.
 
 ### The map (muggulu)
-One group per section: one dot per problem, five rows filled column by column (8px dots, 13px pitch), and a short name under it (`SHORT` in core.js). On phones three rows of 5px dots at 8px pitch, in a strip that scrolls sideways. Unsolved dots are pulli at reduced scale; solved are full size in green, pink, or split when both, ringed by a thin ink loop. A section you both finished gets one loop around all its dots. Pointing at a dot names the problem.
+One group per section: one dot per problem, five rows filled column by column (8px dots, 13px pitch; 10px and 16px from 1280px wide, where the map would otherwise leave half its column empty), and a short name under it (`SHORT` in core.js). On phones three rows of 5px dots at 8px pitch, in a strip that scrolls sideways. Unsolved dots are pulli at reduced scale; solved are full size in green, pink, or split when both, ringed by a thin ink loop. A section you both finished gets one loop around all its dots. Pointing at a dot names the problem.
 
 ### Section rows
-Name, counts (or "12 problems" while nobody has started) and the section's own dots in two rows, at least 68px tall. A section you finished gets a small ringed green dot after its name.
+Name, counts (or "12 problems" while nobody has started) and the section's own dots in two rows, at least 60px tall. A section you finished gets a small ringed green dot after its name.
 
 ### Problem rows and check box
 60px minimum, 12px radius, sunk wash on hover. Your check is a 22px square in a 44px target; checked is a green fill with a drawn tick. The friend marker is a 10px ring that fills pink. Solved names dim to ink-2. Difficulty is ink-2; Hard is ink at 600. The details button shows on hover, always on phones, and stays visible when the problem has a note or Revisit date. A live friend tick carries a pink wash until seen. A finished group folds to one line, "All 6 solved".
 
+### Home page (signed out)
+It shows instead of telling: the hero, auto-tick and Revisit are working examples built from the app's own parts, with sample people, and nothing in them is saved. Pairs of text and example share one column grid (1fr and 1.35fr), the closing invitation mirrors the hero. No icon cards, no numbers about users.
+
 ### Dialogs, search, toast, question
 Raised surface, 16 to 20px radius, large float shadow, 300 ms rise. Search is one input over a list; the selected row has a sunk wash. The toast is an ink pill with a green or pink dot and may hold one action (Undo). The "Did you solve it?" card sits where the toast does and pushes it up.
+
+### Lists of people and Settings rows
+Friends: what waits for you comes first (Requests), then the form to add somebody, then your friends, then the people who have not answered. One button per person in the row; everything rarer is behind "more".
+Settings: a title and one line of explanation on the left, the control on the right. A row with a single button or switch keeps both side by side on phones; a row with fields puts them underneath. The password form stays behind its button until somebody asks for it. Keys are drawn as small raised caps.
 
 ### Dot calendar
 Progress page: one dot per day, seven rows, one column per week, in the same green, pink and split-with-loop language. A day without a solve is a small pulli dot. No intensity scale: it shows whether, not how much.
