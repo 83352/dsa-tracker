@@ -219,13 +219,6 @@ function renderNotes() {
 }
 $('now-lines').addEventListener('click', (e) => { if (e.target.closest('[data-hide-hint]')) { store.set('no-link-hint', true); renderNotes(); } });
 
-// The next question takes the place of the one just answered: a double click must not answer that one too.
-let answered = -1000;
-addEventListener('click', (e) => {
-  if (!e.target.closest?.('[data-next-done], [data-ask], [data-rev]')) return;
-  if (e.timeStamp - answered < 400) e.stopPropagation();
-  answered = e.timeStamp;
-}, true);
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-next-done]');
   if (b) {
