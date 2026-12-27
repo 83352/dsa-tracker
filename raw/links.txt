@@ -38,7 +38,7 @@ tuf-course-schedule-i|LeetCode|https://leetcode.com/problems/course-schedule/|fr
 # LeetCode paid-only, no exact free equivalent (GfG has only "exactly K" / insert+search versions):
 longest-substring-with-at-most-k-distinct-characters|TUF|https://takeuforward.org/practice/dsa/longest-substring-with-at-most-k-distinct-characters|plus
 implement-trie-ii-prefix-tree|TUF|https://takeuforward.org/practice/dsa/trie-implementation-and-advanced-operations|plus
-# TUF problems marked isPremium (Submit asks for TUF+ on a free account): free copies (audit 2026-12-21).
+# TUF problems marked isPremium (Submit asks for TUF+ on a free account): free copies (audit 2026-12-21). C360 where the GfG copy is itself paid.
 # Close, not identical (small twist): count-odd-even, odd-or-even (flipped), highest-lowest frequency (difference), min-heap check/build (GfG uses max heap), traversal-techniques (BFS only).
 tuf-pattern-1|GfG|https://www.geeksforgeeks.org/problems/print-square-wall-1605682270/1|free
 tuf-pattern-2|GfG|https://www.geeksforgeeks.org/problems/right-angle-triangle-1605685807/1|free
