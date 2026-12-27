@@ -1,9 +1,9 @@
 # HANDOFF: DSA Mates (2026-12-27)
 
 ## State
-- **Live:** commit `3181966` on `public` since 2026-12-23, https://dsamates.vercel.app. Sign-up open, cap 100, 8 accounts. Recovery emails work.
-- **Not live yet:** the overhaul, on the local branch `audit/overhaul` only (nothing of it on GitHub, Vercel or Supabase). It continues `public` without conflicts.
-- **Ready for release:** all 135 tests pass, reviewed several times. Full report: `.audit/REPORT.md` in the worktree `.claude/worktrees/audit` (not in Git).
+- **Live since 2026-12-27:** the overhaul, commit `69c2d03` on `public`, site version `0b18a5136f`, https://dsamates.vercel.app. New SQL and all five functions are live too. Sign-up open, cap 100, 8 accounts.
+- **Checked after the release:** the site signed out (also offline), every function answers, the background auto-tick ran without errors, all 8 accounts can read their data. Not tried with a real account: a sign-up, "Check now" in Settings, a recovery code.
+- **Backup** from just before: `~/dsa-mates-backups/2026-12-27` (roles, schema, data). Report of the overhaul: `.audit/REPORT.md` in the worktree `.claude/worktrees/audit` (not in Git).
 
 ## What the overhaul did
 - **Nothing gets lost:** ticks and notes survive a fast close, two windows, an expired session, full storage and a server in trouble.
@@ -14,13 +14,8 @@
 - **Interface:** same look, clearer: home page shows how it works, note on the revisit day, 8 s Undo for an old tick, the friend's last solve, yellow dot for Up next, search that knows "bfs" and forgives a typo.
 - **Tests:** `npm test` runs database, functions, build and the whole site in a real browser (before: no test of the site).
 
-## Release (about 30 minutes, needs Teja)
-1. Save a backup outside this folder: commands in `docs/DEPLOY.md`, "Backup".
-2. `git fetch . audit/overhaul:public`, then `git push origin public`.
-3. Run `20261227_limits_and_cleanup.sql` in Supabase (can be run again if it stops half way).
-4. `supabase functions deploy signup recover account leetcode log --no-verify-jwt --remote=sxcpqberkijtjymsdgvt` (all five together).
-5. Promote the preview of `public` to production in Vercel (`docs/DEPLOY.md`, also how to go back).
-6. Try: a sign-up, "Check now" in Settings, a recovery code. `select jobname, schedule from cron.job` shows 4 jobs, `leetcode-sync` every 5 minutes.
+## If something is wrong
+Instant Rollback in Vercel brings back the site from before (`3181966`). The database and the functions can stay: the old site works with them.
 
 ## Open
 - `main` is still the retired site, GitHub's default branch and Vercel's production branch. It can be fast-forwarded to `public`; until then don't push `main`.
@@ -28,6 +23,7 @@
 - Decide: "Tick all" for a group, for people with many old solves (it would date them all today and tell friends).
 - Before 1,000 accounts: the stage table in `docs/BUGS.md`.
 - Never tried: a real iPhone, a restore from a backup.
+- Look at `select * from private.bugs` in the first week.
 
 ## Watch out
 - The GitHub repository is PUBLIC. Backups hold password hashes: never inside this folder.

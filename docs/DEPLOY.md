@@ -33,6 +33,8 @@ supabase db dump --remote="[CONNECTION_STRING]" -f schema.sql
 supabase db dump --remote="[CONNECTION_STRING]" -f data.sql --use-copy --data-only -x storage.buckets_vectors -x storage.vector_indexes
 ```
 
+- Version 2 of the CLI (`supabase --version`) knows no `--remote`: use `--project-ref sxcpqberkijtjymsdgvt` after `supabase login`, for the functions too, with `--use-api` if Docker isn't running.
+- Without Docker, add `--dry-run`: it prints the `pg_dump` script instead (with a temporary password, so don't save or share it). On Windows write its option `--quote-all-identifier` with an `s` at the end.
 - Keep the files outside the project folder. `data.sql` holds everyone's password hashes, notes and recovery emails.
 - Not included: the timed jobs (`cron.schedule` lines in the migrations), the Edge Functions and their secrets.
 - Try restoring once, into an empty project; the page above has the command. After a real restore, delete again the accounts that people deleted since that backup.

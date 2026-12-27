@@ -1,6 +1,6 @@
 # DSA Mates (was DSA Tracker)
 
-**V2:** full redesign, live since 2026-12-23 (branch `public`), see `docs/V2.md`; publishing steps in `docs/DEPLOY.md`.
+**V2:** full redesign, live since 2026-12-23 (branch `public`), overhauled 2026-12-27, see `docs/V2.md`; publishing steps in `docs/DEPLOY.md`.
 
 **Branches:** `public` = the live site, dsamates.vercel.app; sign-up open since 2026-12-23 with a cap of 100. `main` = the old two-person site (dsa.tejam.tech, retired 2026-12-23). Don't push `main` until `public` is merged into it: Vercel treats `main` as production. Steps in `docs/DEPLOY.md`.
 
