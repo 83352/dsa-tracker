@@ -546,6 +546,12 @@ describe('session and connection', { concurrency: 6 }, () => {
     await until('live', () => s.listeners(ravi) === 1);
   });
 
+  test('hidden for half a minute: the live connection closes, and is back on return', async (open) => {
+    const me = await s.person(), p = await open(me, { clock: true }); await until('live', () => s.listeners(me) === 1);
+    await hide(p, 'hidden'); await p.clock.fastForward(20000); await wait(200); eq(s.listeners(me), 1); await p.clock.fastForward(11000); await until('closed', () => !s.listeners(me));
+    await hide(p, 'visible'); await until('live again', () => s.listeners(me) === 1);
+  });
+
   test('another friend on the sheet: live for them, my own channel stays as it is', async (open) => {
     const me = await s.person(), two = [await s.person('Ravi'), await s.person('Anu')]; for (const f of two) await s.befriend(me, f);
     const p = await open(me); await section(p); const [id] = await firstIds(p, 1);
