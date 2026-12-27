@@ -19,12 +19,12 @@ serve(async (c) => {
   if (password.length < 8 || password.length > 72) return reply(400, { error: 'Use a password of 8 to 72 characters.', field: 'password' });
   if (password.toLowerCase().includes(username)) return reply(400, { error: "Your password can't contain your username.", field: 'password' });
 
-  const [{ data: cap, error: e1 }, { count, error: e2 }] = await Promise.all([
-    admin.from('app_config').select('value').eq('key', 'signup_cap').single(),
-    admin.from('profiles').select('id', { count: 'exact', head: true }),
+  const [{ data: cap }, { count }] = await Promise.all([
+    admin.from('app_config').select('value').eq('key', 'signup_cap').single().then(must),
+    admin.from('profiles').select('id', { count: 'exact', head: true }).then(must),
   ]);
-  if (e1 || e2) throw e1 ?? e2;
-  if ((count ?? 0) >= Number(cap.value)) return reply(403, { error: 'Sign-up is full right now. Try again later.' });
+  // Asked this way round, a cap that isn't a number ("1,000", "closed") closes sign-up.
+  if (!(count! < Number(cap!.value))) return reply(403, { error: 'Sign-up is full right now. Try again later.' });
 
   const taken = () => reply(409, { error: 'That username is taken.' });
   // Generous on purpose: a whole hostel or college can share one address. Raise both together with the cap.

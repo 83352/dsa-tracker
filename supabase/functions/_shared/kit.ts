@@ -19,8 +19,9 @@ export const publicClient = () => make(PUBLIC_KEY);
 
 export type Reply = (status: number, body: unknown) => Response;
 export type Ctx = { req: Request; body: Record<string, unknown>; reply: Reply; admin: SupabaseClient };
-// A no with a reason to show. Any other error is ours: it goes to the log, and the person gets OURS.
-export class Refused extends Error { constructor(public status: number, message: string) { super(message); } }
+// A no with a reason to show; from 500 up it is also logged, at this level. Any other error is ours: it goes to the log, and
+// the person gets OURS.
+export class Refused extends Error { constructor(public status: number, message: string, public level = 'error') { super(message); } }
 export const OURS = 'Something went wrong on our side. Try again in a minute.';
 
 // People can send anything; only text counts as text.
@@ -39,7 +40,7 @@ export const scrub = (v: unknown, max: number) => cut(String(v ?? ''), max + 200
   .replace(/eyJ[\w-]+(\.[\w-]+)*/g, '[token]').replace(/\b(sb|re)_[\w-]{8,}/g, '[key]')
   .replace(/\b(reset|token|password|access_token|refresh_token|code|add)=[^\s&"']+/gi, '$1=[hidden]')
   .replace(/(https?:\/\/[^\s?#"')]+)\?(?!v=)[^\s"')]*/g, '$1').replace(/[“"][^”"]{1,80}[”"]/g, '“…”')
-  .replace(/\0/g, '').slice(0, max);
+  .slice(0, max).replace(/[\0\p{Cs}]/gu, ''); // Postgres takes neither a zero byte nor half an emoji
 type Entry = { side: 'app' | 'server'; level?: unknown; place?: unknown; message?: unknown; stack?: unknown; trail?: unknown; page?: unknown; version?: unknown; browser?: unknown; user_id?: string | null };
 // Never throws: a broken log must not break the thing being logged.
 export async function record(admin: SupabaseClient, entries: Entry[]) {
@@ -71,13 +72,13 @@ export function serve(handler: (c: Ctx) => Promise<Response>) {
     try { const b = await req.json(); if (b && typeof b === 'object') body = b; } catch { /* empty body */ }
     const admin = adminClient();
     const place = `${new URL(req.url).pathname.split('/').filter(Boolean).pop() ?? 'function'}${typeof body.action === 'string' ? `:${body.action}` : ''}`;
-    const note = (message: unknown, stack?: unknown) => record(admin, [{ side: 'server', place, message, stack, browser: req.headers.get('user-agent') }]);
+    const note = (message: unknown, stack?: unknown, level?: string) => record(admin, [{ side: 'server', level, place, message, stack, browser: req.headers.get('user-agent') }]);
     try {
       const res = await handler({ req, body, reply, admin });
       if (res.status >= 500) await note((await res.clone().json().catch(() => ({}))).error ?? `answered ${res.status}`);
       return res;
     } catch (e) {
-      if (e instanceof Refused) { if (e.status >= 500) await note(e.message); return reply(e.status, { error: e.message }); }
+      if (e instanceof Refused) { if (e.status >= 500) await note(e.message, undefined, e.level); return reply(e.status, { error: e.message }); }
       console.error(e);
       await note((e as Error)?.message ?? e, (e as Error)?.stack);
       return reply(500, { error: OURS });
@@ -114,8 +115,7 @@ export const netKey = (req: Request) =>
   sha256(`net:${network(req.headers.get('cf-connecting-ip') ?? req.headers.get('x-forwarded-for')?.split(',')[0].trim() ?? 'unknown')}:${SERVER_KEY}`);
 
 export async function limit({ admin }: Ctx, kind: string, key: string, max: number, seconds: number, message: string) {
-  const { data, error } = await admin.rpc('take_hit', { p_kind: kind, p_key: key, p_max: max, p_seconds: seconds });
-  if (error) throw error;
+  const { data } = must(await admin.rpc('take_hit', { p_kind: kind, p_key: key, p_max: max, p_seconds: seconds }));
   if (!data) throw new Refused(429, message);
 }
 

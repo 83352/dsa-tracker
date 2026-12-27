@@ -191,6 +191,7 @@ ok('used-up limits and job history', [(await db.query('select key from private.h
 const server = (sql) => db.transaction(async (tx) => { await tx.exec('set local role service_role'); return Object.values((await tx.query(sql)).rows[0])[0]; }).catch((e) => e.message);
 ok('take_hit with its four arguments', [await server(`select take_hit('t', 'k', 1, 60)`), await server(`select take_hit('t', 'k', 1, 60)`)], [true, false]);
 const migration = fs.readFileSync(new URL('../supabase/migrations/20261227_limits_and_cleanup.sql', import.meta.url), 'utf8');
+ok('running it again, after it stopped half way, is fine', await db.exec(migration).then(() => 'ok', (e) => e.message), 'ok');
 ok('no problem list: stops with a reason', await db.transaction(async (tx) => { await tx.exec('truncate problems cascade'); await tx.exec(migration); }).catch((e) => e.message.slice(0, 25)), 'public.problems is empty.');
 await db.close();
 

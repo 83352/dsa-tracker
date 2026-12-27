@@ -40,6 +40,13 @@ async function loadLookup() {
   return out;
 }
 
+// Why a check failed, for people to read. Our own errors are written for them, those of fetch or the JSON parser are not.
+function reason(name: string, e: Error) {
+  if (e.constructor === Error && e.message) return e.message;
+  console.error(name, e);
+  return `${name} didn't answer properly`;
+}
+
 async function leetcode(query: string, variables: Record<string, unknown>) {
   const res = await fetch('https://leetcode.com/graphql', {
     method: 'POST',
@@ -48,7 +55,7 @@ async function leetcode(query: string, variables: Record<string, unknown>) {
   });
   if (!res.ok) throw new Error(`LeetCode answered ${res.status}`);
   const body = await res.json();
-  if (body.errors?.length) throw new Error(body.errors[0].message);
+  if (body.errors?.length) throw new Error(text(body.errors[0].message));
   return body.data;
 }
 
@@ -62,11 +69,10 @@ async function gfgSolves(handle: string): Promise<Solve[] | null> {
   if (res.status === 406) return null; // no such user
   if (!res.ok) throw new Error(`GeeksforGeeks answered ${res.status}`);
   const body = await res.json();
-  if (body.status !== 'success') throw new Error(body.message || 'unexpected answer from GeeksforGeeks');
+  if (body.status !== 'success') throw new Error(text(body.message));
   const groups = Object.values(body.result ?? {}) as Record<string, { slug: string; user_subtime: string }>[];
   return groups.flatMap((g) => Object.values(g))
-    .map((s) => ({ slug: s.slug, at: Math.floor(Date.parse(`${String(s.user_subtime).replace(' ', 'T')}+05:30`) / 1000) }))
-    .filter((s) => Number.isFinite(s.at));
+    .map((s) => ({ slug: s.slug, at: Math.floor(Date.parse(`${String(s.user_subtime).replace(' ', 'T')}+05:30`) / 1000) }));
 }
 
 const SITES: Record<Site, {
@@ -104,11 +110,16 @@ serve(async (c) => {
   async function syncOne(from: Site, link: Link, minGapMs: number) {
     const base = { user_id: link.user_id, site: from };
     if (link.checked_at && Date.now() - Date.parse(link.checked_at) < minGapMs) return { ...base, skipped: true, added: [] as string[] };
-    const { table } = SITES[from];
-    // Uses up its turn first, so a check that fails or hangs goes to the back of the queue, and reads the watermark as it is now.
-    const { data: now } = must(await admin.from(table).update({ checked_at: new Date().toISOString() }).eq('user_id', link.user_id).eq('username', link.username).select('watermark').maybeSingle());
-    if (!now) return { ...base, skipped: true, added: [] as string[] }; // renamed or disconnected in the meantime
-    const list = await SITES[from].solves(link.username).catch((e) => { throw new Refused(502, e.message); });
+    const { name, table } = SITES[from];
+    // Takes its turn first: of several checks at the same moment one goes on, and one that fails or hangs goes to the back of
+    // the queue. Reads the watermark as it is now.
+    const turn = admin.from(table).update({ checked_at: new Date().toISOString() }).eq('user_id', link.user_id).eq('username', link.username);
+    const { data: now } = must(await (link.checked_at ? turn.eq('checked_at', link.checked_at) : turn.is('checked_at', null)).select('watermark').maybeSingle());
+    if (!now) return { ...base, skipped: true, added: [] as string[] }; // taken, renamed or disconnected in the meantime
+    const sent = await SITES[from].solves(link.username).catch((e) => { throw new Refused(502, reason(name, e)); });
+    // A time that makes no sense, or lies in the future, must not move the watermark: nothing would tick after that.
+    const list = sent.filter((s) => s.at < Date.now() / 1000 + 86_400);
+    if (sent.length && !list.length) throw new Refused(502, `${name} sent times we can't read`);
     const ids = (await sheetLookup())[from];
     const mark = now.watermark ?? 0;
     const rows = new Map<string, string>();
@@ -134,7 +145,7 @@ serve(async (c) => {
     const { name, table, username: pattern, find } = SITES[site];
     const wanted = text(body.username).trim();
     if (!pattern.test(wanted)) return reply(400, { error: `That doesn’t look like a ${name} username.` });
-    const username = await find(wanted).catch((e) => { throw new Refused(502, `Couldn't sync with ${name}: ${e.message}`); });
+    const username = await find(wanted).catch((e) => { throw new Refused(502, `Couldn't sync with ${name}: ${reason(name, e)}`, 'warn'); });
     if (!username) return reply(404, { error: `No ${name} user called “${wanted}”.` });
     // Saving the same name again keeps the watermark, so what was unticked stays unticked.
     const { data: old } = must(await admin.from(table).select('username, watermark').eq('user_id', me).maybeSingle());

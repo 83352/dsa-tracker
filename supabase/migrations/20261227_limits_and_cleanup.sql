@@ -14,14 +14,14 @@ grant select, insert, update, delete on public.recovery_emails, public.leetcode_
 grant select on public.leetcode_links, public.gfg_links to authenticated;
 
 -- ---------- error log: never more than its share of the 500 MB ----------
-create function private.log_room() returns trigger
+create or replace function private.log_room() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
   if (select count(*) from public.error_log where side = new.side and at > now() - interval '1 day') >= 3000 then return null; end if;
   return new;
 end $$;
 revoke all on function private.log_room() from public, anon, authenticated;
-create trigger log_room before insert on public.error_log for each row execute function private.log_room();
+create or replace trigger log_room before insert on public.error_log for each row execute function private.log_room();
 
 -- ---------- background jobs (times in UTC) ----------
 select cron.alter_job((select jobid from cron.job where jobname = 'leetcode-sync'), schedule => '*/5 * * * *');

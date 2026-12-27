@@ -84,10 +84,11 @@ export async function start({ root = process.env.SITE_DIR || path.join(REPO, 'di
     const out = [];
     for (const [k, v] of params) {
       if (['select', 'columns', 'on_conflict'].includes(k)) continue;
-      const [, op, rest] = v.match(/^(eq|in)\.(.*)$/s) || [];
-      if (!op) throw new Error(`the test server doesn't know the filter ${k}=${v}`);
-      args.push(op === 'eq' ? [rest] : rest.slice(1, -1).split(',').map((x) => x.replace(/^"|"$/g, '')));
-      out.push(`t.${q(k)}::text = any($${args.length}::text[])`);
+      const [, op, rest] = v.match(/^(eq|in|is)\.(.*)$/s) || [];
+      if (!op || (op === 'is' && rest !== 'null')) throw new Error(`the test server doesn't know the filter ${k}=${v}`);
+      if (op === 'is') { out.push(`t.${q(k)} is null`); continue; }
+      args.push(op === 'eq' ? rest : rest.slice(1, -1).split(',').map((x) => x.replace(/^"|"$/g, '')));
+      out.push(op === 'eq' ? `t.${q(k)} = $${args.length}` : `t.${q(k)}::text = any($${args.length}::text[])`);
     }
     return out.length ? ` where ${out.join(' and ')}` : '';
   }
@@ -234,6 +235,7 @@ export async function start({ root = process.env.SITE_DIR || path.join(REPO, 'di
     if (query.includes('matchedUser')) return json({ data: { matchedUser: username ? { username } : null } });
     const solved = await s.solves[username];
     if (typeof solved === 'number') return json({}, solved);
+    if (typeof solved === 'string') return new Response(solved); // not what was asked for
     if (url.includes('leetcode.com')) return json({ data: { recentAcSubmissionList: solved?.map(([titleSlug, timestamp]) => ({ titleSlug, timestamp })) ?? null } });
     if (url.includes('geeksforgeeks')) return solved ? json({ status: 'success', result: { Easy: Object.fromEntries(solved.map(([slug, t], i) => [i, { slug, user_subtime: new Date((t + 19800) * 1000).toISOString().slice(0, 19).replace('T', ' ') }])) } }) : json({}, 406);
     throw new Error(`the test server has no answer for ${url}`);

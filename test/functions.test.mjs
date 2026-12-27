@@ -49,6 +49,8 @@ ok('created with a profile', [(await call('signup', nu)).s, await val(`select di
 ok('a reserved name leaves no login behind', [(await call('signup', { ...nu, username: 'admin1' })).s, await logins()], [400, 2]);
 await db.exec(`update app_config set value = '2' where key = 'signup_cap'`);
 ok('full', (await call('signup', { ...nu, username: 'third' })).s, 403);
+await db.exec(`update app_config set value = '1,000' where key = 'signup_cap'`);
+ok('a cap that is not a number closes sign-up', (await call('signup', { ...nu, username: 'third', dryRun: true })).s, 403);
 await db.exec(`update app_config set value = '1000' where key = 'signup_cap'`);
 const hostel = network();
 await call('signup', { ...nu, username: 'first_one' }, { from: hostel }); await use('signup', 59);
@@ -169,15 +171,29 @@ solves.fresh = []; await again(); await forget();
 const stuck = s.fail({}, 'PATCH', /leetcode_links/, 500, { message: 'permission denied for table leetcode_links' });
 ok('our own trouble is not theirs to read', [(await sync(pat)).results[0].error, (await errors()).map((e) => e.level)], ['Something went wrong on our side. Try again in a minute.', ['error']]);
 stuck();
+const says = async () => { await again(); return (await sync(pat)).results[0].error; };
 s.hangs.add('fresh');
-ok('no answer at all', (await sync(pat)).results[0].error.length > 0);
+ok('no answer at all', await says(), "LeetCode didn't answer properly");
 s.hangs.clear();
+solves.fresh = '<!DOCTYPE html>'; ok('a page instead of a list', await says(), "LeetCode didn't answer properly");
+solves.fresh = '{"data":null}'; ok('nothing in it', await says(), "LeetCode didn't answer properly");
+solves.fresh = '{"errors":[{"message":{}}]}'; ok('a reason that is not text', await says(), "LeetCode didn't answer properly");
+solves.fresh = [['jump-game', T * 1000]]; ok('times in another format', await says(), "LeetCode sent times we can't read");
+solves.fresh = [['jump-game', T + 1]]; await again();
+ok('the solves after that still tick', (await sync(pat)).results[0].added, ['jump-game']);
+solves.odd = '<!DOCTYPE html>'; await forget();
+const odd = await link(pat, 'odd', 'gfg');
+ok('connecting while the other site is in trouble', [odd.s, odd.error, (await errors()).map((e) => e.level)], [502, "Couldn't sync with GeeksforGeeks: GeeksforGeeks didn't answer properly", ['warn']]);
+solves.odd = JSON.stringify({ status: 'success', result: { Easy: { 1: { slug: gfg, user_subtime: '26/12/2025 10:00' } } } }); await forget();
+ok('GfG times in another format', [(await link(pat, 'odd', 'gfg')).pending, (await errors())[0]?.message], [true, "GeeksforGeeks sent times we can't read"]);
+await call('leetcode', { action: 'unlink', site: 'gfg' }, { as: pat });
 
 // the background run
 const eve = await s.person('Eve'); solves.Teja_LC = [];
 solves.eve_lc = [['two-sum', T]]; await link(eve, 'eve_lc'); await s.unsolve(eve, 'two-sum');
 solves.eve_lc = [['two-sum', T], ['jump-game', T + 9]]; solves.fresh = [['3sum', T], ['4sum', T + 5]]; await again();
-s.visits.length = 0; await sync(eve);
+s.visits.length = 0; await Promise.all(Array.from({ length: 20 }, () => sync(eve)));
+ok('20 checks at the same moment ask LeetCode once', s.visits, ['leetcode.com']);
 ok('my own check leaves others alone', [await s.ticks(eve), (await s.ticks(pat)).includes('4sum')], [['jump-game'], false]);
 await s.unsolve(eve, 'jump-game'); await again(); await s.cron();
 ok('the background run ticks for everyone, and what was unticked stays so', [await s.ticks(eve), (await s.ticks(pat)).includes('4sum')], [[], true]);
@@ -234,9 +250,12 @@ ok('also when the text is cut in the middle of them', /someone/.test(JSON.string
 await forget();
 await call('log', { events: Array.from({ length: 50 }, () => ({ message: 'x '.repeat(4500), stack: 'y '.repeat(4500) })) });
 ok('ten at a time, cut to size', (await logged()).map((e) => [e.message.length, e.stack.length]), Array(10).fill([500, 3000]));
-ok('junk is ignored', [(await call('log', { events: [null, 4, {}, { message: {} }] })).s, (await call('log', {})).s, (await logged()).length], [200, 200, 10]);
+await forget();
+await call('log', { events: [{ message: `${'a'.repeat(499)}😀` }, { message: 'boom' }] });
+ok('half an emoji does not cost the others their report', (await logged()).length, 2);
+ok('junk is ignored', [(await call('log', { events: [null, 4, {}, { message: {} }] })).s, (await call('log', {})).s, (await logged()).length], [200, 200, 2]);
 const loop = network(); await call('log', ev(), { from: loop }); await use('log', 119);
-ok('120 reports an hour from one network, with the same answer', [(await call('log', ev(), { from: loop })).s, (await logged()).length], [200, 11]);
+ok('120 reports an hour from one network, with the same answer', [(await call('log', ev(), { from: loop })).s, (await logged()).length], [200, 3]);
 
 // ---------- together ----------
 ok('the functions and the site use the same supabase-js', fs.readdirSync(new URL('../vendor', import.meta.url)).some((f) => f.includes(read('supabase/functions/_shared/kit.ts').match(/supabase-js@([\d.]+)'/)[1])), true);

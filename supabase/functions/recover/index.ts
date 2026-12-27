@@ -46,24 +46,21 @@ serve(async (c) => {
     await limit(c, 'code-day', user.id, 8, 24 * HOUR, 'Too many codes today. Try again tomorrow.');
     const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, '0');
     await sendMail(c, email, `${code} is your DSA Mates code`, `Your code is ${code}. It works for 15 minutes.\n\nIf you didn't add this address on DSA Mates, ignore this email.`);
-    const { error } = await admin.from('recovery_emails').upsert({
+    must(await admin.from('recovery_emails').upsert({
       user_id: user.id, pending_email: email, code_hash: await sha256(`${user.id}:${code}`),
       code_expires: new Date(Date.now() + 15 * 60_000).toISOString(), code_tries: 0,
-    });
-    if (error) throw error;
+    }));
     return reply(200, { ok: true });
   }
   if (body.action === 'verify') {
     await limit(c, 'verify', user.id, 20, HOUR, 'Too many tries. Wait an hour.');
-    const { data: row, error } = await admin.from('recovery_emails').select('*').eq('user_id', user.id).maybeSingle();
-    if (error) throw error;
+    const { data: row } = must(await admin.from('recovery_emails').select('*').eq('user_id', user.id).maybeSingle());
     if (!row?.code_hash || Date.parse(row.code_expires) < Date.now() || row.code_tries >= 5) return reply(400, { error: 'That code has expired. Send a new one.' });
     if (row.code_hash !== await sha256(`${user.id}:${text(body.code).trim()}`)) {
       must(await admin.from('recovery_emails').update({ code_tries: row.code_tries + 1 }).eq('user_id', user.id));
       return reply(400, { error: 'Wrong code.' });
     }
-    const done = await admin.from('recovery_emails').update({ email: row.pending_email, pending_email: null, code_hash: null, code_expires: null, code_tries: 0 }).eq('user_id', user.id);
-    if (done.error) throw done.error;
+    must(await admin.from('recovery_emails').update({ email: row.pending_email, pending_email: null, code_hash: null, code_expires: null, code_tries: 0 }).eq('user_id', user.id));
     if (row.email && row.email !== row.pending_email) await tellOldAddress(c, row.email, 'changed to another address');
     return reply(200, { ok: true, email: row.pending_email });
   }

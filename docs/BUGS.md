@@ -55,8 +55,9 @@ from public.reports r left join public.profiles a on a.id = r.reporter left join
 | Real sign-up, password reset, delete account | each done once by a friend | again, on iPhone and Android |
 | Reports | all read | all read |
 | Security review and Supabase advisors | no new findings | run again |
-| Sign-up cap | 100 | raise in steps: 300, then 1,000 |
+| Sign-up cap | 100 | raise in steps: 300, then 1000 |
 | Sign-ups from one network (`signup/index.ts`) | 60 a day | raise with the cap |
+| Auto-tick: minutes between two checks = active accounts on one site / 5 (`BATCH` in `leetcode/index.ts`: 25 every 5 minutes) | fine, up to 75 stay within the 15 minutes we promise | raise `BATCH` with the cap; a run must stay under a minute |
 | Faster "solved today", from 1,000 accounts | – | `create index progress_user_done on public.progress (user_id, done_at);` |
 
 Before Reddit also check the free limits: 200 live connections at once (Supabase), 5 GB data transfer a month (Supabase), 100 emails a day (Resend; the app stops at 80, and at 55 for anything but password resets), and 500 MB of database. Supabase's own sign-in log grows in there without limit: `select pg_size_pretty(pg_total_relation_size('auth.audit_log_entries'));`. If it gets big, switch off Authentication → Audit Logs → "Write audit logs to the database".

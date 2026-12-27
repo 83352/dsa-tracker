@@ -1,7 +1,7 @@
 // Edge Function "account" (verify_jwt off; checks the member JWT itself).
 // {action: "delete", password}: deletes the caller's account. Every table hangs off auth.users with
 // "on delete cascade", so ticks, friends, requests, links and the recovery email go with it.
-import { limit, member, publicClient, serve, text } from '../_shared/kit.ts';
+import { limit, member, must, publicClient, serve, text } from '../_shared/kit.ts';
 
 serve(async (c) => {
   const { body, reply, admin } = c;
@@ -11,7 +11,6 @@ serve(async (c) => {
   const check = await publicClient().auth.signInWithPassword({ email: user.email!, password: text(body.password) });
   if (check.error?.code === 'invalid_credentials') return reply(403, { error: 'Wrong password.' });
   if (check.error) throw new Error(`the password check answered ${check.error.status} ${check.error.code ?? ''}`);
-  const { error } = await admin.auth.admin.deleteUser(user.id);
-  if (error) throw error;
+  must(await admin.auth.admin.deleteUser(user.id));
   return reply(200, { ok: true });
 });
