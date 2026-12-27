@@ -81,7 +81,7 @@ Open <http://localhost:5500/dev.html?rich> for a populated demo with no backend 
 | `?full` | A finished A2Z sheet for both |
 | `?many` | 50 friends (the limit) and 11 requests |
 | `?friends=N` | Exactly N friends; with `?rich` they have solved problems too |
-| `?auth` | The sign-in screen |
+| `?auth` | Signed out: the home page and the sign-in form |
 | `?solo` | No friends yet |
 | `?slow` | Every request takes 1.5 s: loading states |
 | `?fail` | Loading progress fails: the error screen |
@@ -89,7 +89,7 @@ Open <http://localhost:5500/dev.html?rich> for a populated demo with no backend 
 | `?nomarks` | The notes table is missing: notes and Revisit are hidden |
 | `?nudge` | The prompts to install the app and to add a username |
 
-In the browser console, `__partner('two-sum')` simulates a live tick from the friend on your sheet, and `__failNext = true` makes the next save fail.
+In the browser console, `__partner('lru-cache')` simulates a live tick from the friend on your sheet, and `__failNext = true` makes the next save fail.
 
 ## How it's built
 

@@ -58,7 +58,6 @@ if (String(preload) !== String(modules)) stop(`index.html preloads ${preload}\nb
 if (process.allowedNodeEnvironmentFlags.has('--experimental-vm-modules')) execFileSync(process.execPath, ['--experimental-vm-modules', '--no-warnings', 'scripts/link.mjs'], { stdio: 'inherit' });
 else console.warn('NOTE: this Node version cannot check the imports.');
 
-// Not errors, because the site can be tried without them, but sign-up must not open like this.
+// Not an error, because the site can be tried like this.
 if (/SIGNUP_OPEN = false/.test(read('config.js'))) console.warn('NOTE: SIGNUP_OPEN is false in config.js, so the site does not offer sign-up.');
-if (/id="contact-missing"/.test(read('privacy.html'))) console.warn('NOTE: privacy.html has no contact address yet.');
 console.log(`dist/ ready, version ${v}`);

@@ -4,7 +4,8 @@ Site on Vercel, everything else on Supabase (project `dsa-tracker`, region `ap-s
 
 ## Every change
 
-- Site: `node scripts/build-site.mjs` builds `dist/`; Vercel runs it on every push. Its production branch is `main`, so until `public` is merged into `main`, pushing `public` makes only a preview and production is deployed by hand from `public`.
+- Site: `node scripts/build-site.mjs` builds `dist/`; Vercel runs it on every push. Its production branch is `main`, so until `public` is merged into `main`, pushing `public` makes only a preview. Try the preview: signing in and the sheet work there; sign-up, auto-tick and recovery don't, because the functions answer only to the live address. Then promote it to production: in Vercel's list of deployments, or `vercel promote <address of the preview>`. The same commit is built again and goes live.
+- Going back: Instant Rollback in Vercel, or `vercel rollback`, brings back the production deployment before this one within seconds (the free plan goes back one step). After that a new deployment only goes live when you promote it. The database and the functions can stay: the older site works with them.
 - Problem lists: after `node scripts/build-data.mjs`, apply `supabase/problems.sql` **before** deploying the site.
 - Database: save a backup, then apply the new files in `supabase/migrations/` in date order. `supabase/schema.sql` and the files before it are already live and are never run again.
 - Functions: always all five together, because they share `_shared/kit.ts`: `supabase functions deploy signup recover account leetcode log --no-verify-jwt --remote=sxcpqberkijtjymsdgvt`. Then try one of each: a sign-up, "Check now" in Settings, a recovery code.
@@ -52,6 +53,6 @@ supabase db dump --remote="[CONNECTION_STRING]" -f data.sql --use-copy --data-on
 1. Create a Supabase project, and a Vercel project from your copy of the repository (`vercel.json` holds the build and the headers). You need both addresses below.
 2. In the SQL files, replace `dsa.tejam.tech` with a domain of yours (it only marks the accounts, no mail goes there) and the address of the Supabase project with that of your new one. Then run `supabase/schema.sql` and every file in `supabase/migrations/` in date order, with the line `--@@problems@@` in the first one replaced by the contents of `supabase/problems.sql`.
 3. A new database accepts 2 accounts: `update public.app_config set value = '25' where key = 'signup_cap'`.
-4. Replace the same two values, the site's address (`dsamates.vercel.app`) and the keys in `config.js`, `steps.js`, `app.js` (visit counts), `vercel.json` and `supabase/functions/_shared/kit.ts`; the site's address also in the `<head>` of the four HTML pages, and the contact address in `privacy.html`.
+4. Replace the same two values, the site's address (`dsamates.vercel.app`) and the keys in `config.js`, `steps.js`, `app.js` (visit counts), `vercel.json` and `supabase/functions/_shared/kit.ts`; the site's address also in the `<head>` of the four HTML pages, and the contact address in `privacy.html`. `test/` and `docs/BUGS.md` name them too: without those, `npm test` fails.
 5. `node scripts/build-site.mjs` says if these files don't agree. This must find nothing: `grep -rnE "tejam|dsamates\.vercel|sxcpqberkijtjymsdgvt" --include=*.{js,html,json,ts,sql} . --exclude-dir={node_modules,dist,test}`.
 6. Set the keys (see above), then deploy the functions and the site. `SIGNUP_OPEN` in `config.js` shows or hides sign-up.

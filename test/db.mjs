@@ -36,7 +36,7 @@ export async function makeDb({ before = async () => {}, oldRights = true } = {})
   if (oldRights) await db.exec(`
     alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
     alter default privileges in schema public grant all on functions to anon, authenticated, service_role;`);
-  await db.exec(read('supabase/schema.sql').split('-- DSA Mates')[0].replace(/^create extension.*$/gm, ''));
+  await db.exec(read('supabase/schema.sql').replace(/^create extension.*$/gm, ''));
   await before(db);
   for (const file of fs.readdirSync(new URL('supabase/migrations', ROOT)).sort()) {
     await db.exec(read(`supabase/migrations/${file}`).replace('--@@problems@@', read('supabase/problems.sql')));
