@@ -11,7 +11,7 @@ import { start } from './backend.mjs';
 
 const TOKEN = 'sb-127-auth-token'; // where supabase-js keeps the session for 127.0.0.1
 const eq = assert.deepEqual, wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const A2Z = JSON.parse(fs.readFileSync(new URL('../data/problems.json', import.meta.url))).sheets[0].rows.map((r) => r[0]);
+const ROWS = JSON.parse(fs.readFileSync(new URL('../data/problems.json', import.meta.url))).sheets[0].rows, A2Z = ROWS.map((r) => r[0]);
 let s, browser;
 
 before(async () => {
@@ -40,7 +40,7 @@ async function window_(pages, who, { url = '/', site = s, signedIn = !!who, ctx,
   if (!ctx) {
     ctx = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 1366, height: 768 }, locale: 'en-GB', timezoneId: 'Asia/Kolkata', ...options });
     ctx.setDefaultTimeout(6000);
-    if (clock) await ctx.clock.install(); // time still runs, and can be moved forward
+    if (clock) await ctx.clock.install(clock.time ? clock : {}); // time still runs, and can be moved forward
     await ctx.route((u) => u.hostname !== '127.0.0.1', (r) => r.fulfill({ contentType: 'text/javascript', body: "window.turnstile={render(q,o){(this.reset=()=>setTimeout(()=>o.callback('ok'),20))();return 1}}" }));
     if (live) await ctx.route(/\/steps\.js/, async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, body: (await res.text()).replace(/https:\/\/\w+\.supabase\.co/, s.url).replace("'dsamates.vercel.app'", "'127.0.0.1'") }); });
     await ctx.addInitScript(([key, session, id]) => {
@@ -234,6 +234,18 @@ describe('everyday use', { concurrency: 5 }, () => {
     await p.route('**/functions/v1/signup', async (r) => { await r.fetch(); await r.abort(); }, { times: 1 });
     await send(name); await until('no answer', async () => /connection/.test(await msg()));
     await send(name); await p.waitForSelector('#app:not(.hidden)');
+  });
+
+  test('Up next: the first one left in the section I last ticked in', async (open) => {
+    const me = await s.person(), arrays = ROWS.filter((r) => r[4] === 2).map((r) => r[0]);
+    for (const [id, days] of [[arrays[0], 1], [arrays[2], 2], [A2Z[0], 5]]) await s.db.query('insert into progress (user_id, problem_id, done_at) values ($1, $2, now() - make_interval(days => $3))', [me.id, id, days]);
+    const p = await open(me); eq(await p.locator('#next [data-next-done]').getAttribute('data-next-done'), arrays[1]);
+  });
+
+  test('today starts at midnight here, not in London', async (open) => {
+    const me = await s.person(), night = new Date(`${new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(Date.now() - 864e5)}T01:00+05:30`).getTime(); // yesterday, one o'clock at night
+    for (const [id, minutes] of [[A2Z[0], 50], [A2Z[1], 70]]) await s.db.query('insert into progress (user_id, problem_id, done_at) values ($1, $2, $3)', [me.id, id, new Date(night - minutes * 6e4)]);
+    const p = await open(me, { clock: { time: night } }); eq(await p.locator('.today-n').first().innerText(), '1');
   });
 
   test('one press answers one question, also a double click or a held key', async (open) => {
@@ -673,6 +685,14 @@ describe('pages and keyboard', { concurrency: 5 }, () => {
     const at = await focus(p, '.prow'); eq(await p.locator('#results .prow').nth(20).getAttribute('data-id'), at);
   });
 
+  test('a problem opens where the data says', async (open) => {
+    const p = await open(await s.person()); await p.selectOption('#f-status', 'todo'); await until('all rows', async () => await p.locator('#rows .line').count() === 453); // a filter opens every section
+    for (const [id, to] of [['reverse-integer', 'https://leetcode.com/problems/reverse-integer/'], ['tuf-left-rotate-array', 'https://leetcode.com/problems/rotate-array/'], ['tuf-pattern-1', 'https://www.geeksforgeeks.org/problems/print-square-wall-1605682270/1'],
+      ['tuf-pattern-4', 'https://www.naukri.com/code360/problems/triangle_6573690'], ['tuf-second-highest-occurring-element', 'https://takeuforward.org/practice/dsa/second-highest-occurring-element']]) {
+      eq(await p.locator(`#rows .line[data-id="${id}"] .pname`).evaluate((a) => [a.href, a.dataset.open, a.target, a.rel]), [to, id, '_blank', 'noopener']);
+    }
+  });
+
   test('back up with Shift+Tab: what has the focus is never under the section heading', async (open) => {
     const me = await s.person();
     for (const viewport of [{ width: 1366, height: 768 }, { width: 683, height: 384 }]) { // the second: the same laptop at 200%
@@ -817,7 +837,8 @@ describe('settings and friends', { concurrency: 5 }, () => {
     await ask('x', /^Enter a username/); await ask('no_such_person', /^No one has/); await ask(me.username, /^That's you/); await ask(`@${bala.username.toUpperCase()}`, /^Request sent to bala/);
     await on('remove', bala); await told('Request cancelled');
     const late = s.hold(me, 'POST', /add_friend/); await p.fill('#add-name', bala.username); await p.keyboard.press('Enter'); await until('asked', () => late.rule.hits); await p.fill('#add-name', 'the_next_one');
-    late(); await until('the answer', async () => await p.locator('#add-form [type="submit"]').innerText() === 'Send request'); eq(await p.locator('#add-name').inputValue(), 'the_next_one'); // typed meanwhile await ask(bala.username, /^You're already friends/);
+    late(); await until('the answer', async () => await p.locator('#add-form [type="submit"]').innerText() === 'Send request'); eq(await p.locator('#add-name').inputValue(), 'the_next_one'); // typed meanwhile
+    await ask(bala.username, /^You're already friends/);
     const q = await open(bala, { url: '/#friends' }); eq(await q.locator('#badge').innerText(), '1'); await on('remove', me, q); await told('Request declined', q); eq(await q.locator('#badge').isVisible(), false);
     await on('more', chitra); await p.locator('[data-do="report"]').click(); await p.click('#sheet [type="submit"]'); assert.match(await p.locator('#why-msg').innerText(), /^Say briefly/);
     await p.fill('#why', 'rude name'); await p.click('#sheet [type="submit"]'); await told('Report sent'); eq((await one('select reason from reports where reported = $1', chitra.id)).reason, 'rude name');
@@ -825,6 +846,18 @@ describe('settings and friends', { concurrency: 5 }, () => {
     await on('more', devi); await p.locator('[data-do="remove"]').click(); await told('Devi removed'); await until('nobody left', async () => /No friends yet/.test(await p.locator('#lists').innerText()));
     await p.context().grantPermissions(['clipboard-read', 'clipboard-write']); await p.locator('[data-act="invite"]').click(); await told('Invite link copied');
     eq(await p.evaluate(() => navigator.clipboard.readText()), `${s.url}/#add=${me.username}`); eq([...p.errors, ...q.errors], []);
+  });
+
+  test('what people type is shown as text everywhere, and the page runs no script but its own', async (open) => {
+    const bad = '"><img src=x onerror=hit=1>', [me, eve, zed] = await Promise.all(['Asha', 'Eve', 'Zed'].map((n) => s.person(n)));
+    for (const x of [me, eve, zed]) await s.db.query('update profiles set display_name = $2 where id = $1', [x.id, bad]); await s.befriend(me, eve); await s.note(me, A2Z[0], bad); await s.solve(eve, A2Z[1]);
+    const p = await open(me), clean = async (where) => { assert((await p.locator('body').evaluate((b) => b.innerText + [...b.querySelectorAll('input, textarea')].map((x) => x.value))).includes(bad), `${where}: the name is not there`); eq([await p.locator('img').count(), await p.evaluate(() => window.hit)], [0, undefined], where); };
+    await clean('the sheet'); await section(p); await details(p, A2Z[0]); await clean('details'); eq(await p.locator('#d-note').inputValue(), bad); await closeDetails(p);
+    await s.solve(eve, A2Z[2]); await until('the message', async () => (await toast(p)).includes(bad)); await clean('a message');
+    for (const page of ['#progress', '#friends', '#settings']) { await go(p, page); await until(page, async () => (await p.locator('main:not([hidden])').last().innerText()).length > 99); await clean(page); }
+    await go(p, '#friends'); await p.locator('[data-act="more"]').click(); await clean('one friend'); await p.locator('[data-do="report"]').click(); await clean('a report'); await p.locator('#sheet [data-close]').click();
+    await go(p, '#discover'); await p.locator('#results .prow').first().waitFor(); await clean('Discover'); await p.keyboard.press('Control+k'); await p.fill('#pal-in', bad); await clean('search');
+    eq(await p.evaluate(() => { const x = document.createElement('script'); x.textContent = 'window.ran = 1'; document.body.append(x); return window.ran; }), undefined); // the security headers of vercel.json
   });
 
   test('Discover: a failure and trying again, asking from the list, nobody found', async (open) => {
@@ -997,11 +1030,12 @@ describe('dialogs and start', { concurrency: 5 }, () => {
     eq((await s.db.query('select count(*)::int as n from friendships where $1 in (a, b)', [me.id])).rows[0].n, 10);
   });
 
-  test('Back with a window or the search open closes it', async (open) => {
+  test('Back with a window or the search open closes it, and a note is kept', async (open) => {
     const me = await s.person(), ravi = await s.person('Ravi'); await s.befriend(me, ravi);
     const p = await open(me), opened = () => p.locator('dialog[open]').count();
     await go(p, '#friends'); await p.locator('[data-act="more"]').click(); eq(await opened(), 1); await p.goBack(); await until('closed', async () => !await opened()); eq(await visible(p, 'v-sheet', 'v-people'), ['v-sheet']);
     await go(p, '#progress'); await p.keyboard.press('Control+k'); eq(await opened(), 1); await p.goBack(); await until('closed', async () => !await opened()); eq(await visible(p, 'v-sheet', 'v-progress'), ['v-sheet']);
+    await go(p, '#progress'); await go(p, ''); await section(p); await details(p, A2Z[0]); await p.fill('#d-note', 'half a thought'); await p.goBack(); await until('closed', async () => !await opened()); await until('saved', async () => (await s.marks(me))[A2Z[0]]?.note === 'half a thought');
   });
 
   test('a small phone: one line of buttons, messages beside the question, long names, targets of 44 px', async (open) => {

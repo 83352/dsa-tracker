@@ -43,7 +43,10 @@ for (const f of [...PAGES, ...CODE]) {
 
 // The service worker keeps exactly this version, complete.
 const shell = ['/', ...PAGES.slice(1).map((f) => `/${f}`), ...stamped.map((f) => `/${f}?v=${v}`), '/fonts/anek-latin-latin.woff2', '/manifest.json', '/icons/icon-192.png', `/${lib}`];
-for (const f of shell) if (!fs.existsSync(`dist${f.split('?')[0]}`)) stop(`${f} does not exist`);
+// Without its manifest the site can't be installed, and nothing else shows it.
+if (!/rel="manifest" href="manifest\.json"/.test(read('index.html'))) stop('index.html does not name manifest.json');
+const { icons, screenshots } = JSON.parse(read('manifest.json')), linked = PAGES.flatMap((f) => [...read(f).matchAll(/(?:href|src)="\/?([\w./-]+\.\w+)/g)].map((m) => m[1]));
+for (const f of [...shell, ...[...icons, ...screenshots].map((x) => `/${x.src}`), ...linked.map((x) => `/${x}`)]) if (!fs.existsSync(`dist${f.split('?')[0]}`)) stop(`${f} does not exist`);
 const worker = read('sw.js').replace("const V = '';", `const V = '?v=${v}';`).replace('const SHELL = [];', `const SHELL = ${JSON.stringify(shell)};`);
 if (!worker.includes(`'?v=${v}'`) || !worker.includes(`"/${lib}"`)) stop('sw.js was not filled in');
 fs.writeFileSync('dist/sw.js', worker);
