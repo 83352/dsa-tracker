@@ -490,6 +490,7 @@ form { display: grid; gap: var(--s4); }
 .empty .btn { margin-top: var(--s3); }
 .foot { margin-top: var(--s7); font-size: var(--t-xs); color: var(--ink-2); text-wrap: pretty; max-width: 76ch; }
 .foot a { white-space: nowrap; } .foot .tag { margin: 0 2px; }
+.foot.made { margin-top: var(--s3); }
 
 /* ---------- search ---------- */
 .palette { width: min(620px, calc(100vw - 32px)); max-height: min(560px, calc(100dvh - 120px)); margin: 12vh auto auto; padding: 0; border: 1px solid var(--rule); border-radius: 16px; background: var(--raised); color: var(--ink); box-shadow: var(--shadow-lg); overflow: hidden; }

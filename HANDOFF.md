@@ -1,9 +1,12 @@
-# HANDOFF: DSA Mates (2026-12-27)
+# HANDOFF: DSA Mates (2026-12-30)
 
 ## State
 - **Live since 2026-12-27:** the overhaul, commit `69c2d03` on `public`, site version `0b18a5136f`, https://dsamates.vercel.app. New SQL and all five functions are live too. Sign-up open, cap 100, 8 accounts.
 - **Checked after the release:** the site signed out (also offline), every function answers, the background auto-tick ran without errors, all 8 accounts can read their data. Not tried with a real account: a sign-up, "Check now" in Settings, a recovery code.
 - **Backup** from just before: `~/dsa-mates-backups/2026-12-27` (roles, schema, data). Report of the overhaul: `.audit/REPORT.md` in the worktree `.claude/worktrees/audit` (not in Git).
+
+- **Not published yet (2026-12-30, branch `audit/overhaul`):** "Made by Teja" (LinkedIn) and "Found a problem?" (WhatsApp), as on dontbunk, under the footer of the home page, sheet, Settings and `how.html`. `npm test` passes. To publish: commit, push `public`, try the preview, then `main`.
+- The main folder is on the old branch `v2`, 52 commits behind `main`. Work in `.claude/worktrees/audit`. `v2` has one commit `main` lacks: the docs saying the cap is 300.
 
 ## What the overhaul did
 - **Nothing gets lost:** ticks and notes survive a fast close, two windows, an expired session, full storage and a server in trouble.
